@@ -35,7 +35,7 @@ Single Next.js 16 application with an integrated server-side backend — no sepa
 
 ### Prerequisites
 
-- Node.js 20.9+ (`.nvmrc`)
+- Node.js 26 (`.nvmrc`)
 - PostgreSQL 15+
 - pnpm
 
