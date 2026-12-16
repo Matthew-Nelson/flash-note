@@ -1,7 +1,7 @@
 # Stage 1: Install workspace dependencies (web only)
-FROM --platform=linux/amd64 node:20-alpine AS deps
+FROM --platform=linux/amd64 node:26-alpine AS deps
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@10.28.2 --activate
+RUN npm install -g pnpm@10.28.2
 COPY pnpm-lock.yaml package.json ./
 COPY web/package.json ./web/
 # Ensure workspace narrowed to web only
@@ -9,9 +9,9 @@ RUN printf 'packages:\n  - "web"\n' > pnpm-workspace.yaml
 RUN pnpm install --frozen-lockfile
 
 # Stage 2: Build the Next.js app
-FROM --platform=linux/amd64 node:20-alpine AS builder
+FROM --platform=linux/amd64 node:26-alpine AS builder
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@10.28.2 --activate
+RUN npm install -g pnpm@10.28.2
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/web/node_modules ./web/node_modules
 COPY . .
@@ -27,7 +27,7 @@ RUN cd web && npx tsc src/server/db/migrate.ts \
   && cp /tmp/migrate-build/migrate.js src/server/db/migrate.mjs
 
 # Stage 3: Production image
-FROM --platform=linux/amd64 node:20-alpine AS runner
+FROM --platform=linux/amd64 node:26-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 # Next.js standalone server binds to localhost by default.
