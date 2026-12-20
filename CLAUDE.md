@@ -230,6 +230,8 @@ const schema = z.object({
 });
 ```
 
+ID fields use `z.guid()`, never `z.uuid()`. The seeded default SOAP template and section IDs (`00000000-0000-0000-0000-0000000000NN`) are not RFC 9562 UUIDs, so Zod 4's `z.uuid()` rejects them. Don't "tighten" an ID schema to `z.uuid()`; the guard test in `lib/schemas/notes.test.ts` fails if you do.
+
 ### HIPAA Compliance (MANDATORY)
 
 **PHI Protection:**
