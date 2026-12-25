@@ -10,16 +10,15 @@ Paths are relative to `web/src/`. Everything below was re-verified against the c
 
 | Location | Problem |
 |---|---|
-| `app/dashboard/notes/new/page.tsx`, `components/notes/NoteGenerationForm.tsx` | The new-note page can only get a patient from `?patientId=`, which the patient page's "New note" link sets. Its patient field is read-only, and `components/patients/PatientTypeahead.tsx` is built but rendered nowhere, so a note started from the sidebar can't be linked to a patient. |
-| `components/notes/NoteGenerationForm.tsx:392` | "Additional Context" is free text marked TEMPORARY. When a linked patient has stored context, `generateNoteAction` ignores the typed text without telling the user. `saveNoteAction` doesn't persist it, so now that notes can be saved, an unlinked note loses the context that shaped it. Decide whether to keep it, merge it, or remove it. |
+| `components/notes/NoteGenerationForm.tsx` | The editor explains when saved patient context takes precedence. For an unlinked note, Additional Context is still temporary and is omitted from the saved note. Decide whether to keep it, merge it into session shorthand, or remove it. |
 
 ## Accessibility
 
 | Location | Problem |
 |---|---|
 | `components/TopBar.tsx:66` + six pages | The notes, notes/new, notes/[id], patients, patients/new, and patients/[id] pages each render two `<h1>`: TopBar's and the page's own (Rule 14). Page tests mock TopBar, so the "exactly one h1" assertions pass. |
-| `app/dashboard/patients/page.tsx` (2), `app/dashboard/notes/page.tsx` (3), `components/patients/PatientCreateForm.tsx` (1) | `<Link><Button>` nesting puts a `<button>` inside an `<a>`. In `PatientCreateForm`, a disabled Cancel still navigates. |
-| `components/Sidebar.tsx:221` | The closed mobile drawer is only translated off-screen; it isn't `inert`, so its links stay focusable. The drawer also has no dialog semantics and doesn't move focus in on open or return it on close. |
+| `app/dashboard/notes/page.tsx` | Previous and Next pagination links nest a button inside an anchor. |
+| `components/Sidebar.tsx` | The closed mobile drawer is inert. The open drawer still lacks dialog semantics and does not move focus in on open or return it on close. |
 
 ## Error handling and observability
 
@@ -36,7 +35,7 @@ Paths are relative to `web/src/`. Everything below was re-verified against the c
 
 | Location | Problem |
 |---|---|
-| `test/db-harness.ts` | The three real-DB suites (`test/integration/phi-*.test.ts`, `template-authorization.test.ts`) each drop and recreate the same schema in `beforeAll`, so they race when Vitest runs files in parallel: run together, `phi-migration` and `template-authorization` failed, and with `--no-file-parallelism` both passed. To run them at all, `DATABASE_URL` and `GEMINI_API_KEY` must also be set, because importing the DAL validates config. DAL calls made without a client go to `DATABASE_URL`, not `DATABASE_URL_TEST`. Fix this before adding Postgres to CI (ROADMAP "Quality"). |
+| `test/db-harness.ts` | The database suites reset the same schema. Run them with `pnpm test:db`, which points both URLs at the disposable database and disables Vitest file parallelism. Running the suites directly in parallel can still race. |
 
 ## Low priority
 
