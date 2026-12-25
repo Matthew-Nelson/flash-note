@@ -288,7 +288,9 @@ describe('NoteGenerationForm', () => {
     const duration = screen.getByRole('spinbutton', { name: /Duration/ });
     expect(duration).toHaveAccessibleDescription('Enter a whole number from 1 to 480 minutes.');
     expect(screen.queryByText('internal detail')).not.toBeInTheDocument();
+    await waitFor(() => expect(duration).toBeEnabled());
     await user.type(duration, '30');
+    expect(duration).toHaveValue(30);
     expect(duration).not.toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText(/Session Notes/)).toHaveAttribute('aria-invalid', 'true');
   });
