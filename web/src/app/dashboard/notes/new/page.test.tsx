@@ -84,6 +84,7 @@ describe('NewNotePage', () => {
     const topBar = screen.getByTestId('top-bar');
     expect(topBar).toBeInTheDocument();
     expect(topBar).toHaveAttribute('data-back-href', '/dashboard');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'New Note' })).toBeInTheDocument();
   });
 

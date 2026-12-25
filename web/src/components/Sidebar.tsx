@@ -44,7 +44,7 @@ function NavItem({
       >
         {label}
         {comingSoon && (
-          <span className="text-fn-2xs text-fn-sidebar-text opacity-60 ml-auto">
+          <span className="text-fn-2xs text-fn-sidebar-text ml-auto">
             Soon
           </span>
         )}
@@ -66,27 +66,11 @@ function SidebarContent({
   return (
     <nav
       aria-label="Main navigation"
-      className="w-fn-sidebar bg-fn-sidebar-bg flex flex-col flex-shrink-0 h-full"
+      className="w-fn-sidebar bg-fn-sidebar-bg flex flex-col flex-shrink-0 h-screen sticky top-0 overflow-y-auto"
     >
       {/* Logo header */}
       <div className="p-5 pb-4 flex items-center gap-2.5">
-        <div className="w-8 h-8 bg-fn-primary-DEFAULT rounded-fn-base flex items-center justify-center">
-          <svg
-            aria-hidden="true"
-            className="w-5 h-5 text-white"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M13 10V3L4 14h7v7l9-11h-7z"
-            />
-          </svg>
-        </div>
-        <span className="text-fn-lg font-bold text-fn-sidebar-text-active tracking-fn-tight">
+        <span className="wordmark text-2xl text-white">
           FlashNote
         </span>
       </div>
@@ -97,8 +81,8 @@ function SidebarContent({
           href="/dashboard/notes/new"
           onClick={onNavigate}
           className="flex items-center justify-center gap-2 w-full py-2.5 min-h-[44px] rounded-fn-base
-                     bg-fn-primary-DEFAULT text-white text-fn-sm font-semibold
-                     hover:bg-fn-primary-hover transition-colors cursor-pointer"
+                     bg-[#d2edaa] text-fn-text-primary text-fn-sm font-semibold
+                     hover:bg-white transition-colors cursor-pointer"
         >
           <svg
             aria-hidden="true"
@@ -171,7 +155,7 @@ function SidebarContent({
       <div className="px-3 py-4 border-t border-white/10">
         <div className="flex items-center gap-3 px-2 mb-3">
           <div
-            className="w-8 h-8 rounded-full bg-fn-primary-DEFAULT flex items-center justify-center
+            className="w-8 h-8 rounded-full bg-fn-primary flex items-center justify-center
                           text-white text-fn-xs font-semibold flex-shrink-0"
             aria-hidden="true"
           >
@@ -217,6 +201,7 @@ export function Sidebar({ user, isOpen, onClose }: SidebarProps) {
 
       {/* Mobile drawer — closes itself on any nav link click */}
       <div
+        inert={!isOpen}
         className={`fixed inset-y-0 left-0 z-40 lg:hidden transition-transform duration-200 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}

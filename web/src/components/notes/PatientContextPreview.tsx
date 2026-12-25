@@ -54,7 +54,7 @@ export function PatientContextPreview({
       )}
       <Link
         href={`/dashboard/patients/${patient.id}`}
-        className="text-fn-sm text-fn-primary-DEFAULT hover:underline"
+        className="text-fn-sm text-fn-primary hover:underline"
       >
         Edit in patient detail
       </Link>

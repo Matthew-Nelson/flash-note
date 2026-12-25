@@ -1,184 +1,92 @@
 import Link from 'next/link';
 import { MarketingNav } from '@/components/MarketingNav';
 import { Footer } from '@/components/Footer';
+import { Movement } from '@/components/Movement';
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-fn-bg-primary">
+    <>
       <MarketingNav />
-
       <main id="main-content" tabIndex={-1}>
-        {/* Hero Section */}
-        <section className="container mx-auto px-6 py-20 text-center">
-          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-fn-text-primary mb-6">
-            Write PT Notes in Seconds,
-            <br />
-            <span className="text-fn-primary">Not Hours</span>
-          </h1>
-          <p className="text-xl text-fn-text-secondary mb-8 max-w-2xl mx-auto">
-            FlashNote uses AI to transform your shorthand notes into complete,
-            insurance-compliant SOAP documentation. Works with any EMR.
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <Link
-              href="/signup"
-              className="btn-primary px-8 py-4 text-lg"
-            >
-              Start Free Trial
-            </Link>
-            <Link
-              href="#demo"
-              className="btn-secondary px-8 py-4 text-lg"
-            >
-              See Demo
-            </Link>
+        <section className="mx-auto max-w-7xl px-6 py-10 lg:py-20 grid lg:grid-cols-2 gap-12 items-center">
+          <div>
+            <p className="eyebrow text-fn-primary">Built for Physical Therapists</p>
+            <h1 className="display-type text-[clamp(3.4rem,6.5vw,6rem)] mt-6">
+              Write PT notes <em className="text-fn-primary block">in seconds.</em>
+            </h1>
+            <p className="mt-6 text-lg leading-relaxed text-fn-text-secondary max-w-md">
+              Type your session shorthand. FlashNote turns it into a SOAP draft you can review, edit and copy into your EMR.
+            </p>
+            <div className="flex flex-wrap items-center gap-6 mt-8">
+              <Link href="/signup" className="btn-primary px-6 py-3">
+                Start Free Trial <span aria-hidden="true" className="ml-3">↗</span>
+              </Link>
+              <Link href="#demo" className="py-3 font-semibold underline underline-offset-4">
+                See Demo
+              </Link>
+            </div>
+            <p className="mt-4 text-sm text-fn-text-secondary">14 days free. No credit card required.</p>
           </div>
-          <p className="text-sm text-fn-text-secondary mt-4">
-            14-day free trial. No credit card required.
-          </p>
+          <figure className="relative overflow-hidden bg-fn-sidebar-bg text-white rounded-fn-lg px-5 sm:px-12 py-10 sm:py-14">
+            <div className="absolute -right-1/4 -top-16 sm:-top-32 w-[85%] text-[#bcde99]"><Movement /></div>
+            <figcaption className="relative eyebrow w-fit bg-fn-sidebar-bg">Session shorthand</figcaption>
+            <p className="relative font-mono text-sm mt-4 mb-8 w-fit bg-fn-sidebar-bg leading-relaxed">
+              L knee flex 95° → 110°<br />stairs easier, cont HEP
+            </p>
+            <div className="relative bg-fn-bg-card text-fn-text-primary px-6 sm:px-8 py-7 rounded-fn-sm">
+              <div className="flex justify-between items-baseline pb-4 mb-4 border-b border-fn-border">
+                <span className="display-type text-3xl">Daily note</span>
+                <span className="eyebrow text-fn-primary">Draft</span>
+              </div>
+              <p className="eyebrow text-fn-text-secondary mb-2">Objective</p>
+              <p className="leading-relaxed">Left knee flexion improved from <mark>95° to 110°</mark>.</p>
+            </div>
+          </figure>
         </section>
 
-        {/* How It Works */}
-        <section id="demo" className="container mx-auto px-6 py-20">
-          <h2 className="text-3xl font-bold text-center text-fn-text-primary mb-12">
-            How It Works
-          </h2>
-          <div className="grid md:grid-cols-3 gap-8 max-w-4xl mx-auto">
-            <div className="text-center">
-              <div className="w-16 h-16 bg-fn-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl font-bold text-white">1</span>
-              </div>
-              <h3 className="text-xl font-semibold text-fn-text-primary mb-2">Type Shorthand</h3>
-              <p className="text-fn-text-secondary">
-                Enter your quick notes using familiar PT abbreviations
+        <section id="demo" className="border-y border-fn-border bg-fn-bg-card">
+          <div className="max-w-7xl mx-auto px-6 py-16 lg:py-24 grid lg:grid-cols-[2fr_3fr] gap-10">
+            <div>
+              <h2 className="eyebrow text-fn-primary">How It Works</h2>
+              <p className="display-type text-5xl mt-5">One visit.<br /><em>Four sections.</em></p>
+              <p className="mt-6 text-fn-text-secondary leading-relaxed max-w-sm">
+                Start with the details you recorded. Review each section against your original notes before copying the final text.
               </p>
-            </div>
-            <div className="text-center">
-              <div className="w-16 h-16 bg-fn-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl font-bold text-white">2</span>
+              <div className="flex flex-wrap gap-x-5 text-sm text-fn-primary mt-5">
+                <Link href="/privacy" className="py-3 underline underline-offset-4">Data privacy</Link>
+                <Link href="/baa" className="py-3 underline underline-offset-4">Business Associate Agreement</Link>
               </div>
-              <h3 className="text-xl font-semibold text-fn-text-primary mb-2">AI Generates</h3>
-              <p className="text-fn-text-secondary">
-                Our AI expands your notes into a complete SOAP format
+            </div>
+            <div>
+              <h2 className="display-type text-3xl mb-5">See the Difference</h2>
+              <p className="bg-fn-primary-light p-5 font-mono text-sm leading-relaxed">
+                stairs easier. L knee flex 95° → 110°. improved mobility. cont HEP, reassess next visit.
               </p>
-            </div>
-            <div className="text-center">
-              <div className="w-16 h-16 bg-fn-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl font-bold text-white">3</span>
-              </div>
-              <h3 className="text-xl font-semibold text-fn-text-primary mb-2">Copy to EMR</h3>
-              <p className="text-fn-text-secondary">
-                One click to copy the note into your documentation system
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Trust Signals */}
-        <section className="container mx-auto px-6 py-12">
-          <div className="flex flex-wrap justify-center gap-8 max-w-3xl mx-auto">
-            <div className="flex items-center gap-2 text-fn-text-secondary">
-              <svg aria-hidden="true" className="w-5 h-5 text-fn-primary flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-              <span className="text-sm font-medium">HIPAA Compliant</span>
-            </div>
-            <div className="flex items-center gap-2 text-fn-text-secondary">
-              <svg aria-hidden="true" className="w-5 h-5 text-fn-primary flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-              </svg>
-              <span className="text-sm font-medium">Built for Physical Therapists</span>
-            </div>
-            <div className="flex items-center gap-2 text-fn-text-secondary">
-              <svg aria-hidden="true" className="w-5 h-5 text-fn-primary flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-              <span className="text-sm font-medium">256-bit Encryption</span>
+              <dl className="divide-y divide-fn-border mt-3">
+                {[
+                  ['Subjective', 'text-fn-soap-subjective', 'Patient reports less difficulty using stairs.'],
+                  ['Objective', 'text-fn-soap-objective', 'Left knee flexion improved from 95° to 110°.'],
+                  ['Assessment', 'text-fn-soap-assessment', 'Left knee mobility has improved.'],
+                  ['Plan', 'text-fn-soap-plan', 'Continue the home exercise program. Reassess at the next visit.'],
+                ].map(([label, color, detail]) => (
+                  <div key={label} className="grid sm:grid-cols-[8rem_1fr] gap-2 py-4">
+                    <dt className={`font-semibold ${color}`}>{label}</dt>
+                    <dd>{detail}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
         </section>
-
-        {/* See the Difference */}
-        <section className="bg-fn-bg-secondary py-20">
-          <div className="container mx-auto px-6">
-            <h2 className="text-3xl font-bold text-center text-fn-text-primary mb-12">
-              See the Difference
-            </h2>
-            <div className="grid md:grid-cols-2 gap-8 max-w-5xl mx-auto">
-              <div className="card p-6">
-                <h3 className="font-semibold text-fn-text-primary mb-4">You Type:</h3>
-                <div className="bg-fn-bg-secondary p-4 rounded-fn-md text-sm font-mono text-fn-text-primary">
-                  reports 40% pain reduction. flex ROM 50-&gt;65. MFR lumbar
-                  paraspinals. grade III mobs L4-5. HEP bridges 2x15. tolerated
-                  well.
-                </div>
-              </div>
-              <div className="card p-6">
-                <h3 className="font-semibold text-fn-text-primary mb-4">You Get:</h3>
-                <div className="bg-fn-bg-secondary p-4 rounded-fn-md text-sm text-fn-text-primary space-y-2">
-                  <p>
-                    <strong className="text-fn-soap-subjective">SUBJECTIVE:</strong> Patient reports approximately 40%
-                    reduction in low back pain...
-                  </p>
-                  <p>
-                    <strong className="text-fn-soap-objective">OBJECTIVE:</strong> Lumbar AROM: Flexion improved from
-                    50° to 65°...
-                  </p>
-                  <p>
-                    <strong className="text-fn-soap-assessment">ASSESSMENT:</strong> Patient demonstrating good
-                    progress toward functional goals...
-                  </p>
-                  <p>
-                    <strong className="text-fn-soap-plan">PLAN:</strong> Continue current plan of care...
-                  </p>
-                </div>
-              </div>
-            </div>
+        <section className="max-w-7xl mx-auto px-6 py-16 flex flex-wrap items-center justify-between gap-8">
+          <div>
+            <h2 className="display-type text-4xl sm:text-5xl">Simple, Affordable Pricing</h2>
+            <p className="mt-4 text-fn-text-secondary">$29/month for unlimited SOAP notes on the monthly plan.</p>
           </div>
-        </section>
-
-        {/* Testimonials Placeholder */}
-        <section className="container mx-auto px-6 py-20">
-          <h2 className="text-3xl font-bold text-center text-fn-text-primary mb-12">
-            What Therapists Are Saying
-          </h2>
-          <div className="grid md:grid-cols-3 gap-8 max-w-4xl mx-auto">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="card p-6 text-center">
-                <div className="w-12 h-12 rounded-full bg-fn-bg-secondary mx-auto mb-4" aria-hidden="true" />
-                <p className="text-fn-text-secondary italic mb-4">
-                  &ldquo;Testimonials from beta testers coming soon.&rdquo;
-                </p>
-                <p className="text-fn-sm text-fn-text-secondary">Beta Tester</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Pricing Preview */}
-        <section className="container mx-auto px-6 py-20 text-center">
-          <h2 className="text-3xl font-bold text-fn-text-primary mb-4">
-            Simple, Affordable Pricing
-          </h2>
-          <p className="text-xl text-fn-text-secondary mb-8">
-            Save hours every week for less than a coffee per day
-          </p>
-          <div className="inline-block card p-6 sm:p-8 shadow-fn-lg">
-            <div className="text-4xl sm:text-5xl font-bold text-fn-primary">
-              $29<span className="text-xl font-normal text-fn-text-secondary">/month</span>
-            </div>
-            <p className="text-fn-text-secondary mt-2">Unlimited SOAP notes</p>
-            <Link
-              href="/signup"
-              className="btn-primary inline-block mt-6 px-8 py-3"
-            >
-              Start Free Trial
-            </Link>
-          </div>
+          <Link href="/pricing" className="btn-secondary px-6 py-3">Compare plans <span aria-hidden="true">↗</span></Link>
         </section>
       </main>
-
       <Footer />
-    </div>
+    </>
   );
 }

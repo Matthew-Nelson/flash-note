@@ -37,7 +37,7 @@ vi.mock('@/server/lib/logger', () => ({ logger: mockLogger }));
 // Mock TopBar (Client Component)
 vi.mock('@/components/TopBar', () => ({
   TopBar: ({ title }: { title: string }) => (
-    <header data-testid="top-bar">{title}</header>
+    <header data-testid="top-bar"><h1>{title}</h1></header>
   ),
 }));
 
@@ -108,7 +108,6 @@ describe('NotesPage', () => {
   it('renders page h1 "Notes"', async () => {
     mockGetSession.mockResolvedValue(createMockSession());
     render(await NotesPage({ searchParams: makeSearchParams() }));
-    // The mocked TopBar renders no heading, so this is the only h1 (Rule 14)
     const headings = screen.getAllByRole('heading', { level: 1 });
     expect(headings).toHaveLength(1);
     expect(headings[0]).toHaveTextContent('Notes');

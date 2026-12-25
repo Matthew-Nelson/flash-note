@@ -550,7 +550,10 @@ describe('NoteGenerationForm', () => {
     expect(patientInput).toHaveAttribute('readonly');
     expect(patientInput).toHaveAttribute(
       'placeholder',
-      'No patient selected — generation will not be linked to a patient record.',
+      'No patient selected',
+    );
+    expect(patientInput).toHaveAccessibleDescription(
+      'This note won’t be linked to a patient. To link it, start a new note from a patient record.',
     );
   });
 
@@ -603,11 +606,10 @@ describe('NoteGenerationForm', () => {
     expect(submitted.get('patientId')).toBe(PATIENT_ID);
   });
 
-  it('renders context panel stub with "Select a patient to see context"', () => {
+  it('leaves the patient context panel to the page', () => {
     render(<NoteGenerationForm />);
 
-    // The aside is in the DOM even on small screens (hidden via CSS)
-    expect(screen.getByText('Select a patient to see context')).toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { hidden: true })).not.toBeInTheDocument();
   });
 
   it('renders step indicator showing step 1 initially', () => {

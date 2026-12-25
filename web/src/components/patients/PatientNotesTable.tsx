@@ -87,7 +87,7 @@ export function PatientNotesTable({
                 <td className="px-4 py-3 align-top text-fn-sm text-fn-text-primary">
                   <Link
                     href={`/dashboard/notes/${note.id}`}
-                    className="text-fn-primary-DEFAULT hover:underline"
+                    className="text-fn-primary hover:underline"
                   >
                     {formatDate(note.createdAt)}
                   </Link>

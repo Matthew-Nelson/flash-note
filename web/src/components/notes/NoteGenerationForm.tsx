@@ -254,217 +254,204 @@ export function NoteGenerationForm({
           />
         </div>
       ) : (
-        <div className="flex gap-6">
-          {/* Form column */}
-          <div className="flex-1 min-w-0">
-            <form method="post" onSubmit={handleSubmit} noValidate>
-              {/* Patient selector — displays preselected patient from
-                  /notes/new?patientId=... query param (Plan 04-03). A full
-                  typeahead replaces this stub in a later iteration. */}
-              <div className="mb-5">
-                <label htmlFor="patient" className="label block text-fn-sm mb-1.5">
-                  Patient{' '}
-                  <span className="text-fn-2xs text-fn-text-secondary ml-1">
-                    {selectedPatient ? 'Selected' : '(optional)'}
-                  </span>
+        <div className="card p-4 sm:p-7">
+          <form method="post" onSubmit={handleSubmit} noValidate>
+            {/* Patient selector — displays preselected patient from
+                /notes/new?patientId=... query param (Plan 04-03). A full
+                typeahead replaces this stub in a later iteration. */}
+            <div className="mb-5">
+              <label htmlFor="patient" className="label block text-fn-sm mb-1.5">
+                Patient{' '}
+                <span className="text-fn-2xs text-fn-text-secondary ml-1">
+                  {selectedPatient ? 'Selected' : '(optional)'}
+                </span>
+              </label>
+              <input
+                id="patient"
+                type="text"
+                readOnly
+                value={
+                  selectedPatient
+                    ? `${selectedPatient.firstName} ${selectedPatient.lastName}`
+                    : ''
+                }
+                placeholder="No patient selected"
+                aria-describedby={selectedPatient ? undefined : 'patient-hint'}
+                className="input-field w-full px-3 py-2.5 text-fn-base"
+              />
+              {!selectedPatient && (
+                <p id="patient-hint" className="mt-2 text-fn-sm text-fn-text-secondary">
+                  This note won’t be linked to a patient. To link it, start a new note from a patient record.
+                </p>
+              )}
+            </div>
+
+            {/* 2-col row: Template + Modality */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+              {/* Note Type (Template) */}
+              <div>
+                <label htmlFor="noteType" className="label block text-fn-sm mb-1.5">
+                  Note Type
                 </label>
-                <input
-                  id="patient"
-                  type="text"
-                  readOnly
-                  value={
-                    selectedPatient
-                      ? `${selectedPatient.firstName} ${selectedPatient.lastName}`
-                      : ''
-                  }
-                  placeholder={
-                    selectedPatient
-                      ? ''
-                      : 'No patient selected — generation will not be linked to a patient record.'
-                  }
+                <select
+                  id="noteType"
+                  name="noteType"
+                  value={noteType}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value in NOTE_TYPE_LABELS) setNoteType(value as NoteType);
+                  }}
                   className="input-field w-full px-3 py-2.5 text-fn-base"
-                />
-              </div>
-
-              {/* 2-col row: Template + Modality */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
-                {/* Note Type (Template) */}
-                <div>
-                  <label htmlFor="noteType" className="label block text-fn-sm mb-1.5">
-                    Note Type
-                  </label>
-                  <select
-                    id="noteType"
-                    name="noteType"
-                    value={noteType}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value in NOTE_TYPE_LABELS) setNoteType(value as NoteType);
-                    }}
-                    className="input-field w-full px-3 py-2.5 text-fn-base"
-                    disabled={isPending}
-                  >
-                    {(Object.keys(NOTE_TYPE_LABELS) as NoteType[]).map((type) => (
-                      <option key={type} value={type}>
-                        {NOTE_TYPE_LABELS[type]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Modality */}
-                <div>
-                  <label htmlFor="modality" className="label block text-fn-sm mb-1.5">
-                    Modality
-                  </label>
-                  <select
-                    id="modality"
-                    name="modality"
-                    value={modality}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value === 'in_person' || value === 'telehealth') setModality(value);
-                    }}
-                    className="input-field w-full px-3 py-2.5 text-fn-base"
-                    disabled={isPending}
-                  >
-                    <option value="in_person">In Person</option>
-                    <option value="telehealth">Telehealth</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* 2-col row: Duration + Session Date */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
-                {/* Duration */}
-                <div>
-                  <label htmlFor="duration" className="label block text-fn-sm mb-1.5">
-                    Duration{' '}
-                    <span className="text-fn-text-secondary text-fn-2xs">(optional)</span>
-                  </label>
-                  <input
-                    id="duration"
-                    name="duration"
-                    type="number"
-                    value={duration}
-                    onChange={(e) => setDuration(e.target.value)}
-                    min={1}
-                    max={480}
-                    placeholder="45 min"
-                    className="input-field w-full px-3 py-2.5 text-fn-base"
-                    disabled={isPending}
-                  />
-                </div>
-
-                {/* Session Date — readonly, not sent in FormData */}
-                <div>
-                  <label htmlFor="sessionDate" className="label block text-fn-sm mb-1.5">
-                    Session Date
-                  </label>
-                  <input
-                    id="sessionDate"
-                    type="text"
-                    value={sessionDate}
-                    readOnly
-                    className="input-field w-full px-3 py-2.5 text-fn-base opacity-70 cursor-default"
-                  />
-                </div>
-              </div>
-
-              {/* Session Notes textarea */}
-              <div className="mb-5">
-                <label htmlFor="quickNotes" className="label block text-fn-sm mb-1.5">
-                  Session Notes <span className="text-fn-error">*</span>
-                </label>
-                <textarea
-                  ref={quickNotesRef}
-                  id="quickNotes"
-                  name="quickNotes"
-                  value={quickNotes}
-                  onChange={handleQuickNotesChange}
-                  required
-                  aria-required="true"
-                  aria-describedby={fieldErrors?.quickNotes ? 'quickNotes-error' : undefined}
-                  maxLength={5000}
-                  rows={8}
-                  placeholder="Pt reports decreased L knee pain 5/10, AROM flexion 95deg, performed manual therapy and therapeutic exercise..."
-                  className={`input-field w-full px-3 py-2 resize-y min-h-[200px] ${fieldErrors?.quickNotes ? 'input-field-error' : ''}`}
                   disabled={isPending}
-                />
-                <div className="flex items-start justify-between mt-1">
-                  <div>
-                    {fieldErrors?.quickNotes && (
-                      <p id="quickNotes-error" className="text-fn-error text-fn-sm">
-                        {fieldErrors.quickNotes[0]}
-                      </p>
-                    )}
-                  </div>
-                  <p className="text-fn-2xs text-fn-text-secondary ml-4 shrink-0">
-                    {wordCount} words
-                  </p>
-                </div>
+                >
+                  {(Object.keys(NOTE_TYPE_LABELS) as NoteType[]).map((type) => (
+                    <option key={type} value={type}>
+                      {NOTE_TYPE_LABELS[type]}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              {/* TEMPORARY: "Additional Context" free-text input.
-                  This field is a bridge until PHI Storage Phase 2 lands the functional patient
-                  selector and stored patient context. When PHI Storage PR 3 (Notes end-to-end)
-                  ships, this free-text input will be replaced by:
-                  1. A patient search/typeahead selector (backed by api.getPatients())
-                  2. Stored patient context from patients.context (auto-injected into generation)
-                  See: https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/planning/PHI_STORAGE_PLAN.md (Chunk 6, "New Note page")
-                  See: https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/planning/UI_OVERHAUL_PLAN.md ("Additional Context Deprecation Plan") */}
-              <div className="mb-6">
-                <label htmlFor="patientContext" className="label block text-fn-sm mb-1.5">
-                  Additional Context{' '}
+              {/* Modality */}
+              <div>
+                <label htmlFor="modality" className="label block text-fn-sm mb-1.5">
+                  Modality
+                </label>
+                <select
+                  id="modality"
+                  name="modality"
+                  value={modality}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === 'in_person' || value === 'telehealth') setModality(value);
+                  }}
+                  className="input-field w-full px-3 py-2.5 text-fn-base"
+                  disabled={isPending}
+                >
+                  <option value="in_person">In Person</option>
+                  <option value="telehealth">Telehealth</option>
+                </select>
+              </div>
+            </div>
+
+            {/* 2-col row: Duration + Session Date */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+              {/* Duration */}
+              <div>
+                <label htmlFor="duration" className="label block text-fn-sm mb-1.5">
+                  Duration{' '}
                   <span className="text-fn-text-secondary text-fn-2xs">(optional)</span>
                 </label>
                 <input
-                  id="patientContext"
-                  name="patientContext"
-                  type="text"
-                  value={patientContext}
-                  onChange={(e) => setPatientContext(e.target.value)}
-                  maxLength={500}
-                  placeholder="e.g., 68yo female, post-op TKA 6 weeks"
-                  className="input-field w-full px-3 py-2"
+                  id="duration"
+                  name="duration"
+                  type="number"
+                  value={duration}
+                  onChange={(e) => setDuration(e.target.value)}
+                  min={1}
+                  max={480}
+                  placeholder="45 min"
+                  className="input-field w-full px-3 py-2.5 text-fn-base"
                   disabled={isPending}
                 />
               </div>
 
-              {/* Submit button */}
-              <Button
-                type="submit"
-                size="lg"
-                disabled={isPending}
-                loading={isPending}
-                aria-busy={isPending}
-                className="w-full"
-              >
-                {isPending ? 'Generating...' : 'Generate Professional Note'}
-              </Button>
-
-              {/* Loading status */}
-              <div aria-live="polite" className="mt-3 min-h-[1.25rem]">
-                {isPending && (
-                  <p className="text-fn-sm text-fn-text-secondary text-center">
-                    Generating your professional note... (this may take up to 30 seconds)
-                  </p>
-                )}
+              {/* Session Date — readonly, not sent in FormData */}
+              <div>
+                <label htmlFor="sessionDate" className="label block text-fn-sm mb-1.5">
+                  Session Date
+                </label>
+                <input
+                  id="sessionDate"
+                  type="text"
+                  value={sessionDate}
+                  readOnly
+                  className="input-field w-full px-3 py-2.5 text-fn-base cursor-default"
+                />
               </div>
-            </form>
-          </div>
-
-          {/* Context panel stub — xl+ only */}
-          <aside className="hidden xl:block w-72 flex-shrink-0">
-            <div className="card p-4">
-              <h2 className="text-fn-sm font-semibold text-fn-text-primary mb-3">
-                Patient Context
-              </h2>
-              <p className="text-fn-sm text-fn-text-secondary">
-                Select a patient to see context
-              </p>
             </div>
-          </aside>
+
+            {/* Session Notes textarea */}
+            <div className="mb-5">
+              <label htmlFor="quickNotes" className="label block text-fn-sm mb-1.5">
+                Session Notes <span className="text-fn-error">*</span>
+              </label>
+              <textarea
+                ref={quickNotesRef}
+                id="quickNotes"
+                name="quickNotes"
+                value={quickNotes}
+                onChange={handleQuickNotesChange}
+                required
+                aria-required="true"
+                aria-describedby={fieldErrors?.quickNotes ? 'quickNotes-error' : undefined}
+                maxLength={5000}
+                rows={8}
+                placeholder="Pt reports decreased L knee pain 5/10, AROM flexion 95deg, performed manual therapy and therapeutic exercise..."
+                className={`input-field w-full px-4 py-3 leading-relaxed resize-y min-h-[220px] ${fieldErrors?.quickNotes ? 'input-field-error' : ''}`}
+                disabled={isPending}
+              />
+              <div className="flex items-start justify-between mt-1">
+                <div>
+                  {fieldErrors?.quickNotes && (
+                    <p id="quickNotes-error" className="text-fn-error text-fn-sm">
+                      {fieldErrors.quickNotes[0]}
+                    </p>
+                  )}
+                </div>
+                <p className="text-fn-2xs text-fn-text-secondary ml-4 shrink-0">
+                  {wordCount} words
+                </p>
+              </div>
+            </div>
+
+            {/* TEMPORARY: "Additional Context" free-text input.
+                This field is a bridge until PHI Storage Phase 2 lands the functional patient
+                selector and stored patient context. When PHI Storage PR 3 (Notes end-to-end)
+                ships, this free-text input will be replaced by:
+                1. A patient search/typeahead selector (backed by api.getPatients())
+                2. Stored patient context from patients.context (auto-injected into generation)
+                See: https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/planning/PHI_STORAGE_PLAN.md (Chunk 6, "New Note page")
+                See: https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/planning/UI_OVERHAUL_PLAN.md ("Additional Context Deprecation Plan") */}
+            <div className="mb-6">
+              <label htmlFor="patientContext" className="label block text-fn-sm mb-1.5">
+                Additional Context{' '}
+                <span className="text-fn-text-secondary text-fn-2xs">(optional)</span>
+              </label>
+              <input
+                id="patientContext"
+                name="patientContext"
+                type="text"
+                value={patientContext}
+                onChange={(e) => setPatientContext(e.target.value)}
+                maxLength={500}
+                placeholder="e.g., Six weeks post-op"
+                className="input-field w-full px-3 py-2"
+                disabled={isPending}
+              />
+            </div>
+
+            {/* Submit button */}
+            <Button
+              type="submit"
+              size="lg"
+              disabled={isPending}
+              loading={isPending}
+              aria-busy={isPending}
+              className="w-full"
+            >
+              {isPending ? 'Generating...' : 'Generate Professional Note'}
+            </Button>
+
+            {/* Loading status */}
+            <div aria-live="polite" className="mt-3 min-h-[1.25rem]">
+              {isPending && (
+                <p className="text-fn-sm text-fn-text-secondary text-center">
+                  Generating your professional note... (this may take up to 30 seconds)
+                </p>
+              )}
+            </div>
+          </form>
         </div>
       )}
     </div>

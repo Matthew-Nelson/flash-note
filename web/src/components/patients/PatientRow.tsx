@@ -52,7 +52,7 @@ export function PatientRow({ patient }: PatientRowProps): React.ReactElement {
   }
 
   return (
-    <tr className="border-b border-fn-border">
+    <tr className="border-b border-fn-border last:border-b-0 hover:bg-fn-bg-primary">
       <td className="px-3 py-3 text-fn-base">
         <Link
           href={`/dashboard/patients/${patient.id}`}

@@ -23,7 +23,7 @@ test.describe('Sidebar navigation', () => {
       await nav.getByRole('link', { name: link }).click();
 
       await expect(page).toHaveURL(url);
-      // The top bar's title; several pages also render their own h1 (a known duplicate)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       await expect(page.getByRole('banner').getByRole('heading', { name: heading, level: 1 })).toBeVisible();
     });
   }

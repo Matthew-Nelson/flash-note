@@ -209,11 +209,11 @@ function NoteSection({
   return (
     <section
       aria-labelledby={headingId}
-      className={`card border-l-[3px] border-fn-primary mb-4 ${
+      className={`border-l-[3px] border-fn-primary bg-fn-bg-card sm:px-4 py-2 ${
         isEditing ? 'ring-2 ring-fn-primary bg-fn-primary-50' : ''
       }`}
     >
-      <div className="flex items-center justify-between p-3 pb-0">
+      <div className="flex items-center justify-between flex-wrap p-3 pb-0">
         <div className="flex items-center gap-2">
           <h3
             id={headingId}
@@ -243,7 +243,7 @@ function NoteSection({
                 type="button"
                 onClick={handleSave}
                 disabled={disabled}
-                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 text-fn-primary hover:text-fn-primary-dark transition-colors rounded border border-transparent hover:border-fn-primary cursor-pointer text-fn-sm font-medium"
+                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 text-fn-primary hover:text-fn-primary-hover transition-colors rounded border border-transparent hover:border-fn-primary cursor-pointer text-fn-sm font-medium"
                 aria-label={`Save ${title} section`}
               >
                 Save
@@ -276,10 +276,10 @@ function NoteSection({
             readOnly={disabled}
             maxLength={NOTE_SECTION_MAX_LENGTH}
             aria-label={`Edit ${title} section content`}
-            className="input-field w-full p-2 text-fn-sm text-fn-text-secondary leading-relaxed whitespace-pre-wrap resize-y min-h-[120px] bg-transparent"
+            className="input-field w-full p-2 text-base text-fn-text-primary leading-relaxed whitespace-pre-wrap break-words resize-y min-h-[120px] bg-transparent"
           />
         ) : (
-          <p className="text-fn-sm text-fn-text-secondary leading-relaxed whitespace-pre-wrap">
+          <p className="text-base text-fn-text-primary leading-relaxed whitespace-pre-wrap break-words">
             {content}
           </p>
         )}
@@ -566,7 +566,7 @@ export function GeneratedNote({ note, onSave, isSaving }: GeneratedNoteProps) {
   return (
     <div className="mt-8">
       {/* Action bar: h2 + Save note + Copy All */}
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
         <h2
           ref={headingRef}
           tabIndex={-1}

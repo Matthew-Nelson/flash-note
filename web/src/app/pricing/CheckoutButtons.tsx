@@ -141,11 +141,11 @@ export function CheckoutButtons({
       {/* Pricing cards */}
       <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
         {/* Monthly Plan */}
-        <div className="card p-8 shadow-fn-base">
+        <div className="card p-8">
           <h2 className="text-xl font-semibold text-fn-text-primary mb-2">Monthly</h2>
           <p className="text-fn-text-secondary mb-6">Pay month-to-month, cancel anytime</p>
           <div className="mb-6">
-            <span className="text-5xl font-bold text-fn-text-primary">$29</span>
+            <span className="display-type text-6xl text-fn-text-primary">$29</span>
             <span className="text-fn-text-muted">/month</span>
           </div>
           <ul className="space-y-4 mb-8">
@@ -182,11 +182,11 @@ export function CheckoutButtons({
           <div className="absolute -top-4 left-1/2 -translate-x-1/2 z-10">
             <span className="badge bg-fn-primary-light text-fn-primary px-4 py-1 text-sm font-semibold">Save 17%</span>
           </div>
-          <div className="card p-8 border-2 border-fn-primary shadow-fn-base">
+          <div className="card p-8 border-2 border-fn-primary">
             <h2 className="text-xl font-semibold text-fn-text-primary mb-2">Annual</h2>
             <p className="text-fn-text-secondary mb-6">Best value for committed users</p>
             <div className="mb-6">
-              <span className="text-5xl font-bold text-fn-primary">$24</span>
+              <span className="display-type text-6xl text-fn-primary">$24</span>
               <span className="text-fn-text-muted">/month</span>
               <p className="text-fn-text-muted text-sm mt-1">Billed annually ($290/year)</p>
             </div>

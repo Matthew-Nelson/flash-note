@@ -15,6 +15,12 @@ describe('TopBar', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
   });
 
+  it('leaves the h1 to the record on detail screens', () => {
+    render(<TopBar title="Patient" hasPageHeading />);
+    expect(screen.getByText('Patient')).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+
   it('renders back button when backHref is provided', () => {
     render(<TopBar title="Settings" backHref="/dashboard" />);
     const backButton = screen.getByRole('link', { name: 'Go back' });

@@ -39,8 +39,7 @@ export default async function NewNotePage({ searchParams }: Props) {
   return (
     <>
       <TopBar title="New Note" backHref="/dashboard" />
-      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6">
-        <h1 className="sr-only">New note</h1>
+      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 w-full max-w-6xl mx-auto">
         <div className="flex gap-6">
           <div className="flex-1 min-w-0">
             <NoteGenerationForm
@@ -49,9 +48,11 @@ export default async function NewNotePage({ searchParams }: Props) {
               initialPatientId={selectedPatient?.id ?? null}
             />
           </div>
-          <div className="hidden xl:block w-72 flex-shrink-0">
-            <PatientContextPreview patient={selectedPatient} />
-          </div>
+          {selectedPatient && (
+            <div className="hidden xl:block w-64 flex-shrink-0">
+              <PatientContextPreview patient={selectedPatient} />
+            </div>
+          )}
         </div>
       </main>
     </>

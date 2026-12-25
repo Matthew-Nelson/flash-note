@@ -40,23 +40,23 @@ export function NoteRow({ note }: NoteRowProps) {
     : null;
 
   return (
-    <tr className="border-b border-fn-border last:border-b-0 hover:bg-fn-bg-secondary/50">
-      <td className="px-4 py-3 align-top text-fn-sm">
+    <tr className="border-b border-fn-border last:border-b-0 hover:bg-fn-bg-primary">
+      <td className="px-3 py-3 align-top text-fn-base">
         <Link
           href={`/dashboard/notes/${note.id}`}
-          className="text-fn-primary-DEFAULT hover:underline"
+          className="text-fn-primary hover:underline"
         >
           {formatDate(note.createdAt)}
         </Link>
       </td>
-      <td className="px-4 py-3 align-top text-fn-sm text-fn-text-primary">
+      <td className="px-3 py-3 align-top text-fn-base text-fn-text-primary">
         {NOTE_TYPE_LABELS[note.noteType] ?? note.noteType}
       </td>
-      <td className="px-4 py-3 align-top text-fn-sm">
+      <td className="px-3 py-3 align-top text-fn-base">
         {patientName && note.patientId ? (
           <Link
             href={`/dashboard/patients/${note.patientId}`}
-            className="text-fn-primary-DEFAULT hover:underline"
+            className="text-fn-primary hover:underline"
           >
             {patientName}
           </Link>
@@ -64,10 +64,10 @@ export function NoteRow({ note }: NoteRowProps) {
           <span className="text-fn-text-secondary">—</span>
         )}
       </td>
-      <td className="px-4 py-3 align-top text-fn-sm text-fn-text-primary capitalize">
+      <td className="px-3 py-3 align-top text-fn-base text-fn-text-primary capitalize">
         {note.modality?.replace('_', ' ') ?? '—'}
       </td>
-      <td className="px-4 py-3 align-top text-fn-sm text-fn-text-secondary max-w-[300px]">
+      <td className="px-3 py-3 align-top text-fn-base text-fn-text-secondary max-w-[300px]">
         <span className="line-clamp-2">{firstSectionPreview(note.content)}</span>
       </td>
     </tr>

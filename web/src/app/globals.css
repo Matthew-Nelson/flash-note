@@ -18,6 +18,51 @@ body {
   }
 }
 
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  letter-spacing: -0.055em;
+  font-weight: 700;
+}
+
+.wordmark::before {
+  content: '';
+  width: 0.94em;
+  height: 1.08em;
+  background: currentColor;
+  clip-path: polygon(28% 0, 100% 0, 50% 45%, 93% 45%, 0 100%, 28% 56%, 0 56%);
+}
+
+.display-type {
+  font-family: var(--fn-font-display);
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  line-height: 1.04;
+}
+
+.eyebrow {
+  font-size: var(--fn-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+mark {
+  background: #d2edaa;
+  color: inherit;
+}
+
+.bg-fn-sidebar-bg :focus-visible {
+  outline-color: #d2edaa;
+}
+
+@media screen and (max-width: 640px) {
+  .input-field {
+    font-size: 1rem;
+  }
+}
+
 @media print {
   /* Page setup */
   @page {

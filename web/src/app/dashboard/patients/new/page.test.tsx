@@ -11,7 +11,7 @@ vi.mock('@/server/lib/get-session', () => ({
 
 vi.mock('@/components/TopBar', () => ({
   TopBar: ({ title }: { title: string }) => (
-    <header data-testid="top-bar">{title}</header>
+    <header data-testid="top-bar"><h1>{title}</h1></header>
   ),
 }));
 

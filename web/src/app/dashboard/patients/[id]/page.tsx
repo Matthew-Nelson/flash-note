@@ -53,7 +53,7 @@ export default async function PatientDetailPage({ params }: Props) {
 
   return (
     <>
-      <TopBar title="Patient" backHref="/dashboard/patients" />
+      <TopBar hasPageHeading title="Patient" backHref="/dashboard/patients" />
       <main
         id="main-content"
         tabIndex={-1}

@@ -38,7 +38,7 @@ export function VersionHistory({ sectionId, versions }: VersionHistoryProps) {
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-controls={panelId}
-        className="text-fn-sm text-fn-primary-DEFAULT hover:underline"
+        className="text-fn-sm text-fn-primary hover:underline"
       >
         {expanded ? 'Hide history' : `History (${rows.length - 1} ${rows.length - 1 === 1 ? 'edit' : 'edits'})`}
       </button>

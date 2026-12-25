@@ -29,7 +29,7 @@ export default async function SettingsPage() {
     <>
       <TopBar title="Account Settings" backHref="/dashboard" />
       <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6">
-        <div className="max-w-2xl space-y-6">
+        <div className="max-w-3xl mx-auto space-y-6">
           {/* Account Information */}
           <Card>
             <CardContent>
@@ -39,7 +39,7 @@ export default async function SettingsPage() {
               <div className="space-y-4">
                 <div>
                   <span className="block text-sm text-fn-text-secondary mb-1">Email</span>
-                  <p className="text-fn-text-primary">{session.email}</p>
+                  <p className="text-fn-text-primary break-words">{session.email}</p>
                 </div>
                 <div>
                   <span className="block text-sm text-fn-text-secondary mb-1">Email Status</span>

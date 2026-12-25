@@ -71,26 +71,26 @@ describe('Home (landing page)', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders trust signals section with HIPAA badge', () => {
+  it('links to the privacy policy alongside the sample note', () => {
     render(<Home />);
-    expect(screen.getByText('HIPAA Compliant')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Data privacy' })).toHaveAttribute('href', '/privacy');
   });
 
-  it('renders trust signals section with encryption badge', () => {
+  it('links to the business associate agreement', () => {
     render(<Home />);
-    expect(screen.getByText('256-bit Encryption')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Business Associate Agreement' })).toHaveAttribute('href', '/baa');
   });
 
-  it('renders trust signals section with PT badge', () => {
+  it('identifies the clinical audience', () => {
     render(<Home />);
     expect(screen.getByText('Built for Physical Therapists')).toBeInTheDocument();
   });
 
-  it('renders testimonial placeholder section', () => {
+  it('shows a draft with a specific measurement instead of placeholder testimonials', () => {
     render(<Home />);
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'What Therapists Are Saying' })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('figure')).toHaveTextContent('95° to 110°');
+    expect(screen.getByRole('figure')).toHaveTextContent('Draft');
+    expect(screen.queryByText(/testimonials from beta testers/i)).not.toBeInTheDocument();
   });
 
   it('hero CTA container has flex-wrap for responsive layout', () => {
