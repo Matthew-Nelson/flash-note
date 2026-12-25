@@ -510,6 +510,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
           patientContext: null,
         },
       );
+      await versionsDal.createInitialVersions(seedClient, note.id, note.content, USER_ID);
       await seedClient.query('COMMIT');
     } finally {
       seedClient.release();
@@ -561,6 +562,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
       [note.id, SUB_SECTION_ID],
     );
     expect(versionRows.rows).toHaveLength(2);
+    expect(versionRows.rows[0]).toEqual({ version: 1, source: 'generated' });
     expect(versionRows.rows[1].version).toBe(2);
     expect(versionRows.rows[1].source).toBe('manual');
   });
