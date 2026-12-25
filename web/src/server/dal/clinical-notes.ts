@@ -333,3 +333,30 @@ export async function archiveClinicalNote(
   );
   return result.rows.length > 0;
 }
+
+// The dashboard needs identifiers and activity dates only. Keep clinical text
+// and patient context out of both the query and the client response.
+export async function findRecentWork(userId: string) {
+  const notes = await db.query<{
+    id: string; noteType: NoteType; updatedAt: Date; patientName: string | null; patientId: string | null;
+  }>(
+    `SELECT n.id, n.note_type AS "noteType", n.updated_at AS "updatedAt",
+            p.id AS "patientId", p.first_name || ' ' || p.last_name AS "patientName"
+     FROM clinical_notes n
+     LEFT JOIN patients p ON p.id = n.patient_id AND p.user_id = $1 AND p.archived_at IS NULL
+     WHERE n.user_id = $1 AND n.archived_at IS NULL
+     ORDER BY n.updated_at DESC, n.id DESC LIMIT 5`,
+    [userId],
+  );
+  const patients = await db.query<{ id: string; name: string; lastActivity: Date }>(
+    `SELECT p.id, p.first_name || ' ' || p.last_name AS name,
+            GREATEST(p.updated_at, MAX(n.updated_at)) AS "lastActivity"
+     FROM patients p
+     LEFT JOIN clinical_notes n ON n.patient_id = p.id AND n.user_id = $1 AND n.archived_at IS NULL
+     WHERE p.user_id = $1 AND p.archived_at IS NULL
+     GROUP BY p.id
+     ORDER BY "lastActivity" DESC, p.id DESC LIMIT 5`,
+    [userId],
+  );
+  return { notes: notes.rows, patients: patients.rows };
+}

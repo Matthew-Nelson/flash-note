@@ -9,6 +9,7 @@ import { SubscriptionBadge } from '@/components/ui';
 import { Movement } from '@/components/Movement';
 import { TopBar } from '@/components/TopBar';
 import { ManageSubscriptionButton } from './ManageSubscriptionButton';
+import { RecentWork } from './RecentWork';
 import { CheckoutSuccessAlert } from './CheckoutSuccessAlert';
 
 /**
@@ -215,6 +216,8 @@ export default async function DashboardPage() {
             </Link>
           </div>
         </section>
+
+        <RecentWork />
 
         <section aria-label="Workspace shortcuts" className="divide-y divide-fn-border">
           {[

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 
+import { createPatient, createNote, createUser, uniqueWord } from './helpers/db';
 import { SHARED_USER_STATE, signInNewUser } from './fixtures/web';
 
 /**
@@ -99,4 +100,27 @@ test.describe('Sign Out', () => {
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByText('Your session has expired. Please sign in again.')).toBeVisible();
   });
+});
+
+test('recent work hides identifiers by default, scopes records and opens a linked follow-up', async ({ page }) => {
+  const user = await signInNewUser(page, { label: 'recent' });
+  const other = await createUser({ label: 'other' });
+  const hidden = uniqueWord('Other');
+  const foreign = await createPatient(other.id, { firstName: 'Test', lastName: hidden });
+  await createNote(other.id, { patientId: foreign.id, subjective: 'Other visit' });
+  const lastName = uniqueWord('Recent');
+  const patient = await createPatient(user.id, { firstName: 'Test', lastName });
+  const note = await createNote(user.id, { patientId: patient.id, subjective: 'Do not show visit text' });
+  await expect(page.getByText(lastName, { exact: false })).toHaveCount(0);
+  const reveal = page.getByRole('button', { name: 'Show records' });
+  await reveal.click();
+  const recent = page.getByRole('region', { name: 'Recent work' });
+  await expect(recent.getByRole('link', { name: /Daily note/ })).toHaveAttribute('href', `/dashboard/notes/${note.id}`);
+  await expect(recent).not.toContainText(hidden);
+  await expect(recent).not.toContainText('Do not show visit text');
+  await recent.getByRole('button', { name: 'Hide records' }).click();
+  await expect(recent).not.toContainText(lastName);
+  await reveal.click();
+  await recent.getByRole('link', { name: `New note for Test ${lastName}` }).click();
+  await expect(page.getByRole('textbox', { name: 'Patient', exact: true })).toHaveValue(`Test ${lastName}`);
 });

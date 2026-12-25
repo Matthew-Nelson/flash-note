@@ -37,6 +37,7 @@ vi.mock('@/components/TopBar', () => ({
   ),
 }));
 
+vi.mock('@/actions/notes', () => ({ loadRecentWork: vi.fn() }));
 // Mock billing actions — prevents transitive import of billing service → config (no DATABASE_URL in test env)
 vi.mock('@/actions/billing', () => ({
   createPortalAction: vi.fn(),

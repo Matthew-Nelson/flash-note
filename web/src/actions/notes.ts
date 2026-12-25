@@ -21,6 +21,7 @@ import {
   findPatientById,
   createClinicalNote,
   findClinicalNoteById,
+  findRecentWork,
   updateClinicalNoteContent,
   archiveClinicalNote,
   createInitialVersions,
@@ -630,4 +631,29 @@ export async function archiveNoteAction(
     );
     return { success: false, error: 'internal_error' };
   }
+}
+
+export async function loadRecentWork(): Promise<ActionResult<Awaited<ReturnType<typeof findRecentWork>>>> {
+  const session = await getSession();
+  if (!session?.emailVerified) return { success: false, error: 'unauthenticated' };
+  const { userId } = session;
+  const rate = await checkRateLimit(apiRateLimit, `recent:${userId}`);
+  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+
+  const data = await findRecentWork(userId);
+  const { ipAddress, userAgent } = await getRequestContext();
+  const audit = { userId, ipAddress, userAgent, status: 'SUCCESS' } as const;
+  const patientIds = new Set(data.patients.map(patient => patient.id));
+  for (const note of data.notes) {
+    if (note.patientId) patientIds.add(note.patientId);
+  }
+  await auditService.log({
+    ...audit, action: AuditAction.PATIENT_VIEWED,
+    metadata: { source: 'dashboard', patientIds: [...patientIds] },
+  });
+  await auditService.log({
+    ...audit, action: AuditAction.NOTE_VIEWED,
+    metadata: { source: 'dashboard', noteIds: data.notes.map(note => note.id) },
+  });
+  return { success: true, data };
 }
