@@ -740,6 +740,6 @@ describe('note patient lookup', () => {
     h.findPatientById.mockResolvedValue(null);
     expect(await loadNotePatient(toFormData({ id: PATIENT_ID }))).toEqual({ success: false, error: 'patient_not_found' });
     expect(h.findPatientById).toHaveBeenCalledWith({ type: 'user', userId: USER_ID }, PATIENT_ID);
-    expect(h.auditLog).toHaveBeenCalledWith(expect.objectContaining({ status: 'FAILURE' }));
+    expect(h.auditLog).toHaveBeenCalledWith(expect.objectContaining({ action: AuditAction.ACCESS_DENIED, status: 'FAILURE' }));
   });
 });

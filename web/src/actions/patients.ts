@@ -435,7 +435,7 @@ export async function loadNotePatient(form: FormData): Promise<ActionResult<Note
   const patient = await findPatientById({ type: 'user', userId }, parsed.data);
   const { ipAddress, userAgent } = await getRequestContext();
   await auditService.log({
-    userId, action: AuditAction.PATIENT_VIEWED, status: patient ? 'SUCCESS' : 'FAILURE', ipAddress, userAgent,
+    userId, action: patient ? AuditAction.PATIENT_VIEWED : AuditAction.ACCESS_DENIED, status: patient ? 'SUCCESS' : 'FAILURE', ipAddress, userAgent,
     metadata: { source: 'note_selection', patientId: parsed.data },
   });
   if (!patient) return { success: false, error: 'patient_not_found' };

@@ -41,7 +41,7 @@ export default async function NewNotePage({ searchParams }: Props) {
   if (patientId.success) {
     const { ipAddress, userAgent } = await getRequestContext();
     await auditService.log({
-      userId: session.userId, action: AuditAction.PATIENT_VIEWED,
+      userId: session.userId, action: selectedPatient ? AuditAction.PATIENT_VIEWED : AuditAction.ACCESS_DENIED,
       status: selectedPatient ? 'SUCCESS' : 'FAILURE',
       metadata: { source: 'new_note', patientId: patientId.data }, ipAddress, userAgent,
     });
