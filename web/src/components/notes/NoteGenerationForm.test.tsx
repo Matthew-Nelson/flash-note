@@ -254,7 +254,7 @@ describe('NoteGenerationForm', () => {
       success: false,
       error: 'validation_error',
       fieldErrors: {
-        quickNotes: ['Quick notes must be at least 10 characters.'],
+        quickNotes: ['Validation failed'],
       },
     });
     const user = userEvent.setup();
@@ -267,6 +267,33 @@ describe('NoteGenerationForm', () => {
     await waitFor(() => {
       expect(screen.getByText('Quick notes must be at least 10 characters.')).toBeInTheDocument();
     });
+  });
+
+  it('explains invalid duration without exposing server messages or clearing unrelated errors', async () => {
+    mockGenerateNoteAction.mockResolvedValue({
+      success: false, error: 'validation_error',
+      fieldErrors: { duration: ['internal detail'], quickNotes: ['internal detail'] },
+    });
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+    await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
+    const duration = screen.getByRole('spinbutton', { name: /Duration/ });
+    expect(duration).toHaveAccessibleDescription('Enter a whole number from 1 to 480 minutes.');
+    expect(screen.queryByText('internal detail')).not.toBeInTheDocument();
+    await user.type(duration, '30');
+    expect(duration).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(/Session Notes/)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it.each(['Control', 'Meta'])('generates from the editor with %s+Enter and preserves plain Enter', async (key) => {
+    mockGenerateNoteAction.mockResolvedValue(buildSuccessResponse());
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+    await user.type(screen.getByLabelText(/Session Notes/), 'first line{Enter}second line');
+    expect(mockGenerateNoteAction).not.toHaveBeenCalled();
+    await user.keyboard(`{${key}>}{Enter}{/${key}}`);
+    expect(mockGenerateNoteAction).toHaveBeenCalledTimes(1);
+    expect(mockGenerateNoteAction.mock.calls[0][0].get('quickNotes')).toBe('first line\nsecond line');
   });
 
   it('aria-describedby on Session Notes textarea is set when fieldErrors present, unset when absent', async () => {
@@ -307,14 +334,14 @@ describe('NoteGenerationForm', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeInTheDocument();
-      expect(screen.getByText('Too short.')).toBeInTheDocument();
+      expect(screen.getByText('Quick notes must be at least 10 characters.')).toBeInTheDocument();
     });
 
     // Type in Session Notes field — system error persists, field error clears
     await user.type(screen.getByRole('textbox', { name: /Session Notes/i }), ' more text');
 
     await waitFor(() => {
-      expect(screen.queryByText('Too short.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Quick notes must be at least 10 characters.')).not.toBeInTheDocument();
     });
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });

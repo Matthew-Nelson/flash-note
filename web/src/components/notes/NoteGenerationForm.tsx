@@ -35,7 +35,7 @@ const NOTE_TYPE_LABELS: Record<NoteType, string> = {
 /** Step indicator rendered above the form */
 function StepIndicator({ activeStep }: { activeStep: 1 | 2 }) {
   return (
-    <nav aria-label="Form steps" className="flex items-center gap-2 mb-6">
+    <nav aria-label="Form steps" className="flex items-center gap-2 mb-4 text-center print:hidden">
       <div className="flex items-center gap-2">
         <span
           className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-semibold ${
@@ -211,7 +211,15 @@ export function NoteGenerationForm({
 
   function handleQuickNotesChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     setQuickNotes(e.target.value);
-    setFieldErrors(null);
+    clearFieldError('quickNotes');
+  }
+
+  function clearFieldError(field: string) {
+    if (!fieldErrors?.[field]) return;
+    const remaining = { ...fieldErrors };
+    delete remaining[field];
+    setFieldErrors(remaining);
+    if (!Object.keys(remaining).length && errorCode === 'validation_error') setErrorCode(null);
   }
 
   const wordCount = quickNotes.trim().split(/\s+/).filter(Boolean).length;
@@ -254,40 +262,27 @@ export function NoteGenerationForm({
           />
         </div>
       ) : (
-        <div className="card p-4 sm:p-7">
+        <div className="rounded-fn-lg bg-fn-bg-card border border-fn-border">
           <form method="post" onSubmit={handleSubmit} noValidate>
-            {/* Patient selector — displays preselected patient from
-                /notes/new?patientId=... query param (Plan 04-03). A full
-                typeahead replaces this stub in a later iteration. */}
-            <div className="mb-5">
-              <label htmlFor="patient" className="label block text-fn-sm mb-1.5">
-                Patient{' '}
-                <span className="text-fn-2xs text-fn-text-secondary ml-1">
-                  {selectedPatient ? 'Selected' : '(optional)'}
-                </span>
-              </label>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-fn-border bg-fn-primary-50 rounded-t-fn-lg px-4 py-3 sm:px-6">
+              <label htmlFor="patient" className="eyebrow text-fn-primary">Patient</label>
               <input
                 id="patient"
                 type="text"
                 readOnly
-                value={
-                  selectedPatient
-                    ? `${selectedPatient.firstName} ${selectedPatient.lastName}`
-                    : ''
-                }
+                value={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : ''}
                 placeholder="No patient selected"
                 aria-describedby={selectedPatient ? undefined : 'patient-hint'}
-                className="input-field w-full px-3 py-2.5 text-fn-base"
+                className="min-w-0 w-full sm:min-w-[12rem] sm:w-auto sm:flex-1 bg-transparent text-fn-base font-semibold placeholder:text-fn-text-secondary"
               />
               {!selectedPatient && (
-                <p id="patient-hint" className="mt-2 text-fn-sm text-fn-text-secondary">
+                <p id="patient-hint" className="text-fn-sm text-fn-text-secondary">
                   This note won’t be linked to a patient. To link it, start a new note from a patient record.
                 </p>
               )}
             </div>
 
-            {/* 2-col row: Template + Modality */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+            <div className="grid grid-cols-2 md:grid-cols-4 items-start gap-3 sm:gap-4 p-4 sm:p-6">
               {/* Note Type (Template) */}
               <div>
                 <label htmlFor="noteType" className="label block text-fn-sm mb-1.5">
@@ -332,10 +327,6 @@ export function NoteGenerationForm({
                   <option value="telehealth">Telehealth</option>
                 </select>
               </div>
-            </div>
-
-            {/* 2-col row: Duration + Session Date */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
               {/* Duration */}
               <div>
                 <label htmlFor="duration" className="label block text-fn-sm mb-1.5">
@@ -347,13 +338,25 @@ export function NoteGenerationForm({
                   name="duration"
                   type="number"
                   value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
+                  onChange={(e) => {
+                    setDuration(e.target.value);
+                    clearFieldError('duration');
+                  }}
+                  aria-invalid={!!fieldErrors?.duration}
+                  aria-describedby={fieldErrors?.duration ? 'duration-error' : undefined}
                   min={1}
                   max={480}
                   placeholder="45 min"
                   className="input-field w-full px-3 py-2.5 text-fn-base"
                   disabled={isPending}
                 />
+                <div aria-live="assertive">
+                  {fieldErrors?.duration && (
+                    <p id="duration-error" className="text-fn-error text-sm mt-1">
+                      Enter a whole number from 1 to 480 minutes.
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* Session Date — readonly, not sent in FormData */}
@@ -372,48 +375,47 @@ export function NoteGenerationForm({
             </div>
 
             {/* Session Notes textarea */}
-            <div className="mb-5">
-              <label htmlFor="quickNotes" className="label block text-fn-sm mb-1.5">
-                Session Notes <span className="text-fn-error">*</span>
-              </label>
+            <div className="px-4 sm:px-6">
+              <div className="flex flex-wrap items-baseline justify-between gap-1 mb-2">
+                <label htmlFor="quickNotes" className="label text-lg">
+                  Session Notes <span className="text-fn-error">*</span>
+                </label>
+                <span className="text-fn-sm text-fn-text-secondary tabular-nums">
+                  {wordCount} {wordCount === 1 ? 'word' : 'words'}
+                </span>
+              </div>
               <textarea
                 ref={quickNotesRef}
                 id="quickNotes"
                 name="quickNotes"
                 value={quickNotes}
                 onChange={handleQuickNotesChange}
+                aria-keyshortcuts="Meta+Enter Control+Enter"
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  if (!event.repeat && !isPending) event.currentTarget.form?.requestSubmit();
+                }}
+                aria-invalid={!!fieldErrors?.quickNotes}
                 required
                 aria-required="true"
                 aria-describedby={fieldErrors?.quickNotes ? 'quickNotes-error' : undefined}
                 maxLength={5000}
-                rows={8}
+                rows={9}
                 placeholder="Pt reports decreased L knee pain 5/10, AROM flexion 95deg, performed manual therapy and therapeutic exercise..."
-                className={`input-field w-full px-4 py-3 leading-relaxed resize-y min-h-[220px] ${fieldErrors?.quickNotes ? 'input-field-error' : ''}`}
+                className={`input-field w-full px-4 py-4 text-base leading-7 resize-y min-h-[220px] ${fieldErrors?.quickNotes ? 'input-field-error' : ''}`}
                 disabled={isPending}
               />
-              <div className="flex items-start justify-between mt-1">
-                <div>
-                  {fieldErrors?.quickNotes && (
-                    <p id="quickNotes-error" className="text-fn-error text-fn-sm">
-                      {fieldErrors.quickNotes[0]}
-                    </p>
-                  )}
-                </div>
-                <p className="text-fn-2xs text-fn-text-secondary ml-4 shrink-0">
-                  {wordCount} words
-                </p>
+              <div aria-live="assertive">
+                {fieldErrors?.quickNotes && (
+                  <p id="quickNotes-error" className="text-fn-error text-fn-sm">
+                    Quick notes must be at least 10 characters.
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* TEMPORARY: "Additional Context" free-text input.
-                This field is a bridge until PHI Storage Phase 2 lands the functional patient
-                selector and stored patient context. When PHI Storage PR 3 (Notes end-to-end)
-                ships, this free-text input will be replaced by:
-                1. A patient search/typeahead selector (backed by api.getPatients())
-                2. Stored patient context from patients.context (auto-injected into generation)
-                See: https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/planning/PHI_STORAGE_PLAN.md (Chunk 6, "New Note page")
-                See: https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/planning/UI_OVERHAUL_PLAN.md ("Additional Context Deprecation Plan") */}
-            <div className="mb-6">
+            <div className="px-4 sm:px-6 mt-4 mb-5">
               <label htmlFor="patientContext" className="label block text-fn-sm mb-1.5">
                 Additional Context{' '}
                 <span className="text-fn-text-secondary text-fn-2xs">(optional)</span>
@@ -431,20 +433,23 @@ export function NoteGenerationForm({
               />
             </div>
 
-            {/* Submit button */}
-            <Button
-              type="submit"
-              size="lg"
-              disabled={isPending}
-              loading={isPending}
-              aria-busy={isPending}
-              className="w-full"
-            >
-              {isPending ? 'Generating...' : 'Generate Professional Note'}
-            </Button>
+            <div className="flex items-center justify-between flex-wrap gap-3 px-4 py-4 sm:px-6 border-t border-fn-border">
+              <p className="hidden md:block text-sm text-fn-text-secondary">
+                Press ⌘ Enter or Ctrl Enter in Session Notes to generate.
+              </p>
+              <Button
+                type="submit"
+                disabled={isPending}
+                loading={isPending}
+                aria-busy={isPending}
+                className="w-full md:w-auto"
+              >
+                {isPending ? 'Generating...' : 'Generate Professional Note'}
+              </Button>
+            </div>
 
             {/* Loading status */}
-            <div aria-live="polite" className="mt-3 min-h-[1.25rem]">
+            <div aria-live="polite" className="empty:hidden pb-4 px-4">
               {isPending && (
                 <p className="text-fn-sm text-fn-text-secondary text-center">
                   Generating your professional note... (this may take up to 30 seconds)

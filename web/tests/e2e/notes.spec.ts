@@ -22,6 +22,27 @@ async function generateNote(page: Page, quickNotes: string): Promise<void> {
 }
 
 test.describe('Note generation', () => {
+  test('keeps the patient status legible alongside the sidebar and generates from the keyboard', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await signInNewUser(page, { label: 'keyboard' });
+    await page.goto('/dashboard/notes/new');
+    const patient = page.getByPlaceholder('No patient selected');
+    await expect(patient).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // An empty input's scrollWidth doesn't include its placeholder.
+    const fits = await patient.evaluate((input: HTMLInputElement) => {
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = getComputedStyle(input).font;
+      return context.measureText(input.placeholder).width <= input.clientWidth;
+    });
+    expect(fits).toBe(true);
+
+    const notes = page.getByLabel('Session Notes');
+    await fill(notes, 'Pt reports L knee pain after exercise');
+    await notes.press('Control+Enter');
+    await expect(page.getByText(MOCK_SUBJECTIVE)).toBeVisible();
+  });
+
   test('generates a SOAP note and counts it toward monthly usage', async ({ page }) => {
     await signInNewUser(page, { label: 'generate' });
     await expect(page.getByRole('main')).toContainText(/Notes This Month\s*0(?!\d)/);
