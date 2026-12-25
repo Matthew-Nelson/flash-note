@@ -5,9 +5,9 @@
 This is the single source of truth for the status of technical work. Two other files track specific things:
 
 - [BUGS.md](./BUGS.md) lists open and suspected bugs.
-- [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) lists the gates for the deferred deployment.
+- [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) lists the gates for broader release.
 
-FlashNote is a portfolio project. Feature work comes first; deployment is deferred until features are complete.
+FlashNote is a portfolio project. The next deployment milestone is an invite-only evaluation with one or two physical therapists and time-limited recruiter demos, using fictional cases. Public registration, payments, and use with real patient data are deferred.
 
 ---
 
@@ -16,8 +16,8 @@ FlashNote is a portfolio project. Feature work comes first; deployment is deferr
 What is built in this branch:
 
 - **Auth.** Email/password signup with invite-code gating, email verification, password reset, opaque-token cookie sessions (24h idle, 7-day absolute), progressive lockout, and Upstash rate limiting.
-- **Note generation.** Gemini 2.5 Flash; production config enforces Vertex AI with ADC, and a Claude provider exists for dev only. Template-driven prompts with explicit Gemini safety settings. A hallucinated-number detector. Patient context injected into generation. SOAP cards with inline editing and per-section copy.
-- **PHI storage.** Patients (create, edit, archive, persistent context). Clinical notes with append-only versions. Note templates. Per-user style preferences. Notes list with full-text search over note content (#118). A generated note is reviewed in place of the form and saved, then opens on its own page.
+- **Note generation.** Gemini via the existing provider; production config enforces Vertex AI with ADC, and a Claude provider exists for dev only. Template-driven prompts with explicit Gemini safety settings. A hallucinated-number detector. Patient context injected into generation. SOAP cards with inline editing and per-section copy.
+- **PHI storage.** Patients (create, edit, archive, persistent context). Clinical notes with append-only versions. Note templates. Per-user style preferences. Notes list with literal text search over note content (#118). A generated note is reviewed in place of the form and saved, then opens on its own page.
 - **Billing.** Stripe checkout, customer portal, and webhooks with idempotency and retry-safe rollback. Trial expiry enforced.
 - **Logging.** Pino with the GCP config, PHI redaction paths, and a client telemetry endpoint (`/api/telemetry`). Sentry has been removed.
 - **UI.** Sidebar dashboard layout and redesigned auth and marketing pages. Polish pass done: 44px touch targets, print stylesheet, reduced motion, 375px layouts.
@@ -28,7 +28,32 @@ What is built in this branch:
 
 ## Next up
 
-This is the proposed order. Each item should be its own PR.
+The private evaluation comes first. The existing feature checklist below remains the product backlog. Each implementation phase should be independently testable.
+
+### Private evaluation
+
+- **Access.** Keep invite-only signup. Give each therapist and recruiter a named account. Add server-enforced expiration and a reversible disable control with session revocation. Seed fictional cases and give recruiters a smaller generation allowance. Apply the recruiter access policy below.
+- **Deployment.** Keep Next.js, PostgreSQL, Cloud Run, and Vertex AI. Use a dedicated synthetic-only environment. Use request-based Cloud Run with zero minimum instances and its default HTTPS URL for the first invites. Use Neon Free once the existing migrations, TLS connection, and sign-in and note flow pass against a database that has gone idle. Keep `demo.<owned-domain>` as the desired address and defer the apex website. Verify runtime auth, secrets, migration and rollback, email, restore, and account isolation. Current Terraform and app config pin Gemini 2.5 Flash, which Google lists as retired. Evaluate supported replacements against synthetic SOAP cases and smoke-test the exact deployed endpoint with ADC. [Google model lifecycle](https://docs.cloud.google.com/gemini/platform/models/model-versions).
+- **Entitlement and spend.** Separate pilot access from paid subscriptions, which currently gate generation. Keep payments disabled for the evaluation. Add per-account and project-wide pre-call limits and an operator pause. Start with an operator report for estimated AI cost and Cloud Billing for project totals. Record billable units by model and feature before adding speech, since the existing successful-generation counters are best effort.
+- **Operations.** Use metadata-only logs and audits. Alert on uptime, database and model failures, metering gaps, and budget anomalies. Keep notes, transcripts, recordings, invite secrets, and sensitive query strings out of application and infrastructure logs. Verify the full invite → generate → save → revoke flow with synthetic test data. Count PT testers who return and complete notes independently of recruiter demos.
+
+### Recruiter access and spend decisions
+
+**Recruiter policy.** Bind a single-use invitation to a verified email address. Let the unredeemed invite expire after one week. Give the account a separate one-week window after redemption, with early revocation. Seed an initial visit and follow-up, and allow three live generation attempts to cover both cases and a retry. Keep the seeded review available when the allowance is exhausted. Extend access by request. A walkthrough with pre-generated drafts is the lower-cost option if account setup or live generation gets in the way.
+
+**How to choose the budget.** Target near-zero fixed spend. Check the billing account’s available Cloud Run and supporting service allowances, database quotas, and email and rate-limiting tiers. Run representative fictional drafts on the candidate model and use measured provider units to estimate cost per attempt. Size PT allowances from the evaluation exercises and expected repeat use. Set a shared ceiling across both groups and reserve part of it for PTs if recruiter activity could consume their allowance. Approve the monthly budget from baseline costs, expected variable use, and headroom before provisioning. Review billed totals and quota hits before raising limits. [Google Cloud Pricing Calculator](https://cloud.google.com/products/calculator) · [Model pricing](https://cloud.google.com/model-garden/pricing) · [Cloud Billing budgets](https://docs.cloud.google.com/billing/docs/how-to/budgets)
+
+**Near-zero-cost estimate, December 2026.** At occasional demo traffic, expect roughly $0 in monthly hosting and database charges within available free-tier quotas, with possible small usage charges for image storage, secret versions, traffic, or logging. Neon Free suspends its compute when idle and has usage limits. Accept cold starts and a possible service pause if quotas are exhausted. Rehearse wake-up, migrations, verified database TLS, and synthetic backup and restore. Keep routine uptime checks off the database-backed health endpoint so checks do not keep the database awake. [Cloud Run pricing](https://cloud.google.com/run/pricing) · [Neon plans](https://neon.com/docs/introduction/plans) · [Artifact Registry pricing](https://cloud.google.com/artifact-registry/pricing) · [Secret Manager pricing](https://cloud.google.com/secret-manager/pricing)
+
+The always-on Cloud SQL and load balancer design would add roughly $28 per month before backups and traffic. Use the default Cloud Run HTTPS URL for the initial evaluation. Before using the demo subdomain, verify a low-cost front door that preserves session cookies and meets the project's TLS requirements. Cloud Run's direct custom domain mapping cannot enforce a TLS 1.2 minimum. [Cloud SQL pricing](https://cloud.google.com/sql/pricing) · [Load balancer pricing](https://cloud.google.com/load-balancing/pricing) · [Cloud Run custom domains](https://docs.cloud.google.com/run/docs/mapping-custom-domains)
+
+For a sizing example, assume 4,000 input and 2,000 billed output tokens including reasoning per attempt. At published standard non-global rates, 50 live attempts cost about $0.34 on Gemini 3.5 Flash-Lite or $1.16 on Gemini 3.8 Flash at January 2027 rates. Measure actual token usage and confirm the endpoint before setting PT allowances or an AI spend ceiling. [Gemini pricing](https://cloud.google.com/model-garden/pricing)
+
+### After the evaluation
+
+- **Voice dictation.** Compare OS dictation with web push-to-talk and short cloud transcription. Require review in the shorthand editor and meter audio separately. Defer ambient recording and raw-audio persistence.
+- **Browser extension.** Start with a Manifest V3 launcher that opens the authenticated web editor. Use PT feedback to decide whether a side panel or one explicitly supported synthetic EMR workflow warrants new permissions, API surface, and distribution work. Keep server authorization and quotas in the same Next.js application. A richer client would need a scoped API and revocable auth. EMR insertion would also need explicit preview and confirmation, narrowly scoped browser permissions, and wrong-patient and wrong-field tests. Use private trusted-tester distribution if packaging is needed.
+- **Follow-up retrieval.** Validate whether one clinician-selected prior visit improves a draft before introducing ranked retrieval or embeddings.
 
 ### 1. Close the generate → save loop
 
@@ -52,7 +77,7 @@ Work through [BUGS.md](./BUGS.md). The backlog was re-verified against the code 
 | Task | Status |
 |---|---|
 | Per-section copy | ✅ |
-| Full-text search over note content | ✅ (#118) |
+| Literal text search over note content | ✅ (#118) |
 | Search by patient name and date range | ❌ |
 | Auto-generated note titles (the `title` field exists; nothing generates a title) | ❌ |
 | PDF export (patient, provider, date, SOAP sections) | ❌ |
@@ -94,15 +119,15 @@ The original design spec is [APP_GATING_STRATEGY.md](https://github.com/Matthew-
 
 ---
 
-## Deferred: deployment track
+## Deferred: public access, payments, and real patient data
 
-Everything needed to run FlashNote for real users is in [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md): applying Terraform, staging verification, the audit-log retention sink, alerts, Stripe live mode, legal review, and DAST. None of it starts until the project resumes deployment.
+The [launch checklist](./LAUNCH_CHECKLIST.md) tracks broader release gates, including staging verification, audit-log retention, alerts, Stripe live mode, and legal review. The private evaluation uses fictional cases. A clinical evaluation using real patient data requires its own approval and operating controls before any such data enters the system.
 
 ---
 
 ## Ideas (not scheduled)
 
-Voice input, OAuth/social login, treatment-plan generation, a custom template builder UI, and conversational or review modes. Earlier research for these is in the [historical docs](#history).
+OAuth/social login, treatment-plan generation, a custom template builder UI, and conversational or review modes. Earlier research for these is in the [historical docs](#history).
 
 API-as-a-service is not planned. Pursuing it would require extracting a standalone API server (see the ADR in CLAUDE.md).
 

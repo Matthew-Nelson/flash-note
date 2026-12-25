@@ -1,6 +1,6 @@
 # Launch Checklist
 
-Engineering and ops gates that must be true before FlashNote handles real users, real payments, or real PHI. Deployment is deferred (see [ROADMAP.md](./ROADMAP.md#deferred-deployment-track)); this list is for when it resumes.
+Engineering and operations gates for broader release, payments, and real patient data. The invite-only evaluation with fictional cases has its own scope in the [roadmap](./ROADMAP.md#private-evaluation).
 
 Business formation, insurance, tax, and marketing tasks are not tracked in this repo.
 
