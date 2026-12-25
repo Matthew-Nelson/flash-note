@@ -57,6 +57,15 @@ test.describe('Cross-account access', () => {
     await expect(page.getByText(ownerPatient.name)).toHaveCount(0);
   });
 
+  test('patient lookup in the editor cannot expose another account', async ({ page }) => {
+    await signInNewUser(page, { label: 'other-therapist' });
+    await page.goto('/dashboard/notes/new');
+    await page.getByRole('button', { name: 'Link patient' }).click();
+    await fill(page.getByRole('combobox', { name: 'Search patients by name' }), ownerPatient.name);
+    await expect(page.getByRole('option', { name: /No patients match/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: ownerPatient.name, exact: true })).toHaveCount(0);
+  });
+
   test("another account cannot generate a note against the owner's patient", async ({ page }) => {
     await signInNewUser(page, { label: 'intruder' });
 

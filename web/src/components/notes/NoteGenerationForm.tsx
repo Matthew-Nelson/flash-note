@@ -6,8 +6,12 @@ import { generateNoteAction, saveNoteAction } from '@/actions/notes';
 import type { GenerateNoteResponse } from '@/actions/notes';
 import { GeneratedNote } from './GeneratedNote';
 import { Alert, Button, ConfirmDialog } from '@/components/ui';
-import type { NoteSection, NoteType, NoteTemplateWithSections, Patient } from '@/lib/types';
+import type { NoteSection, NoteType, NoteTemplateWithSections, NotePatient } from '@/lib/types';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
+import { loadNotePatient, searchNotePatients } from '@/actions/patients';
+import { PatientTypeahead } from '@/components/patients/PatientTypeahead';
+import { PatientCreateForm } from '@/components/patients/PatientCreateForm';
+import { PatientContextPreview } from './PatientContextPreview';
 import { mapNoteError } from './error-messages';
 
 export const NOTE_ERROR_MESSAGES: Record<string, string> = {
@@ -84,16 +88,27 @@ export interface NoteGenerationFormProps {
   templates?: NoteTemplateWithSections[];
   /** When /notes/new?patientId=... is visited, the server component preloads
    * the patient and passes it here so the context panel renders immediately. */
-  selectedPatient?: Patient | null;
+  selectedPatient?: NotePatient | null;
   /** Preselected patientId — submitted as part of the generation FormData. */
   initialPatientId?: string | null;
 }
 
+async function searchPatients(query: string, signal: AbortSignal) {
+  const result = await searchNotePatients(query);
+  if (signal.aborted) return [];
+  if (!result.success) throw new Error('Patient search unavailable');
+  return result.data;
+}
+
 export function NoteGenerationForm({
   templates: _templates,
-  selectedPatient,
+  selectedPatient: initialPatient,
   initialPatientId = null,
 }: NoteGenerationFormProps = {}) {
+  const [selectedPatient, setSelectedPatient] = useState(initialPatient);
+  const [picker, setPicker] = useState<'search' | 'create' | 'loading' | null>(null);
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const patientId = selectedPatient === undefined ? initialPatientId : selectedPatient?.id;
   const [noteType, setNoteType] = useState<NoteType>('daily_note');
   const [modality, setModality] = useState<'in_person' | 'telehealth'>('in_person');
   const [duration, setDuration] = useState<string>('');
@@ -115,7 +130,7 @@ export function NoteGenerationForm({
     if (saveErrorCode || errorCode) errorRef.current?.focus();
   }, [saveErrorCode, errorCode]);
 
-  const hasDraft = !!(quickNotes.trim() || patientContext.trim() || generatedNote);
+  const hasDraft = !!(quickNotes.trim() || patientContext.trim() || generatedNote || picker === 'create');
 
   useEffect(() => {
     if (!hasDraft) return;
@@ -139,16 +154,19 @@ export function NoteGenerationForm({
   const quickNotesRef = useRef<HTMLTextAreaElement>(null);
   const focusNotesAfterDiscard = useRef(false);
   useEffect(() => {
-    if (!generatedNote && focusNotesAfterDiscard.current) {
+    if (!generatedNote && !isPending && focusNotesAfterDiscard.current) {
       focusNotesAfterDiscard.current = false;
       quickNotesRef.current?.focus();
     }
-  }, [generatedNote]);
+  }, [generatedNote, isPending]);
 
   // Rule 4: Clear all PHI state when logout is initiated OR when navigating
   // away from /dashboard/notes/new via usePhiCleanup.
   function clearPhi() {
     generationRef.current += 1;
+    setPicker(null);
+    setLookupFailed(false);
+    setSelectedPatient(null);
     setConfirmDiscard(false);
     setQuickNotes('');
     setPatientContext('');
@@ -168,8 +186,28 @@ export function NoteGenerationForm({
 
   usePhiCleanup(cleanupRef);
 
+  async function selectPatient(id: string) {
+    const generation = ++generationRef.current;
+    setPicker('loading');
+    setLookupFailed(false);
+    try {
+      const result = await loadNotePatient(id);
+      if (generation !== generationRef.current) return;
+      if (result.success) {
+        setSelectedPatient(result.data);
+        setPicker(null);
+        return;
+      }
+    } catch {
+      if (generation !== generationRef.current) return;
+    }
+    setLookupFailed(true);
+    setPicker('search');
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (picker || (selectedPatient?.context && patientContext.trim())) return;
     setErrorCode(null);
     setFieldErrors(null);
     const generation = ++generationRef.current;
@@ -181,9 +219,7 @@ export function NoteGenerationForm({
       if (duration.trim()) formData.set('duration', duration);
       formData.set('quickNotes', quickNotes.trim());
       if (patientContext.trim()) formData.set('patientContext', patientContext);
-      // Plan 04-03: forward the pre-selected patientId from the /notes/new
-      // query param so saveNoteAction can persist the linkage.
-      if (initialPatientId) formData.set('patientId', initialPatientId);
+      if (patientId) formData.set('patientId', patientId);
       const result = await generateNoteAction(formData);
       if (generation !== generationRef.current) return;
       if (result.success) {
@@ -212,7 +248,7 @@ export function NoteGenerationForm({
     startSaving(async () => {
       const formData = new FormData();
       formData.set('templateId', note.templateId);
-      if (initialPatientId) formData.set('patientId', initialPatientId);
+      if (patientId) formData.set('patientId', patientId);
       formData.set('noteType', noteType);
       formData.set('content', JSON.stringify(content));
       formData.set('quickNotes', quickNotes.trim());
@@ -270,6 +306,44 @@ export function NoteGenerationForm({
         {isSaving ? 'Saving note…' : ''}
       </div>
 
+      {selectedPatient && (
+        <PatientContextPreview patient={selectedPatient} className="mb-4" />
+      )}
+      <div aria-live="polite">
+        {picker === 'loading' && <p className="py-4">Loading patient…</p>}
+      </div>
+      <div aria-live="assertive">
+        {lookupFailed && <Alert variant="error">Could not link this patient. Search again before continuing.</Alert>}
+      </div>
+      {picker === 'create' && (
+        <section className="card p-5 mb-5">
+          <h2 className="text-lg font-semibold mb-4">New patient</h2>
+          <PatientCreateForm inline={{ onCreated: selectPatient, onCancel: () => setPicker('search') }} />
+        </section>
+      )}
+      {picker === 'search' && (
+        <section className="relative z-10 rounded-fn-lg bg-fn-bg-card border border-fn-border p-4 mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="font-semibold">Link a patient</h2>
+            <div className="flex gap-4">
+              <button type="button" className="text-fn-primary min-h-[44px] font-semibold" onClick={() => {
+                setLookupFailed(false);
+                setPicker('create');
+              }}>Add patient</button>
+              <button type="button" className="min-h-[44px] underline" onClick={() => {
+                setLookupFailed(false);
+                setPicker(null);
+              }}>Cancel</button>
+            </div>
+          </div>
+          <PatientTypeahead
+            selectedPatient={null}
+            onSelect={(match) => { if (match) void selectPatient(match.id); }}
+            fetchPatients={searchPatients}
+          />
+        </section>
+      )}
+
       {generatedNote ? (
         <div>
           <ConfirmDialog
@@ -303,7 +377,7 @@ export function NoteGenerationForm({
         </div>
       ) : (
         <div className="rounded-fn-lg bg-fn-bg-card border border-fn-border">
-          <form method="post" onSubmit={handleSubmit} noValidate>
+          <form inert={!!picker} method="post" onSubmit={handleSubmit} noValidate>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-fn-border bg-fn-primary-50 rounded-t-fn-lg px-4 py-3 sm:px-6">
               <label htmlFor="patient" className="eyebrow text-fn-primary">Patient</label>
               <input
@@ -317,8 +391,18 @@ export function NoteGenerationForm({
               />
               {!selectedPatient && (
                 <p id="patient-hint" className="text-fn-sm text-fn-text-secondary">
-                  This note won’t be linked to a patient. To link it, start a new note from a patient record.
+                  This note won’t be linked to a patient.
                 </p>
+              )}
+              {!initialPatientId && (
+                <button
+                  type="button"
+                  className="btn-secondary text-sm min-h-[44px] px-3"
+                  disabled={isPending || !!picker}
+                  onClick={() => selectedPatient ? setSelectedPatient(null) : setPicker('search')}
+                >
+                  {selectedPatient ? 'Unlink patient' : 'Link patient'}
+                </button>
               )}
             </div>
 
@@ -467,10 +551,19 @@ export function NoteGenerationForm({
                 value={patientContext}
                 onChange={(e) => setPatientContext(e.target.value)}
                 maxLength={500}
-                placeholder="e.g., Six weeks post-op"
+                aria-describedby={selectedPatient?.context ? 'context-guidance' : undefined}
+                readOnly={!!selectedPatient?.context && !patientContext}
+                placeholder={selectedPatient?.context ? 'Using saved patient context' : 'e.g., Six weeks post-op'}
                 className="input-field w-full px-3 py-2"
                 disabled={isPending}
               />
+              {selectedPatient?.context && (
+                <p id="context-guidance" className="text-sm mt-2 text-fn-text-secondary">
+                  {patientContext.trim()
+                    ? 'Move this text into Session Notes and clear this field to use the linked patient’s saved context.'
+                    : 'Saved patient context is applied automatically. Put visit-specific details in Session Notes.'}
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-between flex-wrap gap-3 px-4 py-4 sm:px-6 border-t border-fn-border">
@@ -479,7 +572,7 @@ export function NoteGenerationForm({
               </p>
               <Button
                 type="submit"
-                disabled={isPending}
+                disabled={isPending || !!picker || !!(selectedPatient?.context && patientContext.trim())}
                 loading={isPending}
                 aria-busy={isPending}
                 className="w-full md:w-auto"

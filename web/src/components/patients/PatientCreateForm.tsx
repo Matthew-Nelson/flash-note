@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Alert, Button, Input } from '@/components/ui';
@@ -19,8 +19,11 @@ import { mapPatientError } from './error-messages';
  * - Never stores PHI beyond the in-memory form state; values are cleared on
  *   submit-success because the route changes.
  */
-export function PatientCreateForm(): React.ReactElement {
+export function PatientCreateForm({ inline }: {
+  inline?: { onCreated: (id: string) => void; onCancel: () => void };
+}): React.ReactElement {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [isPending, startTransition] = useTransition();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -65,7 +68,12 @@ export function PatientCreateForm(): React.ReactElement {
       if (email.trim()) fd.set('email', email.trim());
       if (context.trim()) fd.set('context', context.trim());
       const result = await createPatientAction(fd);
+      if (!formRef.current) return;
       if (result.success) {
+        if (inline) {
+          inline.onCreated(result.data.id);
+          return;
+        }
         router.push(`/dashboard/patients/${result.data.id}`);
         return;
       }
@@ -75,7 +83,7 @@ export function PatientCreateForm(): React.ReactElement {
   }
 
   return (
-    <form method="post" onSubmit={handleSubmit} noValidate className="max-w-fn-content">
+    <form ref={formRef} method="post" onSubmit={handleSubmit} noValidate className="max-w-fn-content">
       {/* Unconditional aria-live region (Rule 13) */}
       <div aria-live="assertive" aria-atomic="true">
         {errorCode && (
@@ -198,11 +206,13 @@ export function PatientCreateForm(): React.ReactElement {
       </div>
 
       <div className="mt-6 flex items-center justify-end gap-3">
-        <Link href="/dashboard/patients">
-          <Button variant="secondary" type="button" disabled={isPending}>
+        {inline ? (
+          <Button variant="secondary" type="button" disabled={isPending} onClick={inline.onCancel}>
             Cancel
           </Button>
-        </Link>
+        ) : (
+          <Link href="/dashboard/patients" className="btn-secondary px-4 py-2.5">Cancel</Link>
+        )}
         <Button type="submit" variant="primary" loading={isPending}>
           Save patient
         </Button>

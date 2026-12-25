@@ -45,11 +45,8 @@ vi.mock('@/components/notes', () => ({
   ),
 }));
 
-vi.mock('@/components/notes/PatientContextPreview', () => ({
-  PatientContextPreview: ({ patient }: { patient: Patient | null }) => (
-    <aside data-testid="patient-context-preview" data-has-patient={patient ? 'yes' : 'no'} />
-  ),
-}));
+vi.mock('@/server/services/audit', () => ({ auditService: { log: vi.fn() } }));
+vi.mock('@/server/lib/request-context', () => ({ getRequestContext: async () => ({}) }));
 
 function makeSearchParams(
   value: { patientId?: string | string[] } = {},

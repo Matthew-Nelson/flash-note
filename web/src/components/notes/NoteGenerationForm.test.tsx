@@ -3,6 +3,12 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NoteGenerationForm, NOTE_ERROR_MESSAGES } from './NoteGenerationForm';
 
+vi.mock('@/actions/patients', () => ({
+  searchNotePatients: vi.fn(),
+  loadNotePatient: vi.fn(),
+  createPatientAction: vi.fn(),
+}));
+
 // Mock generateNoteAction — use vi.hoisted for correct hoisting
 const mockGenerateNoteAction = vi.hoisted(() =>
   vi.fn<(formData: FormData) => Promise<unknown>>(),
@@ -581,7 +587,7 @@ describe('NoteGenerationForm', () => {
       'No patient selected',
     );
     expect(patientInput).toHaveAccessibleDescription(
-      'This note won’t be linked to a patient. To link it, start a new note from a patient record.',
+      'This note won’t be linked to a patient.',
     );
   });
 
@@ -590,18 +596,10 @@ describe('NoteGenerationForm', () => {
       <NoteGenerationForm
         selectedPatient={{
           id: '11111111-1111-1111-1111-111111111111',
-          userId: 'user-1',
-          organizationId: null,
           firstName: 'Jane',
           lastName: 'Doe',
           dateOfBirth: null,
-          pronoun: null,
-          phone: null,
-          email: null,
           context: null,
-          archivedAt: null,
-          createdAt: new Date(),
-          updatedAt: new Date(),
         }}
       />,
     );
