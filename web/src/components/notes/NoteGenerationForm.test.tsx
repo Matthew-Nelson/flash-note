@@ -569,12 +569,16 @@ describe('NoteGenerationForm', () => {
     expect(input).toHaveAttribute('placeholder', '45 min');
   });
 
-  it('renders session date as readonly', () => {
+  it('allows a previous visit date and requires a date before generation', async () => {
+    const user = userEvent.setup();
     render(<NoteGenerationForm />);
 
-    const dateInput = screen.getByRole('textbox', { name: /Session Date/i });
-    expect(dateInput).toBeInTheDocument();
-    expect(dateInput).toHaveAttribute('readonly');
+    const dateInput = screen.getByLabelText('Visit date');
+    expect(dateInput).toHaveAttribute('type', 'date');
+    await user.clear(dateInput);
+    expect(screen.getByRole('button', { name: 'Generate Professional Note' })).toBeDisabled();
+    await user.type(dateInput, '2024-02-29');
+    expect(dateInput).toHaveValue('2024-02-29');
   });
 
   it('renders patient selector as readonly when no patient selected (Plan 04-03)', () => {
@@ -880,6 +884,8 @@ describe('NoteGenerationForm', () => {
     const user = userEvent.setup();
     render(<NoteGenerationForm initialPatientId={PATIENT_ID} />);
 
+    await user.clear(screen.getByLabelText('Visit date'));
+    await user.type(screen.getByLabelText('Visit date'), '2024-02-29');
     await user.selectOptions(screen.getByRole('combobox', { name: /Note Type/i }), 'progress_note');
     await user.selectOptions(screen.getByRole('combobox', { name: /Modality/i }), 'telehealth');
     await user.type(screen.getByRole('spinbutton', { name: /Duration/i }), '45');
@@ -893,6 +899,7 @@ describe('NoteGenerationForm', () => {
     expect(Object.fromEntries(fd)).toEqual({
       templateId: SOAP_TEMPLATE_ID,
       patientId: PATIENT_ID,
+      visitDate: '2024-02-29',
       noteType: 'progress_note',
       content: JSON.stringify(soapContent()),
       quickNotes: 'pt reports pain 5/10, ROM improving',

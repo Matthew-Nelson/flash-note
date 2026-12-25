@@ -64,7 +64,11 @@ test.describe('Note generation', () => {
     await signInNewUser(page, { label: 'mobile-review' });
     await page.setViewportSize({ width: 390, height: 700 });
     const original = 'Pt reports L knee pain after stairs';
-    await generateNote(page, original);
+    await page.goto('/dashboard/notes/new');
+    await page.getByLabel('Visit date').fill('2024-02-29');
+    await fill(page.getByLabel('Session Notes'), original);
+    await page.getByRole('button', { name: 'Generate Professional Note' }).click();
+    await expect(page.getByText('Visit 2024-02-29').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save note' })).toBeInViewport({ ratio: 1 });
     await page.getByText('Original session notes').click();
     await expect(page.getByText(original, { exact: true })).toBeVisible();
@@ -76,6 +80,7 @@ test.describe('Note generation', () => {
     await expect(plan).toHaveValue('Reassess next visit.');
     await page.getByRole('button', { name: 'Save note' }).click();
     await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
+    await expect(page.getByText(/2024-02-29/).first()).toBeVisible();
     await expect(page.getByText('Reassess next visit.', { exact: true })).toBeVisible();
   });
 

@@ -46,7 +46,7 @@ export async function setupTestDb(): Promise<TestDbHandle> {
   await pool.query('CREATE SCHEMA public');
 
   const migrationsDir = path.join(process.cwd(), 'src/server/db/migrations');
-  const files = ['001_initial_schema.sql', '002_phi_storage.sql', '004_clinical_note_clock.sql'];
+  const files = ['001_initial_schema.sql', '002_phi_storage.sql', '004_clinical_note_clock.sql', '005_visit_date.sql'];
   for (const file of files) {
     const filePath = path.join(migrationsDir, file);
     const sql = fs.readFileSync(filePath, 'utf8');

@@ -695,6 +695,7 @@ const NOTE_ID = '55555555-5555-5555-5555-555555555555';
 function makeSaveFormData(overrides: Record<string, string> = {}): FormData {
   return toFormData({
     templateId: SOAP_TEMPLATE_ID,
+    visitDate: '2024-02-29',
     noteType: 'daily_note',
     content: JSON.stringify([
       { sectionId: SUB_ID, title: 'Subjective', content: 'S content' },

@@ -106,6 +106,7 @@ export interface ClinicalNote {
   organizationId: string | null;
   patientId: string | null;
   templateId: string;
+  visitDate: string | null;
   noteType: NoteType;
   content: NoteSection[];
   quickNotes: string;

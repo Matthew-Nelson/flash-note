@@ -199,6 +199,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         {
           patientId: null,
           templateId: SOAP_TEMPLATE_ID,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [
             { sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'S.' },
@@ -210,6 +211,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
           patientContext: null,
         },
       );
+      expect(note.visitDate).toBe('2024-02-29');
       await versionsDal.createInitialVersions(
         client,
         note.id,
@@ -286,6 +288,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         {
           patientId,
           templateId: SOAP_TEMPLATE_ID,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [
             { sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'S.' },
@@ -358,6 +361,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         {
           patientId: null,
           templateId: SOAP_TEMPLATE_ID,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [
             { sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'initial' },
@@ -431,6 +435,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         {
           patientId: null,
           templateId: SOAP_TEMPLATE_ID,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [
             { sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'v1' },
@@ -507,6 +512,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         {
           patientId: null,
           templateId: SOAP_TEMPLATE_ID,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [
             { sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'v1' },

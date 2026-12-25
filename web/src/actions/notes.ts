@@ -268,6 +268,7 @@ const SAVE_NOTE_FORM_FIELDS = [
   'templateId',
   'patientId',
   'noteType',
+  'visitDate',
   'content',
   'quickNotes',
   'patientContextSnapshot',
@@ -388,6 +389,7 @@ export async function saveNoteAction(
       {
         patientId: parsed.data.patientId ?? null,
         templateId: parsed.data.templateId,
+        visitDate: parsed.data.visitDate,
         noteType: parsed.data.noteType,
         content: parsed.data.content,
         quickNotes: parsed.data.quickNotes,

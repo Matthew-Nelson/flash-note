@@ -86,6 +86,10 @@ export function ClientNoteDetail({ note, versions }: ClientNoteDetailProps) {
         </Button>
       </header>
 
+      {note.visitDate && (
+        <p className="mb-4 text-fn-base text-fn-text-secondary">Visit {note.visitDate}</p>
+      )}
+
       {archiveError && (
         <Alert variant="error" className="mb-4">
           {mapNoteError(archiveError)}

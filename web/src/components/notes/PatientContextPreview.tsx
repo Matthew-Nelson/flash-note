@@ -7,15 +7,19 @@ import type { NotePatient } from '@/lib/types';
 
 interface PatientContextPreviewProps {
   patient: NotePatient | null;
+  inline?: boolean;
   className?: string;
 }
 
 export function PatientContextPreview({
   patient,
+  inline = false,
   className = '',
 }: PatientContextPreviewProps) {
   const confirmNavigation = useConfirmNavigation();
-  const cardClass = `card p-4 break-words print:hidden ${className}`.trim();
+  const cardClass = inline
+    ? "px-4 sm:px-6 py-3 border-b border-fn-border break-words print:hidden"
+    : `card p-4 break-words print:hidden ${className}`.trim();
 
   if (!patient) {
     return (
@@ -32,19 +36,21 @@ export function PatientContextPreview({
 
   return (
     <aside className={cardClass} aria-label="Patient context">
-      <h2 className="text-fn-sm font-semibold text-fn-text-primary mb-3">
+      <h2 className={inline ? "sr-only" : "text-fn-sm font-semibold text-fn-text-primary mb-3"}>
         Patient context
       </h2>
-      <p className="text-fn-sm text-fn-text-primary mb-1">
-        {patient.firstName} {patient.lastName}
-        {patient.dateOfBirth && <span> · DOB {patient.dateOfBirth.toLocaleDateString('en-US')}</span>}
-      </p>
+      {(!inline || patient.dateOfBirth) && (
+        <p className="text-fn-sm text-fn-text-primary mb-1">
+          {!inline && `${patient.firstName} ${patient.lastName}`}
+          {patient.dateOfBirth && <span>{!inline && ' · '}DOB {patient.dateOfBirth.toLocaleDateString('en-US')}</span>}
+        </p>
+      )}
       {patient.context ? (
         <p className="text-fn-sm text-fn-text-secondary whitespace-pre-wrap mb-3">
           {patient.context}
         </p>
       ) : (
-        <p className="text-fn-sm text-fn-text-secondary italic mb-3">
+        <p className="inline-block mr-3 text-fn-sm text-fn-text-secondary italic">
           No context recorded yet.
         </p>
       )}

@@ -31,7 +31,8 @@ import type {
 const CLINICAL_NOTE_COLUMNS = `id, user_id, organization_id, patient_id, template_id,
                                note_type, content, quick_notes, patient_context,
                                modality, duration_minutes, generation_time_ms,
-                               archived_at, created_at, updated_at`;
+                               archived_at, created_at, updated_at,
+                               to_char(visit_date, 'YYYY-MM-DD') AS visit_date`;
 
 // Rule 3: runtime-validate JSONB content shape on read.
 const NoteSectionSchema = z.object({
@@ -56,6 +57,7 @@ function rowToClinicalNote(row: ClinicalNoteRow): ClinicalNote {
     organizationId: row.organization_id,
     patientId: row.patient_id,
     templateId: row.template_id,
+    visitDate: row.visit_date,
     noteType: noteTypeSchema.parse(row.note_type),
     content: NoteContentSchema.parse(row.content),
     quickNotes: row.quick_notes,
@@ -101,6 +103,7 @@ function scopeWhereClause(
 export interface CreateClinicalNoteInput {
   patientId?: string | null;
   templateId: string;
+  visitDate: string;
   noteType: NoteType;
   content: NoteSection[];
   quickNotes: string;
@@ -122,8 +125,8 @@ export async function createClinicalNote(
   const result = await client.query<ClinicalNoteRow>(
     `INSERT INTO clinical_notes
        (user_id, organization_id, patient_id, template_id, note_type,
-        content, quick_notes, patient_context, modality, duration_minutes, generation_time_ms)
-     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11)
+        content, quick_notes, patient_context, modality, duration_minutes, generation_time_ms, visit_date)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12)
      RETURNING ${CLINICAL_NOTE_COLUMNS}`,
     [
       scope.userId,
@@ -137,6 +140,7 @@ export async function createClinicalNote(
       input.modality ?? null,
       input.durationMinutes ?? null,
       input.generationTimeMs ?? null,
+      input.visitDate,
     ]
   );
 
@@ -163,6 +167,7 @@ export async function findClinicalNoteById(
             cn.note_type, cn.content, cn.quick_notes, cn.patient_context,
             cn.modality, cn.duration_minutes, cn.generation_time_ms,
             cn.archived_at, cn.created_at, cn.updated_at,
+            to_char(cn.visit_date, 'YYYY-MM-DD') AS visit_date,
             p.first_name AS patient_first_name, p.last_name AS patient_last_name
      FROM clinical_notes cn
      LEFT JOIN patients p ON p.id = cn.patient_id
@@ -259,6 +264,7 @@ export async function findClinicalNotesByScope(
             cn.note_type, cn.content, cn.quick_notes, cn.patient_context,
             cn.modality, cn.duration_minutes, cn.generation_time_ms,
             cn.archived_at, cn.created_at, cn.updated_at,
+            to_char(cn.visit_date, 'YYYY-MM-DD') AS visit_date,
             p.first_name AS patient_first_name, p.last_name AS patient_last_name
      FROM clinical_notes cn
      LEFT JOIN patients p ON p.id = cn.patient_id
@@ -338,9 +344,10 @@ export async function archiveClinicalNote(
 // and patient context out of both the query and the client response.
 export async function findRecentWork(userId: string) {
   const notes = await db.query<{
-    id: string; noteType: NoteType; updatedAt: Date; patientName: string | null; patientId: string | null;
+    id: string; visitDate: string | null; noteType: NoteType; updatedAt: Date; patientName: string | null; patientId: string | null;
   }>(
     `SELECT n.id, n.note_type AS "noteType", n.updated_at AS "updatedAt",
+            to_char(n.visit_date, 'YYYY-MM-DD') AS "visitDate",
             p.id AS "patientId", p.first_name || ' ' || p.last_name AS "patientName"
      FROM clinical_notes n
      LEFT JOIN patients p ON p.id = n.patient_id AND p.user_id = $1 AND p.archived_at IS NULL

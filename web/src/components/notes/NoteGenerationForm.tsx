@@ -1,7 +1,7 @@
 'use client';
 
 import { useDraftGuard } from '@/hooks/use-draft-guard';
-import { useState, useEffect, useRef, useTransition } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { generateNoteAction, saveNoteAction } from '@/actions/notes';
 import type { GenerateNoteResponse } from '@/actions/notes';
@@ -103,6 +103,9 @@ async function searchPatients(query: string, signal: AbortSignal) {
   return result.data;
 }
 
+// Before hydration a native date edit can be overwritten by the client default.
+const subscribeToHydration = () => () => {};
+
 export function NoteGenerationForm({
   templates: _templates,
   selectedPatient: initialPatient,
@@ -112,6 +115,11 @@ export function NoteGenerationForm({
   const [picker, setPicker] = useState<'search' | 'create' | 'loading' | null>(null);
   const [lookupFailed, setLookupFailed] = useState(false);
   const patientId = selectedPatient === undefined ? initialPatientId : selectedPatient?.id;
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const [visitDate, setVisitDate] = useState(() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  });
   const [noteType, setNoteType] = useState<NoteType>('daily_note');
   const [modality, setModality] = useState<'in_person' | 'telehealth'>('in_person');
   const [duration, setDuration] = useState<string>('');
@@ -167,6 +175,7 @@ export function NoteGenerationForm({
     setPatientContext('');
     setModality('in_person');
     setDuration('');
+    setVisitDate('');
     setGeneratedNote(null);
     setErrorCode(null);
     setSaveErrorCode(null);
@@ -204,7 +213,7 @@ export function NoteGenerationForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (picker || (selectedPatient?.context && patientContext.trim())) return;
+    if (!visitDate || picker || (selectedPatient?.context && patientContext.trim())) return;
     setErrorCode(null);
     setFieldErrors(null);
     const generation = ++generationRef.current;
@@ -245,6 +254,7 @@ export function NoteGenerationForm({
     startSaving(async () => {
       const formData = new FormData();
       formData.set('templateId', note.templateId);
+      formData.set('visitDate', visitDate);
       if (patientId) formData.set('patientId', patientId);
       formData.set('noteType', noteType);
       formData.set('content', JSON.stringify(content));
@@ -276,7 +286,6 @@ export function NoteGenerationForm({
   }
 
   const wordCount = quickNotes.trim().split(/\s+/).filter(Boolean).length;
-  const [sessionDate] = useState(() => new Date().toLocaleDateString());
 
   return (
     <div>
@@ -303,7 +312,7 @@ export function NoteGenerationForm({
         {isSaving ? 'Saving note…' : ''}
       </div>
 
-      {selectedPatient && (
+      {generatedNote && selectedPatient && (
         <PatientContextPreview patient={selectedPatient} className="mb-4" />
       )}
       <div aria-live="polite">
@@ -315,7 +324,7 @@ export function NoteGenerationForm({
       {picker === 'create' && (
         <section className="card p-5 mb-5">
           <h2 className="text-lg font-semibold mb-4">New patient</h2>
-          <PatientCreateForm inline={{ onCreated: selectPatient, onCancel: () => setPicker('search') }} />
+          <PatientCreateForm inline={{ onCreated: id => void selectPatient(id), onCancel: () => setPicker('search') }} />
         </section>
       )}
       {picker === 'search' && (
@@ -357,6 +366,7 @@ export function NoteGenerationForm({
             }}
           />
           <GeneratedNote
+            visitDate={visitDate}
             shorthand={quickNotes.trim()}
             note={generatedNote}
             onSave={(content) => handleSave(generatedNote, content)}
@@ -402,6 +412,8 @@ export function NoteGenerationForm({
                 </button>
               )}
             </div>
+
+            {selectedPatient && <PatientContextPreview patient={selectedPatient} inline />}
 
             <div className="grid grid-cols-2 md:grid-cols-4 items-start gap-3 sm:gap-4 p-4 sm:p-6">
               {/* Note Type (Template) */}
@@ -480,18 +492,24 @@ export function NoteGenerationForm({
                 </div>
               </div>
 
-              {/* Session Date — readonly, not sent in FormData */}
               <div>
-                <label htmlFor="sessionDate" className="label block text-fn-sm mb-1.5">
-                  Session Date
+                <label htmlFor="visitDate" className="label block text-fn-sm mb-1.5">
+                  Visit date
                 </label>
                 <input
-                  id="sessionDate"
-                  type="text"
-                  value={sessionDate}
-                  readOnly
-                  className="input-field w-full px-3 py-2.5 text-fn-base cursor-default"
+                  id="visitDate"
+                  type="date"
+                  required
+                  value={hydrated ? visitDate : ''}
+                  onChange={event => setVisitDate(event.target.value)}
+                  disabled={!hydrated || isPending}
+                  aria-invalid={!visitDate}
+                  aria-describedby="visit-date-error"
+                  className="input-field min-w-0 w-full px-3 py-2.5 text-fn-base"
                 />
+                <p id="visit-date-error" aria-live="assertive" className="text-sm text-fn-error">
+                  {!visitDate && 'Enter the visit date.'}
+                </p>
               </div>
             </div>
 
@@ -569,7 +587,7 @@ export function NoteGenerationForm({
               </p>
               <Button
                 type="submit"
-                disabled={isPending || !!picker || !!(selectedPatient?.context && patientContext.trim())}
+                disabled={!visitDate || isPending || !!picker || !!(selectedPatient?.context && patientContext.trim())}
                 loading={isPending}
                 aria-busy={isPending}
                 className="w-full md:w-auto"

@@ -59,7 +59,7 @@ describe('PatientTypeahead', () => {
   it('never links results for the previous query while the next search is pending', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const select = vi.fn();
-    render(<PatientTypeahead selectedPatient={null} onSelect={select} fetchPatients={async () => patients(2)} />);
+    render(<PatientTypeahead selectedPatient={null} onSelect={select} fetchPatients={() => Promise.resolve(patients(2))} />);
     const input = screen.getByRole('combobox');
     await typeAndSettle(user, input, 'First');
     await user.keyboard('x{Enter}');

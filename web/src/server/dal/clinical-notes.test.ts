@@ -42,6 +42,7 @@ describe('clinical-notes DAL', () => {
         { userId: USER_A, organizationId: null },
         {
           templateId: TEMPLATE,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [createMockNoteSection()],
           quickNotes: 'pt c/o knee pain',
@@ -61,6 +62,7 @@ describe('clinical-notes DAL', () => {
         { userId: USER_A, organizationId: null },
         {
           templateId: TEMPLATE,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content,
           quickNotes: 'pt c/o knee pain',
@@ -84,6 +86,7 @@ describe('clinical-notes DAL', () => {
           { userId: USER_A, organizationId: null },
           {
             templateId: TEMPLATE,
+            visitDate: '2024-02-29',
             noteType: 'daily_note',
             content: [createMockNoteSection()],
             quickNotes: 'pt c/o knee pain',
@@ -100,6 +103,7 @@ describe('clinical-notes DAL', () => {
         { userId: USER_A, organizationId: null },
         {
           templateId: TEMPLATE,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [createMockNoteSection()],
           quickNotes: 'pt notes',
@@ -122,6 +126,7 @@ describe('clinical-notes DAL', () => {
         { userId: USER_A, organizationId: ORG_A },
         {
           templateId: TEMPLATE,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [createMockNoteSection()],
           quickNotes: 'notes',

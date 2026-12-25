@@ -89,7 +89,8 @@ export function PatientNotesTable({
                     href={`/dashboard/notes/${note.id}`}
                     className="text-fn-primary hover:underline"
                   >
-                    {formatDate(note.createdAt)}
+                    {note.visitDate && <span className="block">Visit {note.visitDate}</span>}
+                    Created {formatDate(note.createdAt)}
                   </Link>
                 </td>
                 <td className="px-4 py-3 align-top text-fn-sm text-fn-text-primary">

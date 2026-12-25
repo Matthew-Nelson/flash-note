@@ -46,7 +46,7 @@ vi.mock('@/components/notes', () => ({
 }));
 
 vi.mock('@/server/services/audit', () => ({ auditService: { log: vi.fn() } }));
-vi.mock('@/server/lib/request-context', () => ({ getRequestContext: async () => ({}) }));
+vi.mock('@/server/lib/request-context', () => ({ getRequestContext: () => Promise.resolve({}) }));
 
 function makeSearchParams(
   value: { patientId?: string | string[] } = {},

@@ -54,6 +54,7 @@ const noteSectionSchema = z.object({
  * the context snapshot captured at generation time.
  */
 export const saveNoteSchema = z.object({
+  visitDate: z.iso.date().refine(value => !value.startsWith('0000-')),
   templateId: z.guid(),
   patientId: z.guid().nullable().optional(),
   noteType: z.enum(['daily_note', 'initial_eval', 'progress_note', 'discharge']),

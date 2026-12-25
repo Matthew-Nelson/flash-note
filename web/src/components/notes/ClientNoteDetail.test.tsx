@@ -39,6 +39,7 @@ function createNote(overrides: Partial<ClinicalNoteWithPatient> = {}): ClinicalN
     durationMinutes: null,
     generationTimeMs: null,
     archivedAt: null,
+    visitDate: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     patientFirstName: null,
@@ -51,6 +52,12 @@ describe('ClientNoteDetail', () => {
   it('renders h1 heading', () => {
     render(<ClientNoteDetail note={createNote()} versions={[]} />);
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText(/Visit /)).not.toBeInTheDocument();
+  });
+
+  it('shows the calendar visit date', () => {
+    render(<ClientNoteDetail note={createNote({ visitDate: '2026-04-17' })} versions={[]} />);
+    expect(screen.getByText('Visit 2026-04-17')).toBeVisible();
   });
 
   it('includes patient name in h1 when note is linked to a patient', () => {

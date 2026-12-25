@@ -13,6 +13,7 @@ type GoalsData = NonNullable<GenerateNoteResponse['goals']>;
 type GoalItem = NonNullable<GoalsData['shortTerm']>[number];
 
 interface GeneratedNoteProps {
+  visitDate?: string;
   shorthand?: string;
   note: GenerateNoteResponse;
   /** Receives every section with the reviewer's edits applied. */
@@ -463,7 +464,7 @@ function buildFullNoteText(
     .join('\n\n');
 }
 
-export function GeneratedNote({ note, onSave, isSaving, shorthand }: GeneratedNoteProps) {
+export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: GeneratedNoteProps) {
   const [editingSections, setEditingSections] = useState<Record<string, string>>({});
   const [editedNote, setEditedNote] = useState<Partial<Record<string, string>>>({});
 
@@ -505,7 +506,6 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand }: GeneratedNo
     !!note.billing ||
     !!note.goals;
 
-  const [generatedDate] = useState(() => new Date().toLocaleDateString());
 
   // The review replaces the form, unmounting whatever had focus; move focus
   // to the review's heading so keyboard and screen-reader users land on it.
@@ -536,7 +536,7 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand }: GeneratedNo
 
       {/* Metadata bar */}
       <div className="flex items-center gap-3 text-fn-sm text-fn-text-secondary flex-wrap mb-4">
-        <span>{generatedDate}</span>
+        <span>Visit {visitDate ?? 'undated'}</span>
         {note.metadata.duration !== undefined && (
           <>
             <span aria-hidden="true">|</span>
@@ -559,7 +559,7 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand }: GeneratedNo
       <div data-testid="print-header" className="hidden print:block print-only mb-6">
         <div className="flex items-center justify-between mb-4">
           <span className="text-sm font-medium text-gray-500">FlashNote</span>
-          <span className="text-sm text-gray-500">{generatedDate}</span>
+          <span className="text-sm text-gray-500">Visit {visitDate ?? 'undated'}</span>
         </div>
         <h2 className="text-xl font-bold text-center mb-6">SOAP Note</h2>
         <div className="grid grid-cols-2 gap-4 mb-4">

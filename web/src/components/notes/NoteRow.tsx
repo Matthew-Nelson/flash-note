@@ -46,7 +46,8 @@ export function NoteRow({ note }: NoteRowProps) {
           href={`/dashboard/notes/${note.id}`}
           className="text-fn-primary hover:underline"
         >
-          {formatDate(note.createdAt)}
+          {note.visitDate && <span className="block">Visit {note.visitDate}</span>}
+          Created {formatDate(note.createdAt)}
         </Link>
       </td>
       <td className="px-3 py-3 align-top text-fn-base text-fn-text-primary">

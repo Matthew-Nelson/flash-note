@@ -26,13 +26,14 @@ export function RecentWork() {
   usePhiCleanup(hide);
 
   useEffect(() => {
+    const clear = hide.current;
     function onVisibilityChange() {
-      if (document.hidden) hide.current();
+      if (document.hidden) clear();
     }
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      request.current++;
+      clear();
     };
   }, []);
 
@@ -86,8 +87,11 @@ export function RecentWork() {
                   <Link prefetch={false} href={`/dashboard/notes/${note.id}`} className="block py-3 break-words text-fn-primary hover:underline">
                     <span className="text-fn-base font-semibold">{note.patientName ?? 'No active patient'}</span>
                     <span className="block text-sm text-fn-text-secondary">
-                      {labels[note.noteType]} · {note.updatedAt.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
+                      {labels[note.noteType]} · Updated {note.updatedAt.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
                     </span>
+                    {note.visitDate && (
+                      <span className="block text-sm text-fn-text-secondary">Visit {note.visitDate}</span>
+                    )}
                   </Link>
                 </li>
               ))}

@@ -67,6 +67,7 @@ function createMockNote(id = 'n1'): ClinicalNoteWithPatient {
     organizationId: null,
     patientId: null,
     templateId: '00000000-0000-0000-0000-000000000001',
+    visitDate: '2024-02-29',
     noteType: 'daily_note',
     content: [],
     quickNotes: '',
