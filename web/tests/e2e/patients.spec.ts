@@ -47,6 +47,50 @@ test.describe('Patients', () => {
     await expect(page.getByRole('link', { name: `Pat ${other}` })).toHaveCount(0);
   });
 
+  test.describe('linking a patient in a Pacific browser', () => {
+    test.use({ timezoneId: 'America/Los_Angeles' });
+
+    test('links an existing patient from the editor and saves to that record', async ({ page }) => {
+      const user = await signInNewUser(page, { label: 'link-patient' });
+      const lastName = uniqueWord('River');
+      await createPatient(user.id, { firstName: 'Test', lastName, dateOfBirth: '1984-06-12' });
+      await page.goto('/dashboard/notes/new');
+      const notes = page.getByLabel('Session Notes');
+      await fill(notes, 'Session shorthand before linking');
+      await page.getByRole('button', { name: 'Link patient' }).click();
+      const search = page.getByRole('combobox', { name: 'Search patients by name' });
+      await fill(search, lastName);
+      await expect(page.getByRole('option', { name: `Test ${lastName} DOB 6/12/1984` })).toBeVisible();
+      await search.press('Enter');
+      await expect(page.getByRole('textbox', { name: 'Patient', exact: true })).toHaveValue(`Test ${lastName}`);
+      await expect(page.getByRole('complementary', { name: 'Patient context' })).toContainText('DOB 6/12/1984');
+      await expect(notes).toHaveValue('Session shorthand before linking');
+      await page.getByRole('button', { name: 'Generate Professional Note' }).click();
+      await page.getByRole('button', { name: 'Save note' }).click();
+      await expect(page.getByRole('heading', { name: `Note — Test ${lastName}` })).toBeVisible();
+    });
+
+  });
+
+  test('adds a patient without leaving the draft and clears the link on logout', async ({ page }) => {
+    await signInNewUser(page, { label: 'create-inline' });
+    await page.goto('/dashboard/notes/new');
+    const notes = page.getByLabel('Session Notes');
+    await fill(notes, 'Shorthand entered before registration');
+    await page.getByRole('button', { name: 'Link patient' }).click();
+    await page.getByRole('button', { name: 'Add patient' }).click();
+    await fill(page.getByLabel('First name'), 'Test');
+    await fill(page.getByLabel('Last name'), 'Example');
+    await fill(page.getByLabel('Patient context'), 'Previous visit context');
+    await page.getByRole('button', { name: 'Save patient' }).click();
+    await expect(page.getByText('Previous visit context')).toBeVisible();
+    await expect(notes).toHaveValue('Shorthand entered before registration');
+    await expect(page).toHaveURL('/dashboard/notes/new');
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('flashnote:logout')));
+    await expect(page.getByText('Previous visit context')).toHaveCount(0);
+    await expect(notes).toHaveValue('');
+  });
+
   test('a note started from a patient is reviewed, saved, and listed on their record', async ({ page }) => {
     const user = await signInNewUser(page, { label: 'patient-note' });
     const lastName = uniqueWord('Hopper');

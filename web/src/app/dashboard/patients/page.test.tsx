@@ -29,7 +29,7 @@ vi.mock('@/server/dal', () => ({
 vi.mock('@/components/TopBar', () => ({
   TopBar: ({ title }: { title: string }) => (
     <header data-testid="top-bar">
-      <span>{title}</span>
+      <h1>{title}</h1>
     </header>
   ),
 }));
@@ -77,6 +77,15 @@ describe('PatientsPage', () => {
     render(await PatientsPage({ searchParams: Promise.resolve({}) }));
     const main = screen.getByRole('main');
     expect(main).toHaveAttribute('id', 'main-content');
+  });
+
+  it('keeps the add action in the toolbar across search states', async () => {
+    mockGetSession.mockResolvedValue(session());
+    render(await PatientsPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByRole('link', { name: /add patient/i })).toHaveAttribute(
+      'href',
+      '/dashboard/patients/new',
+    );
   });
 
   it('renders exactly one <h1> with "Patients"', async () => {
@@ -139,10 +148,7 @@ describe('PatientsTable', () => {
     expect(
       screen.getByText(/Create your first patient/i),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /add patient/i })).toHaveAttribute(
-      'href',
-      '/dashboard/patients/new',
-    );
+    expect(screen.queryByRole('link', { name: /add patient/i })).not.toBeInTheDocument();
   });
 
   it('renders search-scoped empty state when query yields no results', async () => {

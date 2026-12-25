@@ -2,18 +2,18 @@ import Link from 'next/link';
 
 export function Footer() {
   return (
-    <footer className="bg-fn-bg-inverse text-fn-text-inverse py-12 mt-12">
-      <div className="container mx-auto px-6">
-        <div className="grid md:grid-cols-4 gap-8">
-          <div>
-            <div className="text-xl font-bold text-white mb-4">FlashNote</div>
-            <p className="text-sm text-fn-text-inverse/70">
+    <footer className="bg-fn-bg-inverse text-fn-text-inverse py-12">
+      <div className="max-w-7xl mx-auto px-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div className="col-span-2 md:col-span-1">
+            <div className="wordmark text-xl text-white mb-4">FlashNote</div>
+            <p className="text-sm text-fn-sidebar-text">
               AI-powered documentation for physical therapists.
             </p>
           </div>
           <div>
             <p className="font-semibold text-white mb-4">Product</p>
-            <ul className="space-y-2 text-sm text-fn-text-inverse/70">
+            <ul className="space-y-2 text-sm text-fn-sidebar-text">
               <li>
                 <Link href="/pricing" className="inline-flex items-center min-h-[44px] hover:text-white transition-colors">
                   Pricing
@@ -23,10 +23,10 @@ export function Footer() {
           </div>
           <div>
             <p className="font-semibold text-white mb-4">Support</p>
-            <ul className="space-y-2 text-sm text-fn-text-inverse/70">
+            <ul className="space-y-2 text-sm text-fn-sidebar-text">
               <li>
-                <Link href="/help" className="inline-flex items-center min-h-[44px] hover:text-white transition-colors">
-                  Help Center
+                <Link href="/#demo" className="inline-flex items-center min-h-[44px] hover:text-white transition-colors">
+                  Note example
                 </Link>
               </li>
               <li>
@@ -38,7 +38,7 @@ export function Footer() {
           </div>
           <div>
             <p className="font-semibold text-white mb-4">Legal</p>
-            <ul className="space-y-2 text-sm text-fn-text-inverse/70">
+            <ul className="space-y-2 text-sm text-fn-sidebar-text">
               <li>
                 <Link href="/privacy" className="inline-flex items-center min-h-[44px] hover:text-white transition-colors">
                   Privacy Policy
@@ -57,7 +57,7 @@ export function Footer() {
             </ul>
           </div>
         </div>
-        <div className="border-t border-fn-text-inverse/20 mt-8 pt-8 text-sm text-center text-fn-text-inverse/70">
+        <div className="border-t border-fn-text-inverse/20 mt-8 pt-8 text-sm text-center text-fn-sidebar-text">
           &copy; {new Date().getFullYear()} FlashNote. All rights reserved.
         </div>
       </div>

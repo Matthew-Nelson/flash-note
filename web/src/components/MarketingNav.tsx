@@ -30,10 +30,10 @@ export function MarketingNav({ showDashboardLink = false }: MarketingNavProps) {
   }, [isOpen]);
 
   return (
-    <nav aria-label="Main" className="container mx-auto px-6 py-4">
+    <nav aria-label="Main" className="max-w-7xl mx-auto px-6 py-5 border-b border-fn-border">
       <div className="flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
-          <span className="text-2xl font-bold text-fn-primary">FlashNote</span>
+          <span className="text-2xl wordmark text-fn-text-primary">FlashNote</span>
           <BetaBadge />
         </Link>
 

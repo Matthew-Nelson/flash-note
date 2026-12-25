@@ -41,7 +41,7 @@ function PricingContent({
         {/* Pricing Section */}
         <section className="container mx-auto px-6 py-20">
           <div className="text-center mb-16">
-            <h1 className="text-4xl font-bold text-fn-text-primary mb-4">
+            <h1 className="display-type text-5xl sm:text-6xl text-fn-text-primary mb-4">
               Simple, Transparent Pricing
             </h1>
             <p className="text-xl text-fn-text-secondary">
@@ -72,11 +72,11 @@ function PricingContent({
 
           {/* FAQ */}
           <div className="max-w-3xl mx-auto mt-20">
-            <h2 className="text-2xl font-bold text-center text-fn-text-primary mb-8">
+            <h2 className="display-type text-4xl text-center text-fn-text-primary mb-8">
               Frequently Asked Questions
             </h2>
-            <div className="space-y-6">
-              <div className="card p-6">
+            <div className="divide-y divide-fn-border">
+              <div className="py-6">
                 <h3 className="text-lg font-semibold text-fn-text-primary mb-2">
                   Is there a free trial?
                 </h3>
@@ -85,7 +85,7 @@ function PricingContent({
                   features. No credit card required to start.
                 </p>
               </div>
-              <div className="card p-6">
+              <div className="py-6">
                 <h3 className="text-lg font-semibold text-fn-text-primary mb-2">
                   Is FlashNote HIPAA compliant?
                 </h3>
@@ -94,7 +94,7 @@ function PricingContent({
                   audit logs. We can provide a BAA for your clinic.
                 </p>
               </div>
-              <div className="card p-6">
+              <div className="py-6">
                 <h3 className="text-lg font-semibold text-fn-text-primary mb-2">
                   Can I cancel anytime?
                 </h3>
@@ -103,7 +103,7 @@ function PricingContent({
                   You&apos;ll keep access until the end of your billing period.
                 </p>
               </div>
-              <div className="card p-6">
+              <div className="py-6">
                 <h3 className="text-lg font-semibold text-fn-text-primary mb-2">
                   Does it work with my EMR?
                 </h3>

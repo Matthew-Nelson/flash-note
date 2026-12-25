@@ -4,7 +4,9 @@ import { getSession } from '@/server/lib/get-session';
 import { findBuiltinTemplates, findPatientById } from '@/server/dal';
 import { TopBar } from '@/components/TopBar';
 import { NoteGenerationForm } from '@/components/notes';
-import { PatientContextPreview } from '@/components/notes/PatientContextPreview';
+import { auditService } from '@/server/services/audit';
+import { getRequestContext } from '@/server/lib/request-context';
+import { AuditAction } from '@/server/types';
 import { patientIdSchema } from '@/lib/schemas/patients';
 
 interface Props {
@@ -36,23 +38,31 @@ export default async function NewNotePage({ searchParams }: Props) {
     ? await findPatientById({ type: 'user', userId: session.userId }, patientId.data)
     : null;
 
+  if (patientId.success) {
+    const { ipAddress, userAgent } = await getRequestContext();
+    await auditService.log({
+      userId: session.userId, action: selectedPatient ? AuditAction.PATIENT_VIEWED : AuditAction.ACCESS_DENIED,
+      status: selectedPatient ? 'SUCCESS' : 'FAILURE',
+      metadata: { source: 'new_note', patientId: patientId.data }, ipAddress, userAgent,
+    });
+  }
+
   return (
     <>
       <TopBar title="New Note" backHref="/dashboard" />
-      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6">
-        <h1 className="sr-only">New note</h1>
-        <div className="flex gap-6">
-          <div className="flex-1 min-w-0">
-            <NoteGenerationForm
-              templates={templates}
-              selectedPatient={selectedPatient}
-              initialPatientId={selectedPatient?.id ?? null}
-            />
-          </div>
-          <div className="hidden xl:block w-72 flex-shrink-0">
-            <PatientContextPreview patient={selectedPatient} />
-          </div>
-        </div>
+      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 w-full max-w-6xl mx-auto">
+        <NoteGenerationForm
+          key={selectedPatient?.id ?? 'unlinked'}
+          templates={templates}
+          selectedPatient={selectedPatient && {
+            id: selectedPatient.id,
+            firstName: selectedPatient.firstName,
+            lastName: selectedPatient.lastName,
+            dateOfBirth: selectedPatient.dateOfBirth,
+            context: selectedPatient.context,
+          }}
+          initialPatientId={selectedPatient?.id ?? null}
+        />
       </main>
     </>
   );

@@ -1,20 +1,24 @@
 'use client';
 
+import { useConfirmNavigation } from '@/hooks/use-draft-guard';
 import Link from 'next/link';
 import { useSidebar } from './DashboardShell';
 
 interface TopBarProps {
   title: string;
   backHref?: string;
+  hasPageHeading?: boolean;
   children?: React.ReactNode;
 }
 
-export function TopBar({ title, backHref, children }: TopBarProps) {
+export function TopBar({ title, backHref, hasPageHeading, children }: TopBarProps) {
+  const confirmNavigation = useConfirmNavigation();
+  const Title = hasPageHeading ? 'span' : 'h1';
   const { openSidebar } = useSidebar();
 
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 py-4 border-b border-fn-border bg-fn-bg-card">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1 sm:gap-3">
         {/* Hamburger — visible on mobile only */}
         <button
           aria-label="Open navigation menu"
@@ -41,6 +45,7 @@ export function TopBar({ title, backHref, children }: TopBarProps) {
         {/* Back button — optional */}
         {backHref && (
           <Link
+            onNavigate={event => { if (!confirmNavigation(backHref)) event.preventDefault(); }}
             href={backHref}
             aria-label="Go back"
             className="w-[44px] h-[44px] flex items-center justify-center
@@ -63,9 +68,9 @@ export function TopBar({ title, backHref, children }: TopBarProps) {
           </Link>
         )}
 
-        <h1 className="text-fn-xl font-bold text-fn-text-primary tracking-fn-tight">
+        <Title className="text-xl sm:text-fn-xl font-bold text-fn-text-primary tracking-fn-tight">
           {title}
-        </h1>
+        </Title>
       </div>
 
       {children && (

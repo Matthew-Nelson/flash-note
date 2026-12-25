@@ -31,6 +31,7 @@ export default defineConfig({
       exclude: [
         'src/**/*.test.{ts,tsx}',
         'src/test/**',
+        'src/server/db/migrations/**/*.sql', // Exercised by PostgreSQL integration tests
         'src/app/**',         // Next.js routes - E2E tested
         'src/lib/types/**',   // Pure type definitions, no runtime code
         'src/server/types.ts', // Pure type definitions + enum (tested via consumers)

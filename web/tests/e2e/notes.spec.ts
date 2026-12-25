@@ -22,6 +22,89 @@ async function generateNote(page: Page, quickNotes: string): Promise<void> {
 }
 
 test.describe('Note generation', () => {
+  test('cancelling in-app navigation keeps unsaved shorthand and accepting leaves', async ({ page }) => {
+    await signInNewUser(page, { label: 'leave-draft' });
+    await page.goto('/dashboard/notes/new');
+    const notes = page.getByLabel('Session Notes');
+    await fill(notes, 'Unfinished shorthand');
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    let warnings = 0;
+    page.on('dialog', dialog => ++warnings === 1 ? dialog.dismiss() : dialog.accept());
+    await navigation.getByRole('link', { name: 'Patients' }).click();
+    await expect(notes).toHaveValue('Unfinished shorthand');
+    await expect(page).toHaveURL('/dashboard/notes/new');
+    expect(warnings).toBe(1);
+    await page.getByRole('link', { name: 'Go back' }).click();
+    await expect(page).toHaveURL('/dashboard');
+    expect(warnings).toBe(2);
+  });
+
+  test('mobile drawer stays open on a cancelled exit and same-route New Note keeps the draft', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await signInNewUser(page, { label: 'mobile-draft' });
+    await page.goto('/dashboard/notes/new');
+    const notes = page.getByLabel('Session Notes');
+    await fill(notes, 'Unfinished shorthand');
+
+    let warnings = 0;
+    page.on('dialog', dialog => { warnings++; return dialog.dismiss(); });
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    await navigation.getByRole('link', { name: 'Patients' }).click();
+    await expect(navigation).toBeInViewport();
+    expect(warnings).toBe(1);
+
+    await navigation.getByRole('link', { name: 'New Note' }).click();
+    await expect(navigation).not.toBeInViewport();
+    expect(warnings).toBe(1);
+    await expect(notes).toHaveValue('Unfinished shorthand');
+  });
+
+  test('keeps the patient status legible alongside the sidebar and generates from the keyboard', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await signInNewUser(page, { label: 'keyboard' });
+    await page.goto('/dashboard/notes/new');
+    const patient = page.getByPlaceholder('No patient selected');
+    await expect(patient).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // An empty input's scrollWidth doesn't include its placeholder.
+    const fits = await patient.evaluate((input: HTMLInputElement) => {
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = getComputedStyle(input).font;
+      return context.measureText(input.placeholder).width <= input.clientWidth;
+    });
+    expect(fits).toBe(true);
+
+    const notes = page.getByLabel('Session Notes');
+    await fill(notes, 'Pt reports L knee pain after exercise');
+    await notes.press('Control+Enter');
+    await expect(page.getByText(MOCK_SUBJECTIVE)).toBeVisible();
+  });
+
+  test('keeps edits after cancelling discard and saving from mobile review', async ({ page }) => {
+    await signInNewUser(page, { label: 'mobile-review' });
+    await page.setViewportSize({ width: 390, height: 700 });
+    const original = 'Pt reports L knee pain after stairs';
+    await page.goto('/dashboard/notes/new');
+    await page.getByLabel('Visit date').fill('2024-02-29');
+    await fill(page.getByLabel('Session Notes'), original);
+    await page.getByRole('button', { name: 'Generate Professional Note' }).click();
+    await expect(page.getByText('Visit 2/29/2024').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save note' })).toBeInViewport({ ratio: 1 });
+    await page.getByText('Original session notes').click();
+    await expect(page.getByText(original, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Edit Plan section' }).click();
+    const plan = page.getByLabel('Edit Plan section content');
+    await fill(plan, 'Reassess next visit.');
+    await page.getByRole('button', { name: 'Discard and edit session notes' }).click();
+    await page.getByRole('button', { name: 'Keep reviewing' }).click();
+    await expect(plan).toHaveValue('Reassess next visit.');
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
+    await expect(page.getByText('Visit 2/29/2024').first()).toBeVisible();
+    await expect(page.getByText('Reassess next visit.', { exact: true })).toBeVisible();
+  });
+
   test('generates a SOAP note and counts it toward monthly usage', async ({ page }) => {
     await signInNewUser(page, { label: 'generate' });
     await expect(page.getByRole('main')).toContainText(/Notes This Month\s*0(?!\d)/);

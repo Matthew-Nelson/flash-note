@@ -695,6 +695,7 @@ const NOTE_ID = '55555555-5555-5555-5555-555555555555';
 function makeSaveFormData(overrides: Record<string, string> = {}): FormData {
   return toFormData({
     templateId: SOAP_TEMPLATE_ID,
+    visitDate: '2024-02-29',
     noteType: 'daily_note',
     content: JSON.stringify([
       { sectionId: SUB_ID, title: 'Subjective', content: 'S content' },
@@ -903,7 +904,7 @@ describe('saveNoteAction', () => {
       id: PHI_PATIENT_ID,
       firstName: 'PHI_FIRST_NAME',
       lastName: 'PHI_LAST_NAME',
-      dateOfBirth: new Date('1970-01-01'),
+      dateOfBirth: '1970-01-01',
       context: 'PHI_CTX_VALUE',
     });
 

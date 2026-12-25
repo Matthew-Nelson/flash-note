@@ -1,7 +1,7 @@
 'use client';
 
+import { useDraftGuard } from '@/hooks/use-draft-guard';
 import { useEffect, useRef, useState, useTransition } from 'react';
-// useEffect retained for the beforeunload listener below.
 
 import { updateNoteSectionsAction } from '@/actions/notes';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
@@ -36,10 +36,6 @@ export interface EditableNoteSectionProps {
  * with two actions — Refresh (reloads server state) and Copy my changes
  * (navigator.clipboard.writeText on the edit buffer so the clinician can
  * paste into the refreshed note).
- *
- * Dirty-state navigation guard: when there are unsaved edits we attach a
- * beforeunload listener so browser nav prompts the clinician. In-app nav
- * (Link clicks) is governed at the page level.
  */
 export function EditableNoteSection({
   noteId,
@@ -87,17 +83,7 @@ export function EditableNoteSection({
   });
   usePhiCleanup(cleanupRef);
 
-  // Dirty-state guard (Rule 13): prompt on browser navigation when there are
-  // unsaved edits. In-app routing guards are at the ClientNoteDetail level.
-  useEffect(() => {
-    if (!isDirty) return;
-    function handle(e: BeforeUnloadEvent) {
-      e.preventDefault();
-      e.returnValue = '';
-    }
-    window.addEventListener('beforeunload', handle);
-    return () => window.removeEventListener('beforeunload', handle);
-  }, [isDirty]);
+  useDraftGuard(isDirty);
 
   function handleEdit() {
     setMode('edit');

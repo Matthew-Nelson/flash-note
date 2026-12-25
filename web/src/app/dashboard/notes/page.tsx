@@ -42,16 +42,14 @@ export default async function NotesPage({ searchParams }: Props) {
     <>
       <TopBar title="Notes" />
       <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6">
-        <div className="mb-6 flex items-center justify-between">
-          <h1 className="text-fn-2xl font-semibold tracking-fn-tight text-fn-text-primary">
-            Notes
-          </h1>
-          <Link href="/dashboard/notes/new">
-            <Button variant="primary">New note</Button>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 mb-5">
+          <div className="flex-1 min-w-[12rem]">
+            <SearchNotes initialQuery={q} />
+          </div>
+          <Link href="/dashboard/notes/new" className="btn-primary mb-4 px-4 py-2.5 text-sm">
+            New note
           </Link>
         </div>
-
-        <SearchNotes initialQuery={q} />
 
         <Suspense
           key={`${patientId ?? ''}::${noteType ?? ''}::${q}::${page}`}
@@ -119,8 +117,8 @@ export async function NotesTable({ userId, patientId, noteType, q, page }: Notes
   return (
     <>
       {notes.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <h2 className="text-fn-lg font-semibold text-fn-text-primary mb-2">
+        <div className="flex flex-col items-center justify-center py-16 px-5 text-center border-y border-fn-border">
+          <h2 className="display-type text-3xl text-fn-text-primary mb-2">
             {isFiltered ? 'No matching notes' : 'No notes yet'}
           </h2>
           <p className="text-fn-sm text-fn-text-secondary max-w-md">
@@ -132,24 +130,24 @@ export async function NotesTable({ userId, patientId, noteType, q, page }: Notes
           </p>
         </div>
       ) : (
-        <div className="rounded-fn-base border border-fn-border overflow-hidden bg-fn-bg-primary">
+        <div className="rounded-fn-base border border-fn-border overflow-x-auto bg-fn-bg-card">
           <table className="w-full">
             <caption className="sr-only">Your notes</caption>
             <thead className="bg-fn-bg-secondary">
               <tr className="border-b border-fn-border">
-                <th scope="col" className="px-4 py-2 text-left text-fn-sm font-semibold text-fn-text-secondary">
+                <th scope="col" className="px-3 py-2 text-left text-fn-xs font-semibold uppercase tracking-fn-wider text-fn-text-secondary">
                   Date
                 </th>
-                <th scope="col" className="px-4 py-2 text-left text-fn-sm font-semibold text-fn-text-secondary">
+                <th scope="col" className="px-3 py-2 text-left text-fn-xs font-semibold uppercase tracking-fn-wider text-fn-text-secondary">
                   Type
                 </th>
-                <th scope="col" className="px-4 py-2 text-left text-fn-sm font-semibold text-fn-text-secondary">
+                <th scope="col" className="px-3 py-2 text-left text-fn-xs font-semibold uppercase tracking-fn-wider text-fn-text-secondary">
                   Patient
                 </th>
-                <th scope="col" className="px-4 py-2 text-left text-fn-sm font-semibold text-fn-text-secondary">
+                <th scope="col" className="px-3 py-2 text-left text-fn-xs font-semibold uppercase tracking-fn-wider text-fn-text-secondary">
                   Modality
                 </th>
-                <th scope="col" className="px-4 py-2 text-left text-fn-sm font-semibold text-fn-text-secondary">
+                <th scope="col" className="px-3 py-2 text-left text-fn-xs font-semibold uppercase tracking-fn-wider text-fn-text-secondary">
                   Preview
                 </th>
               </tr>

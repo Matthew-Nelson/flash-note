@@ -11,16 +11,15 @@ export default async function NewPatientPage() {
   return (
     <>
       <TopBar title="Add patient" backHref="/dashboard/patients" />
-      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6">
+      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 w-full max-w-4xl mx-auto">
         <div className="mb-6">
-          <h1 className="text-fn-2xl font-semibold tracking-fn-tight text-fn-text-primary">
-            Add patient
-          </h1>
           <p className="mt-1 text-fn-base text-fn-text-secondary">
             Required fields are marked with an asterisk.
           </p>
         </div>
-        <PatientCreateForm />
+        <div className="card p-4 sm:p-7">
+          <PatientCreateForm />
+        </div>
       </main>
     </>
   );

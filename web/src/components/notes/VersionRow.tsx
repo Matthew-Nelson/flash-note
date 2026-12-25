@@ -55,7 +55,7 @@ export function VersionRow({ version, isCurrent }: VersionRowProps) {
           className={`inline-block rounded-fn-sm px-1.5 py-0.5 text-fn-2xs font-semibold uppercase tracking-wider ${
             version.source === 'generated'
               ? 'bg-fn-bg-secondary text-fn-text-secondary border border-fn-border'
-              : 'bg-fn-primary-DEFAULT/10 text-fn-primary-DEFAULT border border-fn-primary-DEFAULT/20'
+              : 'bg-fn-primary-light text-fn-primary border border-fn-border'
           }`}
           aria-label={`Source: ${SOURCE_LABEL[version.source]}`}
         >
@@ -68,7 +68,7 @@ export function VersionRow({ version, isCurrent }: VersionRowProps) {
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="ml-auto text-fn-primary-DEFAULT hover:underline"
+          className="ml-auto text-fn-primary hover:underline"
         >
           {expanded ? 'Hide content' : 'Show content'}
         </button>

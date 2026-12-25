@@ -37,6 +37,7 @@ vi.mock('@/components/TopBar', () => ({
   ),
 }));
 
+vi.mock('@/actions/notes', () => ({ loadRecentWork: vi.fn() }));
 // Mock billing actions — prevents transitive import of billing service → config (no DATABASE_URL in test env)
 vi.mock('@/actions/billing', () => ({
   createPortalAction: vi.fn(),
@@ -300,25 +301,25 @@ describe('DashboardPage', () => {
     });
   });
 
-  describe('Quick action stub cards', () => {
-    it('renders "Add a Patient" stub card with "Coming soon" text', async () => {
+  describe('Workspace shortcuts', () => {
+    it('links "Add a Patient" to its workspace', async () => {
       mockGetSession.mockResolvedValue(createMockSession());
       mockGetUsageForUser.mockResolvedValue(createMockUsage());
 
       render(await DashboardPage());
 
       const heading = screen.getByRole('heading', { name: /Add a Patient/i });
-      expect(heading.parentElement).toHaveTextContent('Coming soon');
+      expect(heading.closest('a')).toHaveAttribute('href', '/dashboard/patients/new');
     });
 
-    it('renders "Browse Templates" stub card with "Coming soon" text', async () => {
+    it('links "Saved Notes" to its workspace', async () => {
       mockGetSession.mockResolvedValue(createMockSession());
       mockGetUsageForUser.mockResolvedValue(createMockUsage());
 
       render(await DashboardPage());
 
-      const heading = screen.getByRole('heading', { name: /Browse Templates/i });
-      expect(heading.parentElement).toHaveTextContent('Coming soon');
+      const heading = screen.getByRole('heading', { name: /Saved Notes/i });
+      expect(heading.closest('a')).toHaveAttribute('href', '/dashboard/notes');
     });
   });
 

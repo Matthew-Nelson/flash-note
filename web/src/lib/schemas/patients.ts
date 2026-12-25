@@ -16,7 +16,7 @@ export const patientIdSchema = z.guid();
 export const createPatientSchema = z.object({
   firstName: z.string().trim().min(1).max(100),
   lastName: z.string().trim().min(1).max(100),
-  dateOfBirth: z.string().date().optional().nullable(), // YYYY-MM-DD
+  dateOfBirth: z.iso.date().refine(value => !value.startsWith('0000-')).optional().nullable(),
   pronoun: pronounSchema.optional().nullable(),
   phone: z.string().trim().max(32).optional().nullable(),
   email: z.string().email().max(255).optional().nullable(),

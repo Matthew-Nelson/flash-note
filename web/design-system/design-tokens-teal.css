@@ -1,67 +1,54 @@
-/**
- * FlashNote Design Tokens - Refined Teal Theme
- *
- * A deep teal primary palette designed for clinical professionalism.
- *
- * Design Philosophy:
- * - Deep teal primary (#0D6E6E): Clinical authority, trust, calm
- * - Slate neutrals: Clean, modern, legible
- * - Sky accent (#0EA5E9): Secondary highlights without competing with primary
- * - Flat, no-gradient: Maximum accessibility contrast, WCAG AA compliance
- *
- * Usage:
- *   @import '../design-system/design-tokens-teal.css';
- */
+/* FlashNote · paper, ink and eucalyptus */
 
 :root {
   /* Primary */
-  --fn-primary: #0D6E6E;
-  --fn-primary-hover: #0A5A5A;
-  --fn-primary-light: #E6F5F5;
-  --fn-primary-50: #F0FDFA;
+  --fn-primary: #17614F;
+  --fn-primary-hover: #104639;
+  --fn-primary-light: #E3EFE6;
+  --fn-primary-50: #EFF6EF;
 
   /* Accent */
-  --fn-accent: #0EA5E9;
-  --fn-accent-light: #E0F2FE;
+  --fn-accent: #275B70;
+  --fn-accent-light: #E6EFF3;
 
   /* SOAP section accents */
-  --fn-soap-subjective: #0D6E6E;
-  --fn-soap-objective: #0369A1;
-  --fn-soap-assessment: #7C3AED;
-  --fn-soap-plan: #047857;
+  --fn-soap-subjective: #17614F;
+  --fn-soap-objective: #285975;
+  --fn-soap-assessment: #724257;
+  --fn-soap-plan: #395B30;
 
   /* Neutrals — Slate */
-  --fn-slate-50: #F8FAFC;
-  --fn-slate-100: #F1F5F9;
-  --fn-slate-200: #E2E8F0;
-  --fn-slate-300: #CBD5E1;
-  --fn-slate-400: #94A3B8;
-  --fn-slate-500: #64748B;
-  --fn-slate-600: #475569;
-  --fn-slate-700: #334155;
-  --fn-slate-800: #1E293B;
-  --fn-slate-900: #0F172A;
+  --fn-slate-50: #F8F9F5;
+  --fn-slate-100: #EEF1EA;
+  --fn-slate-200: #D6DED7;
+  --fn-slate-300: #7B8982;
+  --fn-slate-400: #58695F;
+  --fn-slate-500: #495F55;
+  --fn-slate-600: #41564D;
+  --fn-slate-700: #293F36;
+  --fn-slate-800: #17372F;
+  --fn-slate-900: #102E28;
 
   /* Surfaces */
-  --fn-bg-surface: #F8FAFB;
+  --fn-bg-surface: #F8F8F2;
   --fn-bg-card: #FFFFFF;
-  --fn-sidebar-bg: #0D3D3D;
-  --fn-sidebar-text: #B8D8D8;
+  --fn-sidebar-bg: #123B32;
+  --fn-sidebar-text: #D5E7DC;
   --fn-sidebar-text-active: #FFFFFF;
 
   /* Semantic */
-  --fn-success: #059669;
+  --fn-success: #116244;
   --fn-success-light: #ECFDF5;
-  --fn-success-dark: #047857;
-  --fn-error: #EF4444;
+  --fn-success-dark: #395B30;
+  --fn-error: #B52832;
   --fn-error-light: #FEF2F2;
-  --fn-error-dark: #DC2626;
-  --fn-warning: #D97706;
+  --fn-error-dark: #901521;
+  --fn-warning: #8C4E09;
   --fn-warning-light: #FFFBEB;
-  --fn-warning-dark: #B45309;
-  --fn-info: #0EA5E9;
-  --fn-info-light: #E0F2FE;
-  --fn-info-dark: #0284C7;
+  --fn-warning-dark: #804104;
+  --fn-info: #275B70;
+  --fn-info-light: #E6EFF3;
+  --fn-info-dark: #21516B;
 
   /* Semantic alias tokens (used by existing component CSS and Tailwind classes) */
   --fn-bg-primary: var(--fn-bg-surface);
@@ -86,6 +73,7 @@
 
   /* Typography — font families */
   --fn-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --fn-font-display: Georgia, 'Times New Roman', serif;
   --fn-font-mono: 'SF Mono', 'Fira Code', Menlo, Monaco, Consolas, monospace;
 
   /* Font weights */
@@ -95,12 +83,12 @@
   --fn-font-bold: 700;
 
   /* Font sizes per design scale */
-  --fn-text-2xs: 0.6875rem;   /* 11px */
+  --fn-text-2xs: 0.75rem;
   --fn-text-xs: 0.75rem;      /* 12px */
-  --fn-text-sm: 0.8125rem;    /* 13px */
-  --fn-text-base: 0.875rem;   /* 14px */
+  --fn-text-sm: 0.875rem;
+  --fn-text-base: 0.9375rem;
   --fn-text-lg: 1.125rem;     /* 18px — logo */
-  --fn-text-xl: 1.25rem;      /* 20px — page titles */
+  --fn-text-xl: 1.5rem;
   --fn-text-2xl: 1.5rem;      /* 24px — note titles */
 
   /* Letter spacing */
@@ -110,10 +98,10 @@
   --fn-tracking-wider: 0.08em;
 
   /* Border radius */
-  --fn-radius-sm: 0.375rem;   /* 6px */
-  --fn-radius-base: 0.5rem;   /* 8px */
-  --fn-radius-lg: 0.75rem;    /* 12px */
-  --fn-radius-xl: 1rem;       /* 16px */
+  --fn-radius-sm: 0.25rem;
+  --fn-radius-base: 0.375rem;
+  --fn-radius-lg: 0.625rem;
+  --fn-radius-xl: 0.75rem;
   --fn-radius-badge: 1.25rem; /* 20px */
   --fn-radius-full: 9999px;
 

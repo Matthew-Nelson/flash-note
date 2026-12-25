@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { redirect } from 'next/navigation';
 import NewNotePage from './page';
+import { auditService } from '@/server/services/audit';
+import { AuditAction } from '@/server/types';
 import type { SessionData } from '@/server/types';
 import { createMockSession } from '@/test/factories/session-factory';
 import { createMockPatient } from '@/test/factories/patient-factory';
@@ -45,11 +47,8 @@ vi.mock('@/components/notes', () => ({
   ),
 }));
 
-vi.mock('@/components/notes/PatientContextPreview', () => ({
-  PatientContextPreview: ({ patient }: { patient: Patient | null }) => (
-    <aside data-testid="patient-context-preview" data-has-patient={patient ? 'yes' : 'no'} />
-  ),
-}));
+vi.mock('@/server/services/audit', () => ({ auditService: { log: vi.fn() } }));
+vi.mock('@/server/lib/request-context', () => ({ getRequestContext: () => Promise.resolve({}) }));
 
 function makeSearchParams(
   value: { patientId?: string | string[] } = {},
@@ -84,6 +83,7 @@ describe('NewNotePage', () => {
     const topBar = screen.getByTestId('top-bar');
     expect(topBar).toBeInTheDocument();
     expect(topBar).toHaveAttribute('data-back-href', '/dashboard');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'New Note' })).toBeInTheDocument();
   });
 
@@ -109,6 +109,16 @@ describe('NewNotePage', () => {
     mockGetSession.mockResolvedValue(createMockSession());
     await NewNotePage({ searchParams: makeSearchParams() });
     expect(mockFindPatientById).not.toHaveBeenCalled();
+  });
+
+  it('audits a missing scoped patient as an access denial', async () => {
+    mockGetSession.mockResolvedValue(createMockSession());
+    await NewNotePage({ searchParams: makeSearchParams({ patientId: PATIENT_ID }) });
+    expect(auditService.log).toHaveBeenCalledWith(expect.objectContaining({
+      action: AuditAction.ACCESS_DENIED,
+      status: 'FAILURE',
+      metadata: { source: 'new_note', patientId: PATIENT_ID },
+    }));
   });
 
   it('calls findPatientById with scope + patientId when ?patientId=... present', async () => {

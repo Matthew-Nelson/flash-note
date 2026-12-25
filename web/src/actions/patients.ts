@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 
 import {
   createPatient,
+  findPatientById,
+  findPatientsByScope,
   updatePatient,
   archivePatient,
 } from '@/server/dal';
@@ -23,7 +25,7 @@ import { logger } from '@/server/lib/logger';
 import { sanitizeFieldErrors } from '@/server/lib/validation';
 import { getPoolClient } from '@/server/db';
 import type { ActionResult } from '@/lib/types/actions';
-import type { Patient } from '@/lib/types';
+import type { NotePatient, Patient, PatientMatch } from '@/lib/types';
 
 /**
  * Allowed field names that may appear in Server Action field-error payloads.
@@ -393,3 +395,50 @@ export async function updatePatientContextAction(
 export type UpdatePatientContextInput = z.infer<
   typeof updatePatientContextSchema
 >;
+
+
+async function authorizePatientLookup() {
+  const session = await getSession();
+  if (!session?.emailVerified) return { error: 'unauthenticated' } as const;
+  const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
+  if (!rate.success) return { error: 'rate_limit_exceeded' } as const;
+  return { userId: session.userId } as const;
+}
+
+export async function searchNotePatients(form: FormData): Promise<ActionResult<PatientMatch[]>> {
+  const parsed = z.string().trim().min(2).max(100).safeParse(form instanceof FormData && form.get('query'));
+  if (!parsed.success) return { success: false, error: 'validation_error' };
+  const auth = await authorizePatientLookup();
+  if (auth.error) return { success: false, error: auth.error };
+  const { userId } = auth;
+  const { patients } = await findPatientsByScope(
+    { type: 'user', userId },
+    { search: parsed.data, limit: 10 },
+  );
+  const { ipAddress, userAgent } = await getRequestContext();
+  await auditService.log({
+    userId, action: AuditAction.PATIENT_VIEWED, status: 'SUCCESS', ipAddress, userAgent,
+    metadata: { source: 'note_search', patientIds: patients.map(p => p.id) },
+  });
+  return {
+    success: true,
+    data: patients.map(({ id, firstName, lastName, dateOfBirth }) => ({ id, firstName, lastName, dateOfBirth })),
+  };
+}
+
+export async function loadNotePatient(form: FormData): Promise<ActionResult<NotePatient>> {
+  const parsed = patientIdSchema.safeParse(form instanceof FormData && form.get('id'));
+  if (!parsed.success) return { success: false, error: 'validation_error' };
+  const auth = await authorizePatientLookup();
+  if (auth.error) return { success: false, error: auth.error };
+  const { userId } = auth;
+  const patient = await findPatientById({ type: 'user', userId }, parsed.data);
+  const { ipAddress, userAgent } = await getRequestContext();
+  await auditService.log({
+    userId, action: patient ? AuditAction.PATIENT_VIEWED : AuditAction.ACCESS_DENIED, status: patient ? 'SUCCESS' : 'FAILURE', ipAddress, userAgent,
+    metadata: { source: 'note_selection', patientId: parsed.data },
+  });
+  if (!patient) return { success: false, error: 'patient_not_found' };
+  const { firstName, lastName, dateOfBirth, context } = patient;
+  return { success: true, data: { id: patient.id, firstName, lastName, dateOfBirth, context } };
+}

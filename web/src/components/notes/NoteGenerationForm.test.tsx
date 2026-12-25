@@ -1,7 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createPatientAction, loadNotePatient, searchNotePatients } from '@/actions/patients';
 import { NoteGenerationForm, NOTE_ERROR_MESSAGES } from './NoteGenerationForm';
+
+vi.mock('@/actions/patients', () => ({
+  searchNotePatients: vi.fn(),
+  loadNotePatient: vi.fn(),
+  createPatientAction: vi.fn(),
+}));
 
 // Mock generateNoteAction — use vi.hoisted for correct hoisting
 const mockGenerateNoteAction = vi.hoisted(() =>
@@ -186,6 +193,7 @@ describe('NoteGenerationForm', () => {
     expect(await screen.findByTestId('generated-note')).toHaveTextContent('First note.');
 
     await user.click(screen.getByRole('button', { name: 'Discard and edit session notes' }));
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
     let resolveSecond!: (v: unknown) => void;
     mockGenerateNoteAction.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -254,7 +262,7 @@ describe('NoteGenerationForm', () => {
       success: false,
       error: 'validation_error',
       fieldErrors: {
-        quickNotes: ['Quick notes must be at least 10 characters.'],
+        quickNotes: ['Validation failed'],
       },
     });
     const user = userEvent.setup();
@@ -267,6 +275,35 @@ describe('NoteGenerationForm', () => {
     await waitFor(() => {
       expect(screen.getByText('Quick notes must be at least 10 characters.')).toBeInTheDocument();
     });
+  });
+
+  it('explains invalid duration without exposing server messages or clearing unrelated errors', async () => {
+    mockGenerateNoteAction.mockResolvedValue({
+      success: false, error: 'validation_error',
+      fieldErrors: { duration: ['internal detail'], quickNotes: ['internal detail'] },
+    });
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+    await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
+    const duration = screen.getByRole('spinbutton', { name: /Duration/ });
+    expect(duration).toHaveAccessibleDescription('Enter a whole number from 1 to 480 minutes.');
+    expect(screen.queryByText('internal detail')).not.toBeInTheDocument();
+    await waitFor(() => expect(duration).toBeEnabled());
+    await user.type(duration, '30');
+    expect(duration).toHaveValue(30);
+    expect(duration).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(/Session Notes/)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it.each(['Control', 'Meta'])('generates from the editor with %s+Enter and preserves plain Enter', async (key) => {
+    mockGenerateNoteAction.mockResolvedValue(buildSuccessResponse());
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+    await user.type(screen.getByLabelText(/Session Notes/), 'first line{Enter}second line');
+    expect(mockGenerateNoteAction).not.toHaveBeenCalled();
+    await user.keyboard(`{${key}>}{Enter}{/${key}}`);
+    expect(mockGenerateNoteAction).toHaveBeenCalledTimes(1);
+    expect(mockGenerateNoteAction.mock.calls[0][0].get('quickNotes')).toBe('first line\nsecond line');
   });
 
   it('aria-describedby on Session Notes textarea is set when fieldErrors present, unset when absent', async () => {
@@ -307,14 +344,14 @@ describe('NoteGenerationForm', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeInTheDocument();
-      expect(screen.getByText('Too short.')).toBeInTheDocument();
+      expect(screen.getByText('Quick notes must be at least 10 characters.')).toBeInTheDocument();
     });
 
     // Type in Session Notes field — system error persists, field error clears
     await user.type(screen.getByRole('textbox', { name: /Session Notes/i }), ' more text');
 
     await waitFor(() => {
-      expect(screen.queryByText('Too short.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Quick notes must be at least 10 characters.')).not.toBeInTheDocument();
     });
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
@@ -535,12 +572,20 @@ describe('NoteGenerationForm', () => {
     expect(input).toHaveAttribute('placeholder', '45 min');
   });
 
-  it('renders session date as readonly', () => {
+  it('allows a previous visit date and requires a date before generation', async () => {
+    const user = userEvent.setup();
     render(<NoteGenerationForm />);
 
-    const dateInput = screen.getByRole('textbox', { name: /Session Date/i });
-    expect(dateInput).toBeInTheDocument();
-    expect(dateInput).toHaveAttribute('readonly');
+    const dateInput = screen.getByLabelText('Visit date');
+    expect(dateInput).toHaveAttribute('type', 'date');
+    await user.clear(dateInput);
+    expect(screen.getByRole('button', { name: 'Generate Professional Note' })).toBeDisabled();
+    await user.type(dateInput, '2024-02-29');
+    expect(dateInput).toHaveValue('2024-02-29');
+    await user.clear(dateInput);
+    await user.type(dateInput, '2205-03-01');
+    expect(screen.getByText('Enter a visit date on or before today.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Generate Professional Note' })).toBeDisabled();
   });
 
   it('renders patient selector as readonly when no patient selected (Plan 04-03)', () => {
@@ -550,7 +595,10 @@ describe('NoteGenerationForm', () => {
     expect(patientInput).toHaveAttribute('readonly');
     expect(patientInput).toHaveAttribute(
       'placeholder',
-      'No patient selected — generation will not be linked to a patient record.',
+      'No patient selected',
+    );
+    expect(patientInput).toHaveAccessibleDescription(
+      'This note won’t be linked to a patient.',
     );
   });
 
@@ -559,18 +607,10 @@ describe('NoteGenerationForm', () => {
       <NoteGenerationForm
         selectedPatient={{
           id: '11111111-1111-1111-1111-111111111111',
-          userId: 'user-1',
-          organizationId: null,
           firstName: 'Jane',
           lastName: 'Doe',
           dateOfBirth: null,
-          pronoun: null,
-          phone: null,
-          email: null,
           context: null,
-          archivedAt: null,
-          createdAt: new Date(),
-          updatedAt: new Date(),
         }}
       />,
     );
@@ -603,11 +643,10 @@ describe('NoteGenerationForm', () => {
     expect(submitted.get('patientId')).toBe(PATIENT_ID);
   });
 
-  it('renders context panel stub with "Select a patient to see context"', () => {
+  it('leaves the patient context panel to the page', () => {
     render(<NoteGenerationForm />);
 
-    // The aside is in the DOM even on small screens (hidden via CSS)
-    expect(screen.getByText('Select a patient to see context')).toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { hidden: true })).not.toBeInTheDocument();
   });
 
   it('renders step indicator showing step 1 initially', () => {
@@ -765,6 +804,39 @@ describe('NoteGenerationForm', () => {
     expect(nav.querySelector('[aria-current="step"]')).toHaveTextContent('2');
   });
 
+  it('protects the draft on cancellation and clears the dialog on logout', async () => {
+    mockGenerateNoteAction.mockResolvedValue(buildSuccessResponse());
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+    await generate(user);
+    const discard = screen.getByRole('button', { name: 'Discard and edit session notes' });
+    await user.click(discard);
+    expect(screen.getByRole('button', { name: 'Keep reviewing' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(discard).toHaveFocus();
+    expect(screen.getByTestId('generated-note')).toBeVisible();
+    await user.click(discard);
+    act(() => { window.dispatchEvent(new CustomEvent('flashnote:logout')); });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('generated-note')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Session Notes/)).toHaveValue('');
+  });
+
+  it('warns on reload only while unsaved shorthand or context is present', async () => {
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+    const canLeave = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(canLeave()).toBe(true);
+    await user.type(screen.getByLabelText(/Additional Context/), 'Context');
+    expect(canLeave()).toBe(false);
+    await user.clear(screen.getByLabelText(/Additional Context/));
+    expect(canLeave()).toBe(true);
+    await user.type(screen.getByLabelText(/Session Notes/), 'Notes');
+    expect(canLeave()).toBe(false);
+    act(() => { window.dispatchEvent(new CustomEvent('flashnote:logout')); });
+    expect(canLeave()).toBe(true);
+  });
+
   it('discarding the generated note returns to the form with the session notes kept', async () => {
     mockGenerateNoteAction.mockResolvedValue(buildSuccessResponse());
     const user = userEvent.setup();
@@ -772,6 +844,7 @@ describe('NoteGenerationForm', () => {
 
     await generate(user, 'Some notes for the visit');
     await user.click(screen.getByRole('button', { name: 'Discard and edit session notes' }));
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
 
     expect(screen.queryByTestId('generated-note')).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Session Notes/i })).toHaveValue('Some notes for the visit');
@@ -786,6 +859,7 @@ describe('NoteGenerationForm', () => {
 
     await generate(user);
     await user.click(screen.getByRole('button', { name: 'Discard and edit session notes' }));
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
 
     expect(screen.getByRole('textbox', { name: /Session Notes/i })).toHaveFocus();
   });
@@ -805,6 +879,7 @@ describe('NoteGenerationForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save note' }));
 
     expect(await screen.findByText('Please sign in to continue.')).toBeInTheDocument();
+    expect(screen.getByRole('alert').parentElement).toHaveFocus();
     expect(screen.queryByText(/generate notes/i)).not.toBeInTheDocument();
   });
 
@@ -816,6 +891,8 @@ describe('NoteGenerationForm', () => {
     const user = userEvent.setup();
     render(<NoteGenerationForm initialPatientId={PATIENT_ID} />);
 
+    await user.clear(screen.getByLabelText('Visit date'));
+    await user.type(screen.getByLabelText('Visit date'), '2024-02-29');
     await user.selectOptions(screen.getByRole('combobox', { name: /Note Type/i }), 'progress_note');
     await user.selectOptions(screen.getByRole('combobox', { name: /Modality/i }), 'telehealth');
     await user.type(screen.getByRole('spinbutton', { name: /Duration/i }), '45');
@@ -829,6 +906,7 @@ describe('NoteGenerationForm', () => {
     expect(Object.fromEntries(fd)).toEqual({
       templateId: SOAP_TEMPLATE_ID,
       patientId: PATIENT_ID,
+      visitDate: '2024-02-29',
       noteType: 'progress_note',
       content: JSON.stringify(soapContent()),
       quickNotes: 'pt reports pain 5/10, ROM improving',
@@ -937,5 +1015,145 @@ describe('NoteGenerationForm', () => {
     const formData = mockGenerateNoteAction.mock.calls[0][0];
     // The field name in FormData is still "patientContext" — only the label changed
     expect(formData.get('patientContext')).toBe('68yo female');
+  });
+});
+
+describe('linking a patient while writing', () => {
+  const patient = {
+    id: '11111111-1111-1111-1111-111111111111',
+    firstName: 'Rory',
+    lastName: 'Sample',
+    dateOfBirth: '1984-06-12',
+    context: 'Saved context from an earlier visit.',
+  };
+  const details = { success: true, data: patient } as const;
+
+  async function openSearch(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: 'Link patient' }));
+    const search = screen.getByRole('combobox', { name: 'Search patients by name' });
+    expect(search).toHaveFocus();
+    return search;
+  }
+
+  async function choosePatient(user: ReturnType<typeof userEvent.setup>) {
+    vi.mocked(searchNotePatients).mockResolvedValueOnce({ success: true, data: [patient] });
+    await user.type(await openSearch(user), 'Rory');
+    await user.click(await screen.findByRole('option', { name: /Rory Sample/ }));
+  }
+
+  it('preserves typed context when linking and applies the saved context only after the conflict is cleared', async () => {
+    const user = userEvent.setup();
+    vi.mocked(loadNotePatient).mockResolvedValueOnce(details);
+    mockGenerateNoteAction.mockResolvedValueOnce(buildSuccessResponse());
+    render(<NoteGenerationForm />);
+    const shorthand = screen.getByLabelText(/Session Notes/);
+    const additional = screen.getByLabelText(/Additional Context/);
+    await user.type(shorthand, 'Reviewed exercises.');
+    await user.type(additional, 'Session detail');
+    await choosePatient(user);
+
+    expect(screen.getByRole('textbox', { name: 'Patient' })).toHaveValue('Rory Sample');
+    expect(screen.getByRole('button', { name: 'Unlink patient' })).toHaveFocus();
+    expect(additional).toHaveValue('Session detail');
+    expect(screen.getByText(/Move this text into Session Notes/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Generate Professional Note' })).toBeDisabled();
+    await user.clear(additional);
+    expect(additional).toHaveAttribute('readonly');
+    expect(screen.getByText(/Saved patient context is applied automatically/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
+    expect(await screen.findByTestId('generated-note')).toBeVisible();
+    expect(screen.getByRole('complementary', { name: 'Patient context' })).toHaveTextContent('Rory Sample');
+    const payload = mockGenerateNoteAction.mock.lastCall?.[0];
+    expect(payload?.get('patientId')).toBe(patient.id);
+    expect(payload?.get('quickNotes')).toBe('Reviewed exercises.');
+    expect(payload?.has('patientContext')).toBe(false);
+  });
+
+  it('cancels inline creation, then links a newly saved patient without losing the draft', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createPatientAction).mockResolvedValueOnce({ success: true, data: { id: patient.id } });
+    vi.mocked(loadNotePatient).mockResolvedValueOnce(details);
+    render(<NoteGenerationForm />);
+    await user.type(screen.getByLabelText(/Session Notes/), 'Unfinished shorthand.');
+    await openSearch(user);
+    await user.click(screen.getByRole('button', { name: 'Add patient' }));
+    expect(screen.getByLabelText(/First name/)).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('combobox', { name: 'Search patients by name' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Add patient' }));
+    await user.type(screen.getByLabelText(/First name/), patient.firstName);
+    await user.type(screen.getByLabelText(/Last name/), patient.lastName);
+    await user.click(screen.getByRole('button', { name: 'Save patient' }));
+    expect(await screen.findByRole('button', { name: 'Unlink patient' })).toHaveFocus();
+    expect(screen.getByLabelText(/Session Notes/)).toHaveValue('Unfinished shorthand.');
+    await user.click(screen.getByRole('button', { name: 'Unlink patient' }));
+    expect(screen.getByRole('textbox', { name: 'Patient' })).toHaveValue('');
+  });
+
+  it('allows another lookup after the chosen patient is unavailable', async () => {
+    const user = userEvent.setup();
+    vi.mocked(loadNotePatient).mockResolvedValueOnce({ success: false, error: 'patient_not_found' });
+    render(<NoteGenerationForm />);
+    await choosePatient(user);
+    expect(await screen.findByText(/Could not link this patient/)).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Search patients by name' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Link patient' })).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Patient' })).toHaveValue('');
+  });
+
+  it('restores search when loading the chosen patient loses its connection', async () => {
+    const user = userEvent.setup();
+    vi.mocked(loadNotePatient).mockRejectedValueOnce(new Error('Connection interrupted'));
+    render(<NoteGenerationForm />);
+    await choosePatient(user);
+    expect(await screen.findByText(/Could not link this patient/)).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Search patients by name' })).toHaveFocus();
+  });
+
+  it('reports a failed search without displaying server details', async () => {
+    const user = userEvent.setup();
+    vi.mocked(searchNotePatients).mockResolvedValueOnce({ success: false, error: 'rate_limit_exceeded' });
+    render(<NoteGenerationForm />);
+    await user.type(await openSearch(user), 'Rory');
+    await waitFor(() => {
+      expect(screen.getAllByText('Patient search unavailable. Please try again.').length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByRole('option', { name: /Rory Sample/ })).not.toBeInTheDocument();
+  });
+
+  it('ignores search results that arrive after the picker is closed', async () => {
+    const user = userEvent.setup();
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof searchNotePatients>>>();
+    vi.mocked(searchNotePatients).mockReturnValueOnce(pending.promise);
+    render(<NoteGenerationForm />);
+    await user.type(await openSearch(user), 'Rory');
+    await waitFor(() => expect(searchNotePatients).toHaveBeenCalled());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => {
+      pending.resolve({ success: true, data: [patient] });
+      await pending.promise;
+    });
+    expect(screen.queryByRole('option', { name: /Rory Sample/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Patient' })).toHaveValue('');
+  });
+
+  it.each(['response', 'rejection'] as const)('ignores a patient detail %s after logout', async outcome => {
+    const user = userEvent.setup();
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof loadNotePatient>>>();
+    vi.mocked(loadNotePatient).mockReturnValueOnce(pending.promise);
+    render(<NoteGenerationForm />);
+    await choosePatient(user);
+    expect(screen.getByText('Loading patient…')).toBeVisible();
+    act(() => { window.dispatchEvent(new CustomEvent('flashnote:logout')); });
+    await act(async () => {
+      if (outcome === 'response') pending.resolve(details);
+      else pending.reject(new Error('Connection interrupted'));
+      await pending.promise.catch(() => {});
+    });
+    expect(screen.getByRole('textbox', { name: 'Patient' })).toHaveValue('');
+    expect(screen.queryByText(patient.context)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Could not link this patient/)).not.toBeInTheDocument();
   });
 });

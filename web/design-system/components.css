@@ -46,7 +46,7 @@
 .btn-secondary {
   color: var(--fn-text-primary);
   background-color: var(--fn-card-bg);
-  border: 1.5px solid var(--fn-border-color);
+  border: 1px solid var(--fn-slate-300);
   border-radius: var(--fn-radius-base);
   font-weight: var(--fn-font-medium);
   transition: background-color var(--fn-transition-base) var(--fn-ease-default),
@@ -118,13 +118,8 @@
 .card {
   border-radius: var(--fn-radius-lg);
   overflow: hidden;
-  transition: box-shadow var(--fn-transition-slow) var(--fn-ease-default);
   background: var(--fn-card-bg, #ffffff);
   border: 1px solid var(--fn-border-color);
-}
-
-.card:hover {
-  box-shadow: var(--fn-shadow-lg);
 }
 
 .card-header {
@@ -144,7 +139,7 @@
               box-shadow var(--fn-transition-base) var(--fn-ease-default),
               background var(--fn-transition-base) var(--fn-ease-default);
   background: var(--fn-input-bg);
-  border: 2px solid var(--fn-border-color);
+  border: 1px solid var(--fn-slate-300);
 }
 
 .input-field:focus-visible {
@@ -170,7 +165,7 @@
 }
 
 .label {
-  color: var(--fn-text-secondary);
+  color: var(--fn-text-primary);
   font-weight: var(--fn-font-semibold);
 }
 

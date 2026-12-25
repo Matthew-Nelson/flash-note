@@ -6,8 +6,10 @@ import { getSession } from '@/server/lib/get-session';
 import { getUsageForUser } from '@/server/dal/usage';
 import type { SessionData } from '@/server/types';
 import { SubscriptionBadge } from '@/components/ui';
+import { Movement } from '@/components/Movement';
 import { TopBar } from '@/components/TopBar';
 import { ManageSubscriptionButton } from './ManageSubscriptionButton';
+import { RecentWork } from './RecentWork';
 import { CheckoutSuccessAlert } from './CheckoutSuccessAlert';
 
 /**
@@ -30,7 +32,7 @@ function getTrialDaysRemaining(trialEndsAt: Date): number {
 }
 
 /**
- * Banner shown above KPI cards for non-active subscription statuses.
+ * Banner shown above the workspace for non-active subscription statuses.
  * Not rendered for 'active' status.
  */
 function TrialBanner({ session }: { session: SessionData }) {
@@ -191,7 +193,7 @@ export default async function DashboardPage() {
   return (
     <>
       <TopBar title="Dashboard" />
-      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 space-y-6">
+      <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-8 space-y-6">
         {/* Checkout success alert — requires Suspense because it uses useSearchParams */}
         <Suspense fallback={null}>
           <CheckoutSuccessAlert />
@@ -200,32 +202,43 @@ export default async function DashboardPage() {
         {/* Trial / subscription status banner (hidden for active subscribers) */}
         <TrialBanner session={session} />
 
-        {/* KPI stats row */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Notes This Month KPI */}
-          <div className="card p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-fn-base bg-fn-primary-light flex items-center justify-center">
-                <svg
-                  aria-hidden="true"
-                  className="w-4 h-4 text-fn-primary"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                  />
-                </svg>
+        <section className="relative overflow-hidden bg-fn-primary-light rounded-fn-lg p-6 sm:p-10">
+          <div className="absolute hidden md:block w-[26rem] -right-12 -top-16 text-fn-primary">
+            <Movement />
+          </div>
+          <div className="relative md:w-1/2">
+            <h2 className="display-type text-4xl sm:text-5xl">Quick Shorthand</h2>
+            <p className="mt-4 mb-6 text-fn-text-secondary max-w-sm leading-relaxed">
+              Start with your session notes, then review and edit your SOAP draft.
+            </p>
+            <Link href="/dashboard/notes/new" className="btn-primary inline-block px-5 py-3 text-sm">
+              Generate Professional Note <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        </section>
+
+        <RecentWork />
+
+        <section aria-label="Workspace shortcuts" className="divide-y divide-fn-border">
+          {[
+            ['Saved Notes', 'Review and edit previous notes', '/dashboard/notes'],
+            ['Patients', 'Find a record or start a linked note', '/dashboard/patients'],
+            ['Add a Patient', 'Create a patient record', '/dashboard/patients/new'],
+          ].map(([title, hint, href]) => (
+            <Link key={href} href={href} className="group flex items-center justify-between py-5 gap-3 hover:text-fn-primary">
+              <div className="sm:grid sm:grid-cols-[12rem_1fr] items-baseline">
+                <h2 className="font-semibold group-hover:underline">{title}</h2>
+                <p className="text-fn-sm text-fn-text-secondary">{hint}</p>
               </div>
-              <p className="text-fn-2xs font-semibold uppercase tracking-wider text-fn-text-secondary">
-                Notes This Month
-              </p>
-            </div>
-            <p className="text-3xl font-bold text-fn-text-primary">{usage.notesGenerated}</p>
+              <span aria-hidden="true" className="text-xl">→</span>
+            </Link>
+          ))}
+        </section>
+
+        <div className="grid sm:grid-cols-2 gap-6 border-t border-fn-border pt-6">
+          <div>
+            <p className="eyebrow text-fn-text-secondary mb-2">Notes This Month</p>
+            <p className="text-2xl font-semibold tabular-nums">{usage.notesGenerated}</p>
             <p className="text-fn-sm text-fn-text-secondary mt-1">
               {formatMonth(usage.currentMonth)}
             </p>
@@ -235,106 +248,10 @@ export default async function DashboardPage() {
               </p>
             )}
           </div>
-
-          {/* Subscription KPI */}
-          <div className="card p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-fn-base bg-fn-primary-light flex items-center justify-center">
-                <svg
-                  aria-hidden="true"
-                  className="w-4 h-4 text-fn-primary"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-                  />
-                </svg>
-              </div>
-              <p className="text-fn-2xs font-semibold uppercase tracking-wider text-fn-text-secondary">
-                Subscription
-              </p>
-            </div>
+          <div>
+            <p className="eyebrow text-fn-text-secondary mb-2">Subscription</p>
             <SubscriptionBadge status={session.subscriptionStatus} />
             <SubscriptionKPIContent session={session} />
-          </div>
-        </div>
-
-        {/* Shorthand CTA block */}
-        <div className="card bg-fn-sidebar-bg p-6">
-          <h2 className="text-fn-xl font-bold text-white tracking-fn-tight mb-2">
-            Quick Shorthand
-          </h2>
-          <p className="text-fn-sm text-fn-sidebar-text mb-4">
-            Enter your session notes here. Our AI transforms them into professional SOAP
-            documentation in seconds.
-          </p>
-          {/* Decorative textarea preview — not interactive */}
-          <div
-            aria-hidden="true"
-            className="w-full h-24 rounded-fn-md bg-white/10 border border-white/20 p-3 mb-4
-                       text-fn-sm text-fn-sidebar-text/60 leading-relaxed"
-          >
-            pt c/o inc R knee pain x2 wks. ROM flex 95deg ext -5deg...
-          </div>
-          <Link
-            href="/dashboard/notes/new"
-            className="btn-primary inline-flex items-center justify-center gap-2 px-5 py-3"
-          >
-            Generate Professional Note
-          </Link>
-        </div>
-
-        {/* Quick action stub cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Add a Patient stub */}
-          <div className="rounded-fn-lg bg-fn-bg-card border border-fn-border p-5 cursor-default">
-            <div className="w-10 h-10 rounded-fn-base bg-fn-bg-secondary flex items-center justify-center mb-3">
-              <svg
-                aria-hidden="true"
-                className="w-5 h-5 text-fn-text-muted"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"
-                />
-              </svg>
-            </div>
-            <h3 className="text-fn-base font-semibold text-fn-text-primary mb-1">Add a Patient</h3>
-            <p className="text-fn-sm text-fn-text-secondary">Coming soon</p>
-          </div>
-
-          {/* Browse Templates stub */}
-          <div className="rounded-fn-lg bg-fn-bg-card border border-fn-border p-5 cursor-default">
-            <div className="w-10 h-10 rounded-fn-base bg-fn-bg-secondary flex items-center justify-center mb-3">
-              <svg
-                aria-hidden="true"
-                className="w-5 h-5 text-fn-text-muted"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"
-                />
-              </svg>
-            </div>
-            <h3 className="text-fn-base font-semibold text-fn-text-primary mb-1">
-              Browse Templates
-            </h3>
-            <p className="text-fn-sm text-fn-text-secondary">Coming soon</p>
           </div>
         </div>
       </main>

@@ -17,10 +17,10 @@ describe('Dashboard Loading skeleton', () => {
     expect(wrapper).toHaveClass('animate-pulse');
   });
 
-  it('renders 6 skeleton placeholder blocks (banner, 2 KPI, CTA, 2 quick actions)', () => {
+  it('renders a banner, note action, three shortcuts and two account summaries', () => {
     const { container } = render(<Loading />);
     // All skeleton divs have bg-fn-bg-secondary
     const skeletonBlocks = container.querySelectorAll('.bg-fn-bg-secondary');
-    expect(skeletonBlocks).toHaveLength(6);
+    expect(skeletonBlocks).toHaveLength(7);
   });
 });

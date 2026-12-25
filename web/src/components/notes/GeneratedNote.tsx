@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import { useState, useRef, useEffect } from 'react';
 import type { GenerateNoteResponse } from '@/actions/notes';
 import { Button } from '@/components/ui';
@@ -13,6 +14,8 @@ type GoalsData = NonNullable<GenerateNoteResponse['goals']>;
 type GoalItem = NonNullable<GoalsData['shortTerm']>[number];
 
 interface GeneratedNoteProps {
+  visitDate?: string;
+  shorthand?: string;
   note: GenerateNoteResponse;
   /** Receives every section with the reviewer's edits applied. */
   onSave: (content: NoteSectionData[]) => void;
@@ -110,7 +113,8 @@ function SectionCopyButton({ text, label }: { text: string; label: string }) {
 /** Icon + text copy button for the "Copy All" action bar. */
 function FullCopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
-  const [fallbackText, setFallbackText] = useState<string | null>(null);
+  const [manualCopy, setManualCopy] = useState(false);
+  const copyRef = useRef<HTMLButtonElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -123,11 +127,12 @@ function FullCopyButton({ text, label }: { text: string; label: string }) {
     const success = await writeToClipboard(text);
     if (success) {
       setCopied(true);
-      setFallbackText(null);
+      setManualCopy(false);
       if (timeoutRef.current !== null) clearTimeout(timeoutRef.current);
       timeoutRef.current = setTimeout(() => setCopied(false), 2000);
     } else {
-      setFallbackText(text);
+      setCopied(false);
+      setManualCopy(true);
     }
   }
 
@@ -135,9 +140,10 @@ function FullCopyButton({ text, label }: { text: string; label: string }) {
     <div>
       <button
         type="button"
+        ref={copyRef}
         onClick={handleCopy}
         aria-label={label}
-        className="inline-flex items-center gap-2 px-4 py-2 btn-primary rounded text-fn-sm font-medium cursor-pointer"
+        className="inline-flex min-h-[44px] items-center gap-2 px-3 py-2 btn-secondary text-fn-sm font-medium cursor-pointer"
       >
         {copied ? (
           <>
@@ -156,20 +162,30 @@ function FullCopyButton({ text, label }: { text: string; label: string }) {
         )}
       </button>
       <span aria-live="polite" aria-atomic="true" className="sr-only">
-        {copied ? 'Copied to clipboard' : ''}
+        {manualCopy ? 'Clipboard unavailable. Select the text to copy manually.' : copied ? 'Copied to clipboard' : ''}
       </span>
-      {fallbackText !== null && (
-        <div className="mt-2">
+      {manualCopy && (
+        <div className="mt-2 w-full sm:w-80">
           <p className="text-fn-2xs text-fn-text-secondary mb-1">
             Clipboard unavailable — Select All to copy manually:
           </p>
           <textarea
             readOnly
-            value={fallbackText}
+            value={text}
             className="input-field w-full text-fn-2xs font-mono p-2 resize-none"
-            rows={8}
+            rows={4}
             aria-label={`${label} — manual copy fallback`}
           />
+          <button
+            type="button"
+            className="min-h-[44px] text-sm text-fn-primary underline"
+            onClick={() => {
+              setManualCopy(false);
+              copyRef.current?.focus();
+            }}
+          >
+            Close manual copy
+          </button>
         </div>
       )}
     </div>
@@ -209,11 +225,11 @@ function NoteSection({
   return (
     <section
       aria-labelledby={headingId}
-      className={`card border-l-[3px] border-fn-primary mb-4 ${
-        isEditing ? 'ring-2 ring-fn-primary bg-fn-primary-50' : ''
+      className={`border-l-[3px] border-fn-primary scroll-my-32 sm:px-4 py-2 ${
+        isEditing ? 'ring-2 ring-fn-primary bg-fn-primary-50' : 'bg-fn-bg-card'
       }`}
     >
-      <div className="flex items-center justify-between p-3 pb-0">
+      <div className="flex items-center justify-between flex-wrap p-3 pb-0">
         <div className="flex items-center gap-2">
           <h3
             id={headingId}
@@ -243,7 +259,7 @@ function NoteSection({
                 type="button"
                 onClick={handleSave}
                 disabled={disabled}
-                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 text-fn-primary hover:text-fn-primary-dark transition-colors rounded border border-transparent hover:border-fn-primary cursor-pointer text-fn-sm font-medium"
+                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 text-fn-primary hover:text-fn-primary-hover transition-colors rounded border border-transparent hover:border-fn-primary cursor-pointer text-fn-sm font-medium"
                 aria-label={`Save ${title} section`}
               >
                 Save
@@ -276,10 +292,10 @@ function NoteSection({
             readOnly={disabled}
             maxLength={NOTE_SECTION_MAX_LENGTH}
             aria-label={`Edit ${title} section content`}
-            className="input-field w-full p-2 text-fn-sm text-fn-text-secondary leading-relaxed whitespace-pre-wrap resize-y min-h-[120px] bg-transparent"
+            className="input-field w-full p-2 text-base text-fn-text-primary leading-relaxed whitespace-pre-wrap break-words resize-y min-h-[120px] bg-transparent"
           />
         ) : (
-          <p className="text-fn-sm text-fn-text-secondary leading-relaxed whitespace-pre-wrap">
+          <p className="text-base text-fn-text-primary leading-relaxed whitespace-pre-wrap break-words">
             {content}
           </p>
         )}
@@ -288,59 +304,6 @@ function NoteSection({
       {/* aria-live region for save/cancel announcements */}
       <span ref={liveRegionRef} aria-live="polite" aria-atomic="true" className="sr-only" />
     </section>
-  );
-}
-
-/** 5-star rating widget using individual buttons (not role="radio") */
-function RatingWidget() {
-  const [rating, setRating] = useState<number>(0);
-  const [hovered, setHovered] = useState<number | null>(null);
-  const [announcement, setAnnouncement] = useState<string>('');
-
-  function handleRate(star: number) {
-    setRating(star);
-    setAnnouncement(`Rated ${star} out of 5 stars`);
-  }
-
-  const displayRating = hovered ?? rating;
-
-  return (
-    <div className="mt-6 pt-4 border-t border-fn-border">
-      <p className="text-fn-sm text-fn-text-secondary mb-3">How was this note?</p>
-      <div role="group" aria-label="Rate this note" className="flex items-center gap-1">
-        {[1, 2, 3, 4, 5].map((star) => (
-          <button
-            key={star}
-            type="button"
-            aria-label={`Rate ${star} out of 5 stars`}
-            aria-pressed={rating >= star}
-            onClick={() => handleRate(star)}
-            onMouseEnter={() => setHovered(star)}
-            onMouseLeave={() => setHovered(null)}
-            className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] cursor-pointer transition-transform hover:scale-110"
-          >
-            <svg
-              className="w-6 h-6"
-              fill={displayRating >= star ? 'currentColor' : 'none'}
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={displayRating >= star ? 0 : 1.5}
-                d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"
-                className={displayRating >= star ? 'text-yellow-400' : 'text-fn-text-secondary'}
-              />
-            </svg>
-          </button>
-        ))}
-      </div>
-      <span aria-live="polite" aria-atomic="true" className="sr-only">
-        {announcement}
-      </span>
-    </div>
   );
 }
 
@@ -502,7 +465,7 @@ function buildFullNoteText(
     .join('\n\n');
 }
 
-export function GeneratedNote({ note, onSave, isSaving }: GeneratedNoteProps) {
+export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: GeneratedNoteProps) {
   const [editingSections, setEditingSections] = useState<Record<string, string>>({});
   const [editedNote, setEditedNote] = useState<Partial<Record<string, string>>>({});
 
@@ -544,7 +507,6 @@ export function GeneratedNote({ note, onSave, isSaving }: GeneratedNoteProps) {
     !!note.billing ||
     !!note.goals;
 
-  const [generatedDate] = useState(() => new Date().toLocaleDateString());
 
   // The review replaces the form, unmounting whatever had focus; move focus
   // to the review's heading so keyboard and screen-reader users land on it.
@@ -564,30 +526,18 @@ export function GeneratedNote({ note, onSave, isSaving }: GeneratedNoteProps) {
   }
 
   return (
-    <div className="mt-8">
-      {/* Action bar: h2 + Save note + Copy All */}
-      <div className="flex items-center justify-between mb-3">
-        <h2
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-fn-lg font-semibold text-fn-text-primary outline-none"
-        >
-          Generated SOAP Note
-        </h2>
-        <div className="flex items-start gap-2">
-          <Button type="button" onClick={handleSaveNote} loading={isSaving}>
-            Save note
-          </Button>
-          <FullCopyButton
-            text={buildFullNoteText(note.content, currentEdits)}
-            label="Copy full SOAP note"
-          />
-        </div>
-      </div>
+    <div>
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-fn-2xl font-semibold tracking-fn-tight scroll-mt-24 mb-2 outline-none print:hidden"
+      >
+        Generated SOAP Note
+      </h2>
 
       {/* Metadata bar */}
       <div className="flex items-center gap-3 text-fn-sm text-fn-text-secondary flex-wrap mb-4">
-        <span>{generatedDate}</span>
+        <span>Visit {visitDate ? formatCalendarDate(visitDate) : 'undated'}</span>
         {note.metadata.duration !== undefined && (
           <>
             <span aria-hidden="true">|</span>
@@ -610,7 +560,7 @@ export function GeneratedNote({ note, onSave, isSaving }: GeneratedNoteProps) {
       <div data-testid="print-header" className="hidden print:block print-only mb-6">
         <div className="flex items-center justify-between mb-4">
           <span className="text-sm font-medium text-gray-500">FlashNote</span>
-          <span className="text-sm text-gray-500">{generatedDate}</span>
+          <span className="text-sm text-gray-500">Visit {visitDate ? formatCalendarDate(visitDate) : 'undated'}</span>
         </div>
         <h2 className="text-xl font-bold text-center mb-6">SOAP Note</h2>
         <div className="grid grid-cols-2 gap-4 mb-4">
@@ -633,6 +583,15 @@ export function GeneratedNote({ note, onSave, isSaving }: GeneratedNoteProps) {
         </div>
         <hr className="border-black mb-4" />
       </div>
+
+      {shorthand && (
+        <details className="mb-4 rounded-fn-base border border-fn-border bg-fn-primary-50 print:hidden">
+          <summary className="cursor-pointer px-4 py-3 font-semibold text-fn-primary text-sm">
+            Original session notes
+          </summary>
+          <p className="whitespace-pre-wrap break-words px-4 pb-4 leading-relaxed">{shorthand}</p>
+        </details>
+      )}
 
       {/* SOAP sections + suggestions panel */}
       <div className="flex gap-6">
@@ -657,7 +616,7 @@ export function GeneratedNote({ note, onSave, isSaving }: GeneratedNoteProps) {
             );
           })}
 
-          <RatingWidget />
+
         </div>
 
         {/* Right column: suggestions panel (xl+ only) */}
@@ -770,6 +729,20 @@ export function GeneratedNote({ note, onSave, isSaving }: GeneratedNoteProps) {
         </div>
       </div>
 
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-fn-border bg-fn-bg-primary py-3 mt-4 print:hidden has-[textarea]:static">
+        <p aria-live="polite" className="text-sm font-medium text-fn-text-secondary">
+          {isSaving ? 'Saving…' : 'Unsaved draft'}
+        </p>
+        <div className="flex items-start gap-2 max-w-full has-[textarea]:flex-wrap">
+          <FullCopyButton
+            text={buildFullNoteText(note.content, currentEdits)}
+            label="Copy full SOAP note"
+          />
+          <Button type="button" onClick={handleSaveNote} loading={isSaving} className="shrink-0">
+            Save note
+          </Button>
+        </div>
+      </div>
       <p className="text-fn-2xs text-fn-text-secondary mt-4 border-t border-fn-border pt-4">
         Generated in {(note.metadata.generationTimeMs / 1000).toFixed(1)}s
       </p>

@@ -199,6 +199,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         {
           patientId: null,
           templateId: SOAP_TEMPLATE_ID,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [
             { sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'S.' },
@@ -210,6 +211,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
           patientContext: null,
         },
       );
+      expect(note.visitDate).toBe('2024-02-29');
       await versionsDal.createInitialVersions(
         client,
         note.id,
@@ -286,6 +288,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         {
           patientId,
           templateId: SOAP_TEMPLATE_ID,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [
             { sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'S.' },
@@ -358,6 +361,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         {
           patientId: null,
           templateId: SOAP_TEMPLATE_ID,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [
             { sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'initial' },
@@ -383,7 +387,12 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         note.updatedAt,
       );
       expect(result).not.toBeNull();
+      if (!result) throw new Error('Expected a successful update');
+      const next = await notesDal.updateClinicalNoteContent(
+        winClient, { type: 'user', userId: USER_ID }, note.id, result.content, result.updatedAt,
+      );
       await winClient.query('COMMIT');
+      expect(next?.updatedAt.getTime()).toBeGreaterThan(result.updatedAt.getTime());
     } finally {
       winClient.release();
     }
@@ -426,6 +435,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         {
           patientId: null,
           templateId: SOAP_TEMPLATE_ID,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [
             { sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'v1' },
@@ -502,6 +512,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         {
           patientId: null,
           templateId: SOAP_TEMPLATE_ID,
+          visitDate: '2024-02-29',
           noteType: 'daily_note',
           content: [
             { sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'v1' },
@@ -510,6 +521,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
           patientContext: null,
         },
       );
+      await versionsDal.createInitialVersions(seedClient, note.id, note.content, USER_ID);
       await seedClient.query('COMMIT');
     } finally {
       seedClient.release();
@@ -561,6 +573,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
       [note.id, SUB_SECTION_ID],
     );
     expect(versionRows.rows).toHaveLength(2);
+    expect(versionRows.rows[0]).toEqual({ version: 1, source: 'generated' });
     expect(versionRows.rows[1].version).toBe(2);
     expect(versionRows.rows[1].source).toBe('manual');
   });

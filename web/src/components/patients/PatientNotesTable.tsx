@@ -1,3 +1,4 @@
+import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import Link from 'next/link';
 
 import { Card, CardContent } from '@/components/ui';
@@ -87,9 +88,10 @@ export function PatientNotesTable({
                 <td className="px-4 py-3 align-top text-fn-sm text-fn-text-primary">
                   <Link
                     href={`/dashboard/notes/${note.id}`}
-                    className="text-fn-primary-DEFAULT hover:underline"
+                    className="text-fn-primary hover:underline"
                   >
-                    {formatDate(note.createdAt)}
+                    {note.visitDate && <span className="block">Visit {formatCalendarDate(note.visitDate)}</span>}
+                    Created {formatDate(note.createdAt)}
                   </Link>
                 </td>
                 <td className="px-4 py-3 align-top text-fn-sm text-fn-text-primary">

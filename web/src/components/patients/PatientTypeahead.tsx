@@ -8,16 +8,17 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import type { Patient } from '@/lib/types';
+import { formatCalendarDate } from '@/lib/utils/calendar-date';
+import type { PatientMatch } from '@/lib/types';
 
 interface PatientTypeaheadProps {
-  selectedPatient: Patient | null;
-  onSelect: (patient: Patient | null) => void;
+  selectedPatient: PatientMatch | null;
+  onSelect: (patient: PatientMatch | null) => void;
   /**
    * Injected search function. Must respect `signal` for cancellation. Returning
    * a list longer than 10 is allowed — the UI clamps.
    */
-  fetchPatients: (query: string, signal: AbortSignal) => Promise<Patient[]>;
+  fetchPatients: (query: string, signal: AbortSignal) => Promise<PatientMatch[]>;
   placeholder?: string;
   /** Show a visible helper hint beneath the input. Defaults to UI-SPEC copy. */
   helperText?: string;
@@ -54,9 +55,10 @@ export function PatientTypeahead({
   const liveRegionId = useId();
 
   const [rawQuery, setRawQuery] = useState<string>('');
-  const [results, setResults] = useState<Patient[]>([]);
+  const [results, setResults] = useState<PatientMatch[]>([]);
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState<number>(-1);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   // When a patient is selected, show their full name in the input regardless
@@ -100,10 +102,10 @@ export function PatientTypeahead({
         })
         .catch(() => {
           if (!controller.signal.aborted) {
-            // Silent — UI shows empty list; no err.message leak per Rule 2.
+            setFailed(true);
             setResults([]);
             setOpen(true);
-            setAnnouncement('No patients found');
+            setAnnouncement('Patient search unavailable. Please try again.');
           }
         })
         .finally(() => {
@@ -122,9 +124,11 @@ export function PatientTypeahead({
     if (debounceRef.current) clearTimeout(debounceRef.current);
     abortRef.current?.abort();
 
+    setResults([]);
+    setActiveIdx(-1);
+    setOpen(false);
+    setFailed(false);
     if (value.trim().length < MIN_QUERY_LENGTH) {
-      setResults([]);
-      setOpen(false);
       setLoading(false);
       setAnnouncement('');
       return;
@@ -135,7 +139,7 @@ export function PatientTypeahead({
     }, DEBOUNCE_MS);
   }
 
-  function handleSelect(patient: Patient): void {
+  function handleSelect(patient: PatientMatch): void {
     onSelect(patient);
     setQuery(`${patient.firstName} ${patient.lastName}`);
     setOpen(false);
@@ -219,7 +223,10 @@ export function PatientTypeahead({
     <div className="relative w-full">
       <div className="flex items-stretch gap-2">
         <div className="relative flex-1">
+          <label htmlFor={inputId} className="sr-only">Search patients by name</label>
           <input
+            maxLength={100}
+            autoComplete="off"
             ref={inputRef}
             id={inputId}
             type="text"
@@ -314,7 +321,7 @@ export function PatientTypeahead({
               aria-disabled="true"
               className="px-3 py-2 text-fn-base text-fn-text-secondary min-h-[44px] flex items-center"
             >
-              No patients match &quot;{query}&quot;
+              {failed ? 'Patient search unavailable. Please try again.' : `No patients match "${query}"`}
             </li>
           )}
           {visibleResults.map((patient, idx) => (
@@ -330,10 +337,15 @@ export function PatientTypeahead({
               }}
               onMouseEnter={() => setActiveIdx(idx)}
               className={`px-3 py-2 text-fn-base cursor-pointer min-h-[44px] flex items-center ${
-                idx === activeIdx ? 'bg-fn-slate-50' : ''
+                idx === activeIdx ? 'bg-fn-primary-light' : ''
               }`}
             >
               {patient.firstName} {patient.lastName}
+              {patient.dateOfBirth && (
+                <span className="ml-auto pl-2 text-sm text-fn-text-secondary">
+                  DOB {formatCalendarDate(patient.dateOfBirth)}
+                </span>
+              )}
             </li>
           ))}
           {results.length > MAX_RESULTS && (

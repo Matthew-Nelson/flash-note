@@ -218,6 +218,7 @@ describe('noteIdSchema', () => {
 describe('saveNoteSchema', () => {
   const validSave = {
     templateId: '00000000-0000-0000-0000-000000000001',
+    visitDate: '2024-02-29',
     noteType: 'daily_note' as const,
     content: [
       {
@@ -228,6 +229,12 @@ describe('saveNoteSchema', () => {
     ],
     quickNotes: 'pt c/o knee pain, ROM improving',
   };
+
+  it.each([undefined, '', '2025-02-29', '0000-01-01', '2205-03-01', '2024-01-01T00:00Z'])(
+    'rejects invalid visit date %s', visitDate => {
+      expect(saveNoteSchema.safeParse({ ...validSave, visitDate }).success).toBe(false);
+    },
+  );
 
   it('accepts minimal valid input', () => {
     expect(saveNoteSchema.safeParse(validSave).success).toBe(true);
@@ -468,6 +475,7 @@ describe('seeded default template IDs', () => {
   it('saveNoteSchema accepts the default templateId and every seeded sectionId', () => {
     const result = saveNoteSchema.safeParse({
       templateId,
+      visitDate: '2024-02-29',
       noteType: 'daily_note',
       content: sectionIds.map((sectionId) => ({ sectionId, title: 'Section', content: 'x' })),
       quickNotes: 'pt c/o knee pain, ROM improving',

@@ -87,7 +87,7 @@ export interface Patient {
   organizationId: string | null;
   firstName: string;
   lastName: string;
-  dateOfBirth: Date | null;
+  dateOfBirth: string | null;
   pronoun: Pronoun | null;
   phone: string | null;
   email: string | null;
@@ -97,12 +97,16 @@ export interface Patient {
   updatedAt: Date;
 }
 
+export type PatientMatch = Pick<Patient, 'id' | 'firstName' | 'lastName' | 'dateOfBirth'>;
+export type NotePatient = PatientMatch & Pick<Patient, 'context'>;
+
 export interface ClinicalNote {
   id: string;
   userId: string;
   organizationId: string | null;
   patientId: string | null;
   templateId: string;
+  visitDate: string | null;
   noteType: NoteType;
   content: NoteSection[];
   quickNotes: string;

@@ -77,6 +77,11 @@ test.describe('Auth forms submitted before hydration', () => {
 test.describe('PHI forms submitted before hydration', () => {
   test.use({ storageState: SHARED_USER_STATE });
 
+  test('visit date is locked until the editor can retain changes', async ({ page }) => {
+    await page.goto('/dashboard/notes/new');
+    await expect(page.getByLabel('Visit date')).toBeDisabled();
+  });
+
   test('note generation does not put session notes in the URL', async ({ page }) => {
     await page.goto('/dashboard/notes/new');
     await page.getByLabel('Session Notes').fill('Pt reports L knee pain 6/10 after stairs');

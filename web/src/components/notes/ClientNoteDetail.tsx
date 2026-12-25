@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -85,6 +86,10 @@ export function ClientNoteDetail({ note, versions }: ClientNoteDetailProps) {
           Archive
         </Button>
       </header>
+
+      {note.visitDate && (
+        <p className="mb-4 text-fn-base text-fn-text-secondary">Visit {formatCalendarDate(note.visitDate)}</p>
+      )}
 
       {archiveError && (
         <Alert variant="error" className="mb-4">

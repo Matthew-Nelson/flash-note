@@ -1,13 +1,18 @@
 'use client';
 
-import { useState, useEffect, useRef, useTransition } from 'react';
+import { useDraftGuard } from '@/hooks/use-draft-guard';
+import { useState, useEffect, useRef, useSyncExternalStore, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { generateNoteAction, saveNoteAction } from '@/actions/notes';
 import type { GenerateNoteResponse } from '@/actions/notes';
 import { GeneratedNote } from './GeneratedNote';
-import { Alert, Button } from '@/components/ui';
-import type { NoteSection, NoteType, NoteTemplateWithSections, Patient } from '@/lib/types';
+import { Alert, Button, ConfirmDialog } from '@/components/ui';
+import type { NoteSection, NoteType, NoteTemplateWithSections, NotePatient } from '@/lib/types';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
+import { loadNotePatient, searchNotePatients } from '@/actions/patients';
+import { PatientTypeahead } from '@/components/patients/PatientTypeahead';
+import { PatientCreateForm } from '@/components/patients/PatientCreateForm';
+import { PatientContextPreview } from './PatientContextPreview';
 import { mapNoteError } from './error-messages';
 
 export const NOTE_ERROR_MESSAGES: Record<string, string> = {
@@ -35,7 +40,7 @@ const NOTE_TYPE_LABELS: Record<NoteType, string> = {
 /** Step indicator rendered above the form */
 function StepIndicator({ activeStep }: { activeStep: 1 | 2 }) {
   return (
-    <nav aria-label="Form steps" className="flex items-center gap-2 mb-6">
+    <nav aria-label="Form steps" className="flex items-center gap-2 mb-4 text-center print:hidden">
       <div className="flex items-center gap-2">
         <span
           className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-semibold ${
@@ -84,16 +89,37 @@ export interface NoteGenerationFormProps {
   templates?: NoteTemplateWithSections[];
   /** When /notes/new?patientId=... is visited, the server component preloads
    * the patient and passes it here so the context panel renders immediately. */
-  selectedPatient?: Patient | null;
+  selectedPatient?: NotePatient | null;
   /** Preselected patientId — submitted as part of the generation FormData. */
   initialPatientId?: string | null;
 }
 
+async function searchPatients(query: string, signal: AbortSignal) {
+  const form = new FormData();
+  form.set('query', query);
+  const result = await searchNotePatients(form);
+  if (signal.aborted) return [];
+  if (!result.success) throw new Error('Patient search unavailable');
+  return result.data;
+}
+
+// Before hydration a native date edit can be overwritten by the client default.
+const subscribeToHydration = () => () => {};
+
 export function NoteGenerationForm({
   templates: _templates,
-  selectedPatient,
+  selectedPatient: initialPatient,
   initialPatientId = null,
 }: NoteGenerationFormProps = {}) {
+  const [selectedPatient, setSelectedPatient] = useState(initialPatient);
+  const [picker, setPicker] = useState<'search' | 'create' | 'loading' | null>(null);
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const patientId = selectedPatient === undefined ? initialPatientId : selectedPatient?.id;
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  const [visitDate, setVisitDate] = useState(today);
+  const validVisitDate = visitDate.length === 10 && visitDate >= '0001-01-01' && visitDate <= today;
   const [noteType, setNoteType] = useState<NoteType>('daily_note');
   const [modality, setModality] = useState<'in_person' | 'telehealth'>('in_person');
   const [duration, setDuration] = useState<string>('');
@@ -108,6 +134,28 @@ export function NoteGenerationForm({
   const [isPending, startTransition] = useTransition();
   const [isSaving, startSaving] = useTransition();
   const router = useRouter();
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const discardRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (saveErrorCode || errorCode) errorRef.current?.focus();
+  }, [saveErrorCode, errorCode]);
+
+  const hasDraft = !!(quickNotes.trim() || patientContext.trim() || generatedNote || picker === 'create');
+
+  useDraftGuard(hasDraft);
+
+  const patientTriggerRef = useRef<HTMLButtonElement>(null);
+  const patientPanelRef = useRef<HTMLElement>(null);
+  const returnPatientFocus = useRef(false);
+  useEffect(() => {
+    if (picker === 'search' || picker === 'create') {
+      patientPanelRef.current?.querySelector('input')?.focus();
+    } else if (picker === null && returnPatientFocus.current) {
+      returnPatientFocus.current = false;
+      patientTriggerRef.current?.focus();
+    }
+  }, [picker]);
 
   // Incremented on every submit and on PHI cleanup. Server Actions can't be
   // aborted, so a response is applied only if its generation is still current
@@ -121,20 +169,26 @@ export function NoteGenerationForm({
   const quickNotesRef = useRef<HTMLTextAreaElement>(null);
   const focusNotesAfterDiscard = useRef(false);
   useEffect(() => {
-    if (!generatedNote && focusNotesAfterDiscard.current) {
+    if (!generatedNote && !isPending && focusNotesAfterDiscard.current) {
       focusNotesAfterDiscard.current = false;
       quickNotesRef.current?.focus();
     }
-  }, [generatedNote]);
+  }, [generatedNote, isPending]);
 
   // Rule 4: Clear all PHI state when logout is initiated OR when navigating
   // away from /dashboard/notes/new via usePhiCleanup.
   function clearPhi() {
     generationRef.current += 1;
+    returnPatientFocus.current = false;
+    setPicker(null);
+    setLookupFailed(false);
+    setSelectedPatient(null);
+    setConfirmDiscard(false);
     setQuickNotes('');
     setPatientContext('');
     setModality('in_person');
     setDuration('');
+    setVisitDate('');
     setGeneratedNote(null);
     setErrorCode(null);
     setSaveErrorCode(null);
@@ -149,8 +203,30 @@ export function NoteGenerationForm({
 
   usePhiCleanup(cleanupRef);
 
+  async function selectPatient(id: string) {
+    const generation = ++generationRef.current;
+    setPicker('loading');
+    setLookupFailed(false);
+    try {
+      const form = new FormData();
+      form.set('id', id);
+      const result = await loadNotePatient(form);
+      if (generation !== generationRef.current) return;
+      if (result.success) {
+        setSelectedPatient(result.data);
+        setPicker(null);
+        return;
+      }
+    } catch {
+      if (generation !== generationRef.current) return;
+    }
+    setLookupFailed(true);
+    setPicker('search');
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!validVisitDate || picker || (selectedPatient?.context && patientContext.trim())) return;
     setErrorCode(null);
     setFieldErrors(null);
     const generation = ++generationRef.current;
@@ -162,9 +238,7 @@ export function NoteGenerationForm({
       if (duration.trim()) formData.set('duration', duration);
       formData.set('quickNotes', quickNotes.trim());
       if (patientContext.trim()) formData.set('patientContext', patientContext);
-      // Plan 04-03: forward the pre-selected patientId from the /notes/new
-      // query param so saveNoteAction can persist the linkage.
-      if (initialPatientId) formData.set('patientId', initialPatientId);
+      if (patientId) formData.set('patientId', patientId);
       const result = await generateNoteAction(formData);
       if (generation !== generationRef.current) return;
       if (result.success) {
@@ -179,6 +253,7 @@ export function NoteGenerationForm({
   }
 
   function handleDiscard() {
+    setConfirmDiscard(false);
     focusNotesAfterDiscard.current = true;
     setGeneratedNote(null);
     setSaveErrorCode(null);
@@ -192,7 +267,8 @@ export function NoteGenerationForm({
     startSaving(async () => {
       const formData = new FormData();
       formData.set('templateId', note.templateId);
-      if (initialPatientId) formData.set('patientId', initialPatientId);
+      formData.set('visitDate', visitDate);
+      if (patientId) formData.set('patientId', patientId);
       formData.set('noteType', noteType);
       formData.set('content', JSON.stringify(content));
       formData.set('quickNotes', quickNotes.trim());
@@ -211,18 +287,25 @@ export function NoteGenerationForm({
 
   function handleQuickNotesChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     setQuickNotes(e.target.value);
-    setFieldErrors(null);
+    clearFieldError('quickNotes');
+  }
+
+  function clearFieldError(field: string) {
+    if (!fieldErrors?.[field]) return;
+    const remaining = { ...fieldErrors };
+    delete remaining[field];
+    setFieldErrors(remaining);
+    if (!Object.keys(remaining).length && errorCode === 'validation_error') setErrorCode(null);
   }
 
   const wordCount = quickNotes.trim().split(/\s+/).filter(Boolean).length;
-  const [sessionDate] = useState(() => new Date().toLocaleDateString());
 
   return (
     <div>
       <StepIndicator activeStep={generatedNote ? 2 : 1} />
 
       {/* Error display — above form per spec */}
-      <div aria-live="assertive">
+      <div ref={errorRef} tabIndex={-1} className="scroll-mt-24" aria-live="assertive">
         {errorCode && (
           <Alert variant="error" className="mb-5">
             {/* Prefer curated message from local table; fall back to shared
@@ -242,229 +325,309 @@ export function NoteGenerationForm({
         {isSaving ? 'Saving note…' : ''}
       </div>
 
+      {generatedNote && selectedPatient && (
+        <PatientContextPreview patient={selectedPatient} className="mb-4" />
+      )}
+      <div aria-live="polite">
+        {picker === 'loading' && <p className="py-4">Loading patient…</p>}
+      </div>
+      <div aria-live="assertive">
+        {lookupFailed && <Alert variant="error">Could not link this patient. Search again before continuing.</Alert>}
+      </div>
+      {picker === 'create' && (
+        <section ref={patientPanelRef} className="card p-5 mb-5">
+          <h2 className="text-lg font-semibold mb-4">New patient</h2>
+          <PatientCreateForm inline={{ onCreated: id => void selectPatient(id), onCancel: () => setPicker('search') }} />
+        </section>
+      )}
+      {picker === 'search' && (
+        <section ref={patientPanelRef} className="relative z-10 rounded-fn-lg bg-fn-bg-card border border-fn-border p-4 mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="font-semibold">Link a patient</h2>
+            <div className="flex gap-4">
+              <button type="button" className="text-fn-primary min-h-[44px] font-semibold" onClick={() => {
+                setLookupFailed(false);
+                setPicker('create');
+              }}>Add patient</button>
+              <button type="button" className="min-h-[44px] underline" onClick={() => {
+                setLookupFailed(false);
+                setPicker(null);
+              }}>Cancel</button>
+            </div>
+          </div>
+          <PatientTypeahead
+            selectedPatient={null}
+            onSelect={(match) => { if (match) void selectPatient(match.id); }}
+            fetchPatients={searchPatients}
+          />
+        </section>
+      )}
+
       {generatedNote ? (
         <div>
-          <Button type="button" variant="secondary" onClick={handleDiscard} disabled={isSaving}>
-            Discard and edit session notes
-          </Button>
+          <ConfirmDialog
+            open={confirmDiscard}
+            title="Discard this draft?"
+            body="Your session notes and visit details will stay in the editor. The generated note and your edits will be lost."
+            confirmLabel="Discard draft"
+            cancelLabel="Keep reviewing"
+            confirmVariant="destructive"
+            onConfirm={handleDiscard}
+            onCancel={() => {
+              setConfirmDiscard(false);
+              discardRef.current?.focus();
+            }}
+          />
           <GeneratedNote
+            visitDate={visitDate}
+            shorthand={quickNotes.trim()}
             note={generatedNote}
             onSave={(content) => handleSave(generatedNote, content)}
             isSaving={isSaving}
           />
+          <button
+            type="button"
+            ref={discardRef}
+            onClick={() => setConfirmDiscard(true)}
+            disabled={isSaving}
+            className="min-h-[44px] text-sm font-medium text-fn-error underline underline-offset-4"
+          >
+            Discard and edit session notes
+          </button>
         </div>
       ) : (
-        <div className="flex gap-6">
-          {/* Form column */}
-          <div className="flex-1 min-w-0">
-            <form method="post" onSubmit={handleSubmit} noValidate>
-              {/* Patient selector — displays preselected patient from
-                  /notes/new?patientId=... query param (Plan 04-03). A full
-                  typeahead replaces this stub in a later iteration. */}
-              <div className="mb-5">
-                <label htmlFor="patient" className="label block text-fn-sm mb-1.5">
-                  Patient{' '}
-                  <span className="text-fn-2xs text-fn-text-secondary ml-1">
-                    {selectedPatient ? 'Selected' : '(optional)'}
-                  </span>
+        <div className="rounded-fn-lg bg-fn-bg-card border border-fn-border">
+          <form inert={!!picker} method="post" onSubmit={handleSubmit} noValidate>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-fn-border bg-fn-primary-50 rounded-t-fn-lg px-4 py-3 sm:px-6">
+              <label htmlFor="patient" className="eyebrow text-fn-primary">Patient</label>
+              <input
+                id="patient"
+                type="text"
+                readOnly
+                value={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : ''}
+                placeholder="No patient selected"
+                aria-describedby={selectedPatient ? undefined : 'patient-hint'}
+                className="min-w-0 w-full sm:min-w-[12rem] sm:w-auto sm:flex-1 bg-transparent text-fn-base font-semibold placeholder:text-fn-text-secondary"
+              />
+              {!selectedPatient && (
+                <p id="patient-hint" className="text-fn-sm text-fn-text-secondary">
+                  This note won’t be linked to a patient.
+                </p>
+              )}
+              {!initialPatientId && (
+                <button
+                  type="button"
+                  className="btn-secondary text-sm min-h-[44px] px-3"
+                  disabled={isPending || !!picker}
+                  ref={patientTriggerRef}
+                  onClick={() => {
+                    if (selectedPatient) {
+                      setSelectedPatient(null);
+                    } else {
+                      returnPatientFocus.current = true;
+                      setPicker('search');
+                    }
+                  }}
+                >
+                  {selectedPatient ? 'Unlink patient' : 'Link patient'}
+                </button>
+              )}
+            </div>
+
+            {selectedPatient && <PatientContextPreview patient={selectedPatient} inline />}
+
+            <div className="grid grid-cols-2 md:grid-cols-4 items-start gap-3 sm:gap-4 p-4 sm:p-6">
+              {/* Note Type (Template) */}
+              <div>
+                <label htmlFor="noteType" className="label block text-fn-sm mb-1.5">
+                  Note Type
                 </label>
-                <input
-                  id="patient"
-                  type="text"
-                  readOnly
-                  value={
-                    selectedPatient
-                      ? `${selectedPatient.firstName} ${selectedPatient.lastName}`
-                      : ''
-                  }
-                  placeholder={
-                    selectedPatient
-                      ? ''
-                      : 'No patient selected — generation will not be linked to a patient record.'
-                  }
+                <select
+                  id="noteType"
+                  name="noteType"
+                  value={noteType}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value in NOTE_TYPE_LABELS) setNoteType(value as NoteType);
+                  }}
                   className="input-field w-full px-3 py-2.5 text-fn-base"
-                />
-              </div>
-
-              {/* 2-col row: Template + Modality */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
-                {/* Note Type (Template) */}
-                <div>
-                  <label htmlFor="noteType" className="label block text-fn-sm mb-1.5">
-                    Note Type
-                  </label>
-                  <select
-                    id="noteType"
-                    name="noteType"
-                    value={noteType}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value in NOTE_TYPE_LABELS) setNoteType(value as NoteType);
-                    }}
-                    className="input-field w-full px-3 py-2.5 text-fn-base"
-                    disabled={isPending}
-                  >
-                    {(Object.keys(NOTE_TYPE_LABELS) as NoteType[]).map((type) => (
-                      <option key={type} value={type}>
-                        {NOTE_TYPE_LABELS[type]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Modality */}
-                <div>
-                  <label htmlFor="modality" className="label block text-fn-sm mb-1.5">
-                    Modality
-                  </label>
-                  <select
-                    id="modality"
-                    name="modality"
-                    value={modality}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value === 'in_person' || value === 'telehealth') setModality(value);
-                    }}
-                    className="input-field w-full px-3 py-2.5 text-fn-base"
-                    disabled={isPending}
-                  >
-                    <option value="in_person">In Person</option>
-                    <option value="telehealth">Telehealth</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* 2-col row: Duration + Session Date */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
-                {/* Duration */}
-                <div>
-                  <label htmlFor="duration" className="label block text-fn-sm mb-1.5">
-                    Duration{' '}
-                    <span className="text-fn-text-secondary text-fn-2xs">(optional)</span>
-                  </label>
-                  <input
-                    id="duration"
-                    name="duration"
-                    type="number"
-                    value={duration}
-                    onChange={(e) => setDuration(e.target.value)}
-                    min={1}
-                    max={480}
-                    placeholder="45 min"
-                    className="input-field w-full px-3 py-2.5 text-fn-base"
-                    disabled={isPending}
-                  />
-                </div>
-
-                {/* Session Date — readonly, not sent in FormData */}
-                <div>
-                  <label htmlFor="sessionDate" className="label block text-fn-sm mb-1.5">
-                    Session Date
-                  </label>
-                  <input
-                    id="sessionDate"
-                    type="text"
-                    value={sessionDate}
-                    readOnly
-                    className="input-field w-full px-3 py-2.5 text-fn-base opacity-70 cursor-default"
-                  />
-                </div>
-              </div>
-
-              {/* Session Notes textarea */}
-              <div className="mb-5">
-                <label htmlFor="quickNotes" className="label block text-fn-sm mb-1.5">
-                  Session Notes <span className="text-fn-error">*</span>
-                </label>
-                <textarea
-                  ref={quickNotesRef}
-                  id="quickNotes"
-                  name="quickNotes"
-                  value={quickNotes}
-                  onChange={handleQuickNotesChange}
-                  required
-                  aria-required="true"
-                  aria-describedby={fieldErrors?.quickNotes ? 'quickNotes-error' : undefined}
-                  maxLength={5000}
-                  rows={8}
-                  placeholder="Pt reports decreased L knee pain 5/10, AROM flexion 95deg, performed manual therapy and therapeutic exercise..."
-                  className={`input-field w-full px-3 py-2 resize-y min-h-[200px] ${fieldErrors?.quickNotes ? 'input-field-error' : ''}`}
                   disabled={isPending}
-                />
-                <div className="flex items-start justify-between mt-1">
-                  <div>
-                    {fieldErrors?.quickNotes && (
-                      <p id="quickNotes-error" className="text-fn-error text-fn-sm">
-                        {fieldErrors.quickNotes[0]}
-                      </p>
-                    )}
-                  </div>
-                  <p className="text-fn-2xs text-fn-text-secondary ml-4 shrink-0">
-                    {wordCount} words
-                  </p>
-                </div>
+                >
+                  {(Object.keys(NOTE_TYPE_LABELS) as NoteType[]).map((type) => (
+                    <option key={type} value={type}>
+                      {NOTE_TYPE_LABELS[type]}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              {/* TEMPORARY: "Additional Context" free-text input.
-                  This field is a bridge until PHI Storage Phase 2 lands the functional patient
-                  selector and stored patient context. When PHI Storage PR 3 (Notes end-to-end)
-                  ships, this free-text input will be replaced by:
-                  1. A patient search/typeahead selector (backed by api.getPatients())
-                  2. Stored patient context from patients.context (auto-injected into generation)
-                  See: https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/planning/PHI_STORAGE_PLAN.md (Chunk 6, "New Note page")
-                  See: https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/planning/UI_OVERHAUL_PLAN.md ("Additional Context Deprecation Plan") */}
-              <div className="mb-6">
-                <label htmlFor="patientContext" className="label block text-fn-sm mb-1.5">
-                  Additional Context{' '}
+              {/* Modality */}
+              <div>
+                <label htmlFor="modality" className="label block text-fn-sm mb-1.5">
+                  Modality
+                </label>
+                <select
+                  id="modality"
+                  name="modality"
+                  value={modality}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === 'in_person' || value === 'telehealth') setModality(value);
+                  }}
+                  className="input-field w-full px-3 py-2.5 text-fn-base"
+                  disabled={isPending}
+                >
+                  <option value="in_person">In Person</option>
+                  <option value="telehealth">Telehealth</option>
+                </select>
+              </div>
+              {/* Duration */}
+              <div>
+                <label htmlFor="duration" className="label block text-fn-sm mb-1.5">
+                  Duration{' '}
                   <span className="text-fn-text-secondary text-fn-2xs">(optional)</span>
                 </label>
                 <input
-                  id="patientContext"
-                  name="patientContext"
-                  type="text"
-                  value={patientContext}
-                  onChange={(e) => setPatientContext(e.target.value)}
-                  maxLength={500}
-                  placeholder="e.g., 68yo female, post-op TKA 6 weeks"
-                  className="input-field w-full px-3 py-2"
+                  id="duration"
+                  name="duration"
+                  type="number"
+                  value={duration}
+                  onChange={(e) => {
+                    setDuration(e.target.value);
+                    clearFieldError('duration');
+                  }}
+                  aria-invalid={!!fieldErrors?.duration}
+                  aria-describedby={fieldErrors?.duration ? 'duration-error' : undefined}
+                  min={1}
+                  max={480}
+                  placeholder="45 min"
+                  className="input-field w-full px-3 py-2.5 text-fn-base"
                   disabled={isPending}
                 />
+                <div aria-live="assertive">
+                  {fieldErrors?.duration && (
+                    <p id="duration-error" className="text-fn-error text-sm mt-1">
+                      Enter a whole number from 1 to 480 minutes.
+                    </p>
+                  )}
+                </div>
               </div>
 
-              {/* Submit button */}
-              <Button
-                type="submit"
-                size="lg"
-                disabled={isPending}
-                loading={isPending}
-                aria-busy={isPending}
-                className="w-full"
-              >
-                {isPending ? 'Generating...' : 'Generate Professional Note'}
-              </Button>
+              <div>
+                <label htmlFor="visitDate" className="label block text-fn-sm mb-1.5">
+                  Visit date
+                </label>
+                <input
+                  id="visitDate"
+                  type="date"
+                  required
+                  min="0001-01-01"
+                  max={hydrated ? today : undefined}
+                  value={hydrated ? visitDate : ''}
+                  onChange={event => setVisitDate(event.target.value)}
+                  disabled={!hydrated || isPending}
+                  aria-invalid={!validVisitDate}
+                  aria-describedby="visit-date-error"
+                  className="input-field min-w-0 w-full px-3 py-2.5 text-fn-base"
+                />
+                <p id="visit-date-error" aria-live="assertive" className="text-sm text-fn-error">
+                  {!validVisitDate && (visitDate ? 'Enter a visit date on or before today.' : 'Enter the visit date.')}
+                </p>
+              </div>
+            </div>
 
-              {/* Loading status */}
-              <div aria-live="polite" className="mt-3 min-h-[1.25rem]">
-                {isPending && (
-                  <p className="text-fn-sm text-fn-text-secondary text-center">
-                    Generating your professional note... (this may take up to 30 seconds)
+            {/* Session Notes textarea */}
+            <div className="px-4 sm:px-6">
+              <div className="flex flex-wrap items-baseline justify-between gap-1 mb-2">
+                <label htmlFor="quickNotes" className="label text-lg">
+                  Session Notes <span className="text-fn-error">*</span>
+                </label>
+                <span className="text-fn-sm text-fn-text-secondary tabular-nums">
+                  {wordCount} {wordCount === 1 ? 'word' : 'words'}
+                </span>
+              </div>
+              <textarea
+                ref={quickNotesRef}
+                id="quickNotes"
+                name="quickNotes"
+                value={quickNotes}
+                onChange={handleQuickNotesChange}
+                aria-keyshortcuts="Meta+Enter Control+Enter"
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  if (!event.repeat && !isPending) event.currentTarget.form?.requestSubmit();
+                }}
+                aria-invalid={!!fieldErrors?.quickNotes}
+                required
+                aria-required="true"
+                aria-describedby={fieldErrors?.quickNotes ? 'quickNotes-error' : undefined}
+                maxLength={5000}
+                rows={9}
+                placeholder="Pt reports decreased L knee pain 5/10, AROM flexion 95deg, performed manual therapy and therapeutic exercise..."
+                className={`input-field w-full px-4 py-4 text-base leading-7 resize-y min-h-[220px] ${fieldErrors?.quickNotes ? 'input-field-error' : ''}`}
+                disabled={isPending}
+              />
+              <div aria-live="assertive">
+                {fieldErrors?.quickNotes && (
+                  <p id="quickNotes-error" className="text-fn-error text-fn-sm">
+                    Quick notes must be at least 10 characters.
                   </p>
                 )}
               </div>
-            </form>
-          </div>
-
-          {/* Context panel stub — xl+ only */}
-          <aside className="hidden xl:block w-72 flex-shrink-0">
-            <div className="card p-4">
-              <h2 className="text-fn-sm font-semibold text-fn-text-primary mb-3">
-                Patient Context
-              </h2>
-              <p className="text-fn-sm text-fn-text-secondary">
-                Select a patient to see context
-              </p>
             </div>
-          </aside>
+
+            <div className="px-4 sm:px-6 mt-4 mb-5">
+              <label htmlFor="patientContext" className="label block text-fn-sm mb-1.5">
+                Additional Context{' '}
+                <span className="text-fn-text-secondary text-fn-2xs">(optional)</span>
+              </label>
+              <input
+                id="patientContext"
+                name="patientContext"
+                type="text"
+                value={patientContext}
+                onChange={(e) => setPatientContext(e.target.value)}
+                maxLength={500}
+                aria-describedby={selectedPatient?.context ? 'context-guidance' : undefined}
+                readOnly={!!selectedPatient?.context && !patientContext}
+                placeholder={selectedPatient?.context ? 'Using saved patient context' : 'e.g., Six weeks post-op'}
+                className="input-field w-full px-3 py-2"
+                disabled={isPending}
+              />
+              {selectedPatient?.context && (
+                <p id="context-guidance" className="text-sm mt-2 text-fn-text-secondary">
+                  {patientContext.trim()
+                    ? 'Move this text into Session Notes and clear this field to use the linked patient’s saved context.'
+                    : 'Saved patient context is applied automatically. Put visit-specific details in Session Notes.'}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between flex-wrap gap-3 px-4 py-4 sm:px-6 border-t border-fn-border">
+              <p className="hidden md:block text-sm text-fn-text-secondary">
+                Press ⌘ Enter or Ctrl Enter in Session Notes to generate.
+              </p>
+              <Button
+                type="submit"
+                disabled={!validVisitDate || isPending || !!picker || !!(selectedPatient?.context && patientContext.trim())}
+                loading={isPending}
+                aria-busy={isPending}
+                className="w-full md:w-auto"
+              >
+                {isPending ? 'Generating...' : 'Generate Professional Note'}
+              </Button>
+            </div>
+
+            {/* Loading status */}
+            <div aria-live="polite" className="empty:hidden pb-4 px-4">
+              {isPending && (
+                <p className="text-fn-sm text-fn-text-secondary text-center">
+                  Generating your professional note... (this may take up to 30 seconds)
+                </p>
+              )}
+            </div>
+          </form>
         </div>
       )}
     </div>

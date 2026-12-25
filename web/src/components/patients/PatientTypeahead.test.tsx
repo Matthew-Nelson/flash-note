@@ -56,6 +56,16 @@ describe('PatientTypeahead', () => {
     expect(input).toHaveAttribute('aria-controls');
   });
 
+  it('never links results for the previous query while the next search is pending', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const select = vi.fn();
+    render(<PatientTypeahead selectedPatient={null} onSelect={select} fetchPatients={() => Promise.resolve(patients(2))} />);
+    const input = screen.getByRole('combobox');
+    await typeAndSettle(user, input, 'First');
+    await user.keyboard('x{Enter}');
+    expect(select).not.toHaveBeenCalled();
+  });
+
   it('does not fire search below min-query-length (<2 chars)', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const fetchFn = vi.fn(() => Promise.resolve(patients(3)));
@@ -407,7 +417,7 @@ describe('PatientTypeahead', () => {
     expect(input).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('fetchPatients rejection surfaces as empty listbox and no-results announcement', async () => {
+  it('distinguishes lookup failure from an empty result', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const fetchFn = vi.fn(() =>
       Promise.reject<ReturnType<typeof patients>>(new Error('server down')),
@@ -422,7 +432,7 @@ describe('PatientTypeahead', () => {
     await typeAndSettle(user, screen.getByRole('combobox'), 'Jane');
     const live = container.querySelector('[aria-live="polite"]');
     // Rule 2: the rejection's message must never reach the UI.
-    expect(live?.textContent).toBe('No patients found');
+    expect(live?.textContent).toBe('Patient search unavailable. Please try again.');
     expect(document.body).not.toHaveTextContent('server down');
   });
 

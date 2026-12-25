@@ -245,7 +245,7 @@ export interface PatientRow {
   organization_id: string | null;
   first_name: string;
   last_name: string;
-  date_of_birth: Date | null;
+  date_of_birth: string | null;
   pronoun: string | null;
   phone: string | null;
   email: string | null;
@@ -265,6 +265,7 @@ export interface ClinicalNoteRow {
   organization_id: string | null;
   patient_id: string | null;
   template_id: string;
+  visit_date: string | null;
   note_type: 'daily_note' | 'initial_eval' | 'progress_note' | 'discharge';
   content: unknown; // JSONB — Zod-parse to NoteSection[] in DAL
   quick_notes: string;

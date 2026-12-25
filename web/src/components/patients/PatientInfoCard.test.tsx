@@ -146,20 +146,12 @@ describe('PatientInfoCard', () => {
 
   it('renders patient with DOB and pronoun pre-populated', () => {
     const patient = createMockPatient({
-      dateOfBirth: new Date('1985-06-20T00:00:00Z'),
+      dateOfBirth: '1985-06-20',
       pronoun: 'they/them',
     });
     render(<PatientInfoCard patient={patient} />);
     expect(screen.getByText('1985-06-20')).toBeInTheDocument();
     expect(screen.getByText('they/them')).toBeInTheDocument();
-  });
-
-  it('renders patient with string dateOfBirth (no Date object) pre-populated', () => {
-    const patient = createMockPatient({
-      dateOfBirth: '1990-03-14' as unknown as Date,
-    });
-    render(<PatientInfoCard patient={patient} />);
-    expect(screen.getByText('1990-03-14')).toBeInTheDocument();
   });
 
   // Phone formatting regression (UAT issue #1) — stored raw 10-digit string

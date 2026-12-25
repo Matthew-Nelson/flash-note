@@ -22,10 +22,10 @@ describe('Footer', () => {
     expect(link).toHaveAttribute('href', '/pricing');
   });
 
-  it('renders Help Center link', () => {
+  it('renders Note example link', () => {
     render(<Footer />);
-    const link = screen.getByRole('link', { name: 'Help Center' });
-    expect(link).toHaveAttribute('href', '/help');
+    const link = screen.getByRole('link', { name: 'Note example' });
+    expect(link).toHaveAttribute('href', '/#demo');
   });
 
   it('renders Contact mailto link', () => {

@@ -6,7 +6,6 @@ import { getSession } from '@/server/lib/get-session';
 import { findPatientsByScope } from '@/server/dal';
 import { searchListParamsSchema } from '@/lib/schemas';
 import { TopBar } from '@/components/TopBar';
-import { Button } from '@/components/ui';
 import { PatientRow, SearchPatients } from '@/components/patients';
 
 interface PatientsPageProps {
@@ -27,16 +26,14 @@ export default async function PatientsPage({ searchParams }: PatientsPageProps) 
     <>
       <TopBar title="Patients" />
       <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6">
-        <div className="mb-6 flex items-center justify-between gap-4 flex-wrap">
-          <h1 className="text-fn-2xl font-semibold tracking-fn-tight text-fn-text-primary">
-            Patients
-          </h1>
-          <Link href="/dashboard/patients/new">
-            <Button variant="primary">Add patient</Button>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 mb-5">
+          <div className="flex-1 min-w-[12rem]">
+            <SearchPatients initialQuery={q} />
+          </div>
+          <Link href="/dashboard/patients/new" className="btn-primary mb-4 px-4 py-2.5 text-sm">
+            Add patient
           </Link>
         </div>
-
-        <SearchPatients initialQuery={q} />
 
         <Suspense key={`${q}::${page}`} fallback={<PatientsTableSkeleton />}>
           <PatientsTable userId={session.userId} q={q} page={page} />
@@ -66,8 +63,8 @@ export async function PatientsTable({ userId, q, page }: PatientsTableProps) {
   return (
     <>
       {patients.length === 0 ? (
-        <div className="py-16 text-center">
-          <h2 className="text-fn-lg font-semibold text-fn-text-primary">
+        <div className="py-16 px-5 text-center border-y border-fn-border">
+          <h2 className="display-type text-3xl text-fn-text-primary">
             {q ? `No patients match "${q}"` : 'No patients yet'}
           </h2>
           <p className="mt-2 text-fn-base text-fn-text-secondary max-w-md mx-auto">
@@ -75,19 +72,12 @@ export async function PatientsTable({ userId, q, page }: PatientsTableProps) {
               ? 'Try a different name or clear the search.'
               : 'Create your first patient to start saving notes and building a patient history.'}
           </p>
-          {!q && (
-            <div className="mt-6">
-              <Link href="/dashboard/patients/new">
-                <Button variant="primary">Add patient</Button>
-              </Link>
-            </div>
-          )}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-fn-base border border-fn-border bg-white">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-fn-border bg-fn-slate-50">
+              <tr className="border-b border-fn-border bg-fn-bg-secondary">
                 <th className="px-3 py-2 text-left text-fn-xs font-semibold uppercase tracking-fn-wider text-fn-text-secondary">
                   Name
                 </th>
@@ -129,7 +119,7 @@ export async function PatientsTable({ userId, q, page }: PatientsTableProps) {
             aria-disabled={!hasPrev}
             className={`inline-flex items-center justify-center min-h-[44px] px-4 rounded-fn-base border border-fn-border text-fn-base ${
               hasPrev
-                ? 'hover:bg-fn-slate-50 cursor-pointer'
+                ? 'hover:bg-fn-bg-secondary cursor-pointer'
                 : 'opacity-50 cursor-not-allowed pointer-events-none'
             }`}
           >
@@ -148,7 +138,7 @@ export async function PatientsTable({ userId, q, page }: PatientsTableProps) {
             aria-disabled={!hasNext}
             className={`inline-flex items-center justify-center min-h-[44px] px-4 rounded-fn-base border border-fn-border text-fn-base ${
               hasNext
-                ? 'hover:bg-fn-slate-50 cursor-pointer'
+                ? 'hover:bg-fn-bg-secondary cursor-pointer'
                 : 'opacity-50 cursor-not-allowed pointer-events-none'
             }`}
           >
@@ -168,7 +158,7 @@ function PatientsTableSkeleton(): React.ReactElement {
       aria-live="polite"
     >
       <div className="sr-only">Loading patients…</div>
-      <div className="h-10 bg-fn-slate-50 border-b border-fn-border" />
+      <div className="h-10 bg-fn-bg-secondary border-b border-fn-border" />
       {Array.from({ length: 5 }).map((_, i) => (
         <div
           key={i}

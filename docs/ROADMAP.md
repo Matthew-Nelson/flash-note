@@ -1,6 +1,6 @@
 # FlashNote Roadmap
 
-**Last updated:** 2026-11-07
+**Last updated:** 2026-12-25
 
 This is the single source of truth for the status of technical work. Two other files track specific things:
 
@@ -13,7 +13,7 @@ FlashNote is a portfolio project. Feature work comes first; deployment is deferr
 
 ## Where things stand
 
-What is built and on `main` today:
+What is built in this branch:
 
 - **Auth.** Email/password signup with invite-code gating, email verification, password reset, opaque-token cookie sessions (24h idle, 7-day absolute), progressive lockout, and Upstash rate limiting.
 - **Note generation.** Gemini 2.5 Flash; production config enforces Vertex AI with ADC, and a Claude provider exists for dev only. Template-driven prompts with explicit Gemini safety settings. A hallucinated-number detector. Patient context injected into generation. SOAP cards with inline editing and per-section copy.
@@ -21,7 +21,7 @@ What is built and on `main` today:
 - **Billing.** Stripe checkout, customer portal, and webhooks with idempotency and retry-safe rollback. Trial expiry enforced.
 - **Logging.** Pino with the GCP config, PHI redaction paths, and a client telemetry endpoint (`/api/telemetry`). Sentry has been removed.
 - **UI.** Sidebar dashboard layout and redesigned auth and marketing pages. Polish pass done: 44px touch targets, print stylesheet, reduced motion, 375px layouts.
-- **Testing.** Vitest with 95% coverage thresholds and global mock isolation. 11 Playwright e2e specs running on `main` after merge. See [compliance/TESTING_STRATEGY.md](./compliance/TESTING_STRATEGY.md).
+- **Testing.** Vitest with 95% coverage thresholds and global mock isolation. Playwright and PostgreSQL integration tests run on relevant pull requests and on `main`. See [compliance/TESTING_STRATEGY.md](./compliance/TESTING_STRATEGY.md).
 - **Infrastructure as code.** Terraform for Cloud Run, Cloud SQL, the global load balancer, Secret Manager, and IAM/WIF, plus a migration job. None of it has been applied. The Deploy workflow is disabled in GitHub.
 
 ---
@@ -41,7 +41,7 @@ A generated note now replaces the form for review, and Save note stores it and o
 | Add a "New note" link from the patient detail page, prefilled with the patient | ✅ |
 | E2E: generate → save → appears in patient history | ✅ |
 
-Still open, tracked in [BUGS.md](./BUGS.md) under "Note generation": a note started from the sidebar can't be linked to a patient, and the "Additional Context" field needs a keep, merge, or remove decision.
+The editor can link or create a patient after the draft starts. The remaining Additional Context decision is tracked in [BUGS.md](./BUGS.md).
 
 ### 2. Triage the bug backlog
 
@@ -62,7 +62,7 @@ Work through [BUGS.md](./BUGS.md). The backlog was re-verified against the code 
 
 | Task | Status |
 |---|---|
-| Postgres service in the CI unit job so the env-gated integration tests run | ❌ |
+| Run real PostgreSQL integration tests in the E2E workflow | ✅ |
 | `vitest-axe` assertions in component tests | ❌ |
 | `@axe-core/playwright` audits in e2e | ❌ |
 | `@axe-core/react` dev overlay | ❌ |
@@ -112,6 +112,7 @@ API-as-a-service is not planned. Pursuing it would require extracting a standalo
 
 | When | Work |
 |---|---|
+| 2026-12 | Redesigned the clinical workspace. Added Recent Work, in-editor patient linking and creation, a separate visit date, and navigation warnings for unsaved edits. |
 | 2026-11 | Generate → save loop: a generated note is reviewed in place of the form, saved, and opened on its own page; patients link to a new note for them. |
 | 2026-11 | Bug backlog re-verified against the code. Fixed: forms that sent credentials or PHI as a GET before hydration, generation and save accepting any user's template, patient updates that couldn't clear optional fields, and an unvalidated `?patientId=` on the new-note page. |
 | 2026-11 | #127 Playwright suite rewritten for cookie sessions, running on `main` after merge. #128 `next build` no longer needs runtime secrets. #129 ignore local artifacts. |
