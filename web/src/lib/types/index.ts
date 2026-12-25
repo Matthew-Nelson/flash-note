@@ -97,6 +97,9 @@ export interface Patient {
   updatedAt: Date;
 }
 
+export type PatientMatch = Pick<Patient, 'id' | 'firstName' | 'lastName' | 'dateOfBirth'>;
+export type NotePatient = PatientMatch & Pick<Patient, 'context'>;
+
 export interface ClinicalNote {
   id: string;
   userId: string;

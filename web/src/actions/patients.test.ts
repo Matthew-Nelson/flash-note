@@ -10,6 +10,8 @@ import { createMockSession } from '@/test/factories/session-factory';
 
 const h = vi.hoisted(() => ({
   createPatient: vi.fn(),
+  findPatientsByScope: vi.fn(),
+  findPatientById: vi.fn(),
   updatePatient: vi.fn(),
   archivePatient: vi.fn(),
   getSession: vi.fn(),
@@ -51,6 +53,8 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/server/dal', () => ({
   createPatient: h.createPatient,
+  findPatientsByScope: h.findPatientsByScope,
+  findPatientById: h.findPatientById,
   updatePatient: h.updatePatient,
   archivePatient: h.archivePatient,
 }));
@@ -97,6 +101,8 @@ vi.mock('next/navigation', () => ({
 
 import {
   createPatientAction,
+  searchNotePatients,
+  loadNotePatient,
   updatePatientAction,
   archivePatientAction,
   updatePatientContextAction,
@@ -701,5 +707,39 @@ describe('M-6: transactional DAL + audit share the same PoolClient', () => {
     const auditClient = h.auditLogWithClient.mock.calls[0]?.[0];
     expect(dalClient).toBe(h.poolClient);
     expect(auditClient).toBe(h.poolClient);
+  });
+});
+
+
+describe('note patient lookup', () => {
+  it('rejects invalid input before querying and requires verified access', async () => {
+    expect(await searchNotePatients(' ')).toEqual({ success: false, error: 'validation_error' });
+    expect(await loadNotePatient('bad')).toEqual({ success: false, error: 'validation_error' });
+    expect(h.getSession).not.toHaveBeenCalled();
+    h.getSession.mockResolvedValueOnce(null).mockResolvedValueOnce(validSession({ emailVerified: false }));
+    expect((await searchNotePatients('name')).success).toBe(false);
+    expect((await loadNotePatient(PATIENT_ID)).success).toBe(false);
+    expect(h.findPatientsByScope).not.toHaveBeenCalled();
+    expect(h.findPatientById).not.toHaveBeenCalled();
+  });
+
+  it('limits lookup results to identifiers and audits without search text or context', async () => {
+    const patient = createMockPatient({ id: PATIENT_ID, context: 'private context' });
+    h.findPatientsByScope.mockResolvedValue({ patients: [patient] });
+    const result = await searchNotePatients('private query');
+    expect(h.findPatientsByScope).toHaveBeenCalledWith({ type: 'user', userId: USER_ID }, { search: 'private query', limit: 10 });
+    expect(result).toEqual({ success: true, data: [{
+      id: PATIENT_ID, firstName: patient.firstName, lastName: patient.lastName, dateOfBirth: null,
+    }] });
+    expect(h.auditLog).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: { source: 'note_search', patientIds: [PATIENT_ID] },
+    }));
+  });
+
+  it('audits denied selection and returns only the generic missing patient code', async () => {
+    h.findPatientById.mockResolvedValue(null);
+    expect(await loadNotePatient(PATIENT_ID)).toEqual({ success: false, error: 'patient_not_found' });
+    expect(h.findPatientById).toHaveBeenCalledWith({ type: 'user', userId: USER_ID }, PATIENT_ID);
+    expect(h.auditLog).toHaveBeenCalledWith(expect.objectContaining({ status: 'FAILURE' }));
   });
 });
