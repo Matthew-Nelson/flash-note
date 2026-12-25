@@ -39,6 +39,27 @@ test.describe('Note generation', () => {
     expect(warnings).toBe(2);
   });
 
+  test('mobile drawer stays open on a cancelled exit and same-route New Note keeps the draft', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await signInNewUser(page, { label: 'mobile-draft' });
+    await page.goto('/dashboard/notes/new');
+    const notes = page.getByLabel('Session Notes');
+    await fill(notes, 'Unfinished shorthand');
+
+    let warnings = 0;
+    page.on('dialog', dialog => { warnings++; return dialog.dismiss(); });
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    await navigation.getByRole('link', { name: 'Patients' }).click();
+    await expect(navigation).toBeInViewport();
+    expect(warnings).toBe(1);
+
+    await navigation.getByRole('link', { name: 'New Note' }).click();
+    await expect(navigation).not.toBeInViewport();
+    expect(warnings).toBe(1);
+    await expect(notes).toHaveValue('Unfinished shorthand');
+  });
+
   test('keeps the patient status legible alongside the sidebar and generates from the keyboard', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await signInNewUser(page, { label: 'keyboard' });

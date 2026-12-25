@@ -37,10 +37,12 @@ function NavItem({
   return (
     <li>
       <Link
-        onNavigate={confirmNavigation}
+        onNavigate={event => {
+          if (confirmNavigation(href)) onNavigate?.();
+          else event.preventDefault();
+        }}
         href={href}
         aria-current={active ? 'page' : undefined}
-        onClick={onNavigate}
         className="flex items-center gap-3 px-3 py-2 min-h-[44px] rounded-fn-sm text-fn-sm font-medium
                    text-fn-sidebar-text hover:bg-fn-sidebar-hover transition-colors
                    aria-[current=page]:bg-fn-sidebar-active aria-[current=page]:text-fn-sidebar-text-active"
@@ -82,9 +84,11 @@ function SidebarContent({
       {/* New Note CTA */}
       <div className="px-3 pb-4">
         <Link
-          onNavigate={confirmNavigation}
+          onNavigate={event => {
+            if (confirmNavigation('/dashboard/notes/new')) onNavigate?.();
+            else event.preventDefault();
+          }}
           href="/dashboard/notes/new"
-          onClick={onNavigate}
           className="flex items-center justify-center gap-2 w-full py-2.5 min-h-[44px] rounded-fn-base
                      bg-[#d2edaa] text-fn-text-primary text-fn-sm font-semibold
                      hover:bg-white transition-colors cursor-pointer"
@@ -204,7 +208,7 @@ export function Sidebar({ user, isOpen, onClose }: SidebarProps) {
         />
       )}
 
-      {/* Mobile drawer — closes itself on any nav link click */}
+      {/* Mobile drawer — closes on confirmed navigation */}
       <div
         inert={!isOpen}
         className={`fixed inset-y-0 left-0 z-40 lg:hidden transition-transform duration-200 ${

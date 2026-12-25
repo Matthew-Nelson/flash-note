@@ -45,7 +45,7 @@ export function TopBar({ title, backHref, hasPageHeading, children }: TopBarProp
         {/* Back button — optional */}
         {backHref && (
           <Link
-            onNavigate={confirmNavigation}
+            onNavigate={event => { if (!confirmNavigation(backHref)) event.preventDefault(); }}
             href={backHref}
             aria-label="Go back"
             className="w-[44px] h-[44px] flex items-center justify-center

@@ -145,6 +145,18 @@ export function NoteGenerationForm({
 
   useDraftGuard(hasDraft);
 
+  const patientTriggerRef = useRef<HTMLButtonElement>(null);
+  const patientPanelRef = useRef<HTMLElement>(null);
+  const returnPatientFocus = useRef(false);
+  useEffect(() => {
+    if (picker === 'search' || picker === 'create') {
+      patientPanelRef.current?.querySelector('input')?.focus();
+    } else if (picker === null && returnPatientFocus.current) {
+      returnPatientFocus.current = false;
+      patientTriggerRef.current?.focus();
+    }
+  }, [picker]);
+
   // Incremented on every submit and on PHI cleanup. Server Actions can't be
   // aborted, so a response is applied only if its generation is still current
   // — otherwise a note in flight at logout would repopulate PHI (Rule 4), or a
@@ -167,6 +179,7 @@ export function NoteGenerationForm({
   // away from /dashboard/notes/new via usePhiCleanup.
   function clearPhi() {
     generationRef.current += 1;
+    returnPatientFocus.current = false;
     setPicker(null);
     setLookupFailed(false);
     setSelectedPatient(null);
@@ -322,13 +335,13 @@ export function NoteGenerationForm({
         {lookupFailed && <Alert variant="error">Could not link this patient. Search again before continuing.</Alert>}
       </div>
       {picker === 'create' && (
-        <section className="card p-5 mb-5">
+        <section ref={patientPanelRef} className="card p-5 mb-5">
           <h2 className="text-lg font-semibold mb-4">New patient</h2>
           <PatientCreateForm inline={{ onCreated: id => void selectPatient(id), onCancel: () => setPicker('search') }} />
         </section>
       )}
       {picker === 'search' && (
-        <section className="relative z-10 rounded-fn-lg bg-fn-bg-card border border-fn-border p-4 mb-4">
+        <section ref={patientPanelRef} className="relative z-10 rounded-fn-lg bg-fn-bg-card border border-fn-border p-4 mb-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 className="font-semibold">Link a patient</h2>
             <div className="flex gap-4">
@@ -406,7 +419,15 @@ export function NoteGenerationForm({
                   type="button"
                   className="btn-secondary text-sm min-h-[44px] px-3"
                   disabled={isPending || !!picker}
-                  onClick={() => selectedPatient ? setSelectedPatient(null) : setPicker('search')}
+                  ref={patientTriggerRef}
+                  onClick={() => {
+                    if (selectedPatient) {
+                      setSelectedPatient(null);
+                    } else {
+                      returnPatientFocus.current = true;
+                      setPicker('search');
+                    }
+                  }}
                 >
                   {selectedPatient ? 'Unlink patient' : 'Link patient'}
                 </button>

@@ -25,9 +25,10 @@ export function useDraftGuard(dirty: boolean) {
 
 export function useConfirmNavigation() {
   const drafts = useContext(DraftContext);
-  return (event: { preventDefault(): void }) => {
-    if (drafts?.size && !window.confirm('Leave this page? Unsaved changes will be lost.')) {
-      event.preventDefault();
-    }
+  return (href: string): boolean => {
+    const current = window.location.href;
+    return !drafts?.size ||
+      new URL(href, current).href === current ||
+      window.confirm('Leave this page? Unsaved changes will be lost.');
   };
 }

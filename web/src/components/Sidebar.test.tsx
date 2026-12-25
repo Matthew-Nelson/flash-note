@@ -9,6 +9,19 @@ vi.mock('next/navigation', () => ({
   usePathname: () => mockUsePathname(),
 }));
 
+// JSDOM has no App Router. The browser tests exercise Next's real Link.
+vi.mock('next/link', () => ({
+  default: ({ href, children, onNavigate, ...props }: React.ComponentProps<'a'> & {
+    href: string;
+    onNavigate?: (event: { preventDefault: () => void }) => void;
+  }) => (
+    <a {...props} href={href} onClick={event => {
+      event.preventDefault();
+      onNavigate?.({ preventDefault: () => event.preventDefault() });
+    }}>{children}</a>
+  ),
+}));
+
 // Mock LogoutButton
 vi.mock('@/components/auth', () => ({
   LogoutButton: () => <button>Sign out</button>,

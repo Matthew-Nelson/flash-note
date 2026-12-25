@@ -35,6 +35,8 @@ export function PatientContextPreview({
     );
   }
 
+  const patientHref = `/dashboard/patients/${patient.id}`;
+
   return (
     <aside className={cardClass} aria-label="Patient context">
       <h2 className={inline ? "sr-only" : "text-fn-sm font-semibold text-fn-text-primary mb-3"}>
@@ -56,8 +58,8 @@ export function PatientContextPreview({
         </p>
       )}
       <Link
-        onNavigate={confirmNavigation}
-        href={`/dashboard/patients/${patient.id}`}
+        onNavigate={event => { if (!confirmNavigation(patientHref)) event.preventDefault(); }}
+        href={patientHref}
         className="text-fn-sm text-fn-primary hover:underline"
       >
         Edit in patient detail

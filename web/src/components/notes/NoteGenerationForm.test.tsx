@@ -1026,7 +1026,9 @@ describe('linking a patient while writing', () => {
 
   async function openSearch(user: ReturnType<typeof userEvent.setup>) {
     await user.click(screen.getByRole('button', { name: 'Link patient' }));
-    return screen.getByRole('combobox', { name: 'Search patients by name' });
+    const search = screen.getByRole('combobox', { name: 'Search patients by name' });
+    expect(search).toHaveFocus();
+    return search;
   }
 
   async function choosePatient(user: ReturnType<typeof userEvent.setup>) {
@@ -1047,6 +1049,7 @@ describe('linking a patient while writing', () => {
     await choosePatient(user);
 
     expect(screen.getByRole('textbox', { name: 'Patient' })).toHaveValue('Rory Sample');
+    expect(screen.getByRole('button', { name: 'Unlink patient' })).toHaveFocus();
     expect(additional).toHaveValue('Session detail');
     expect(screen.getByText(/Move this text into Session Notes/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Generate Professional Note' })).toBeDisabled();
@@ -1070,14 +1073,15 @@ describe('linking a patient while writing', () => {
     await user.type(screen.getByLabelText(/Session Notes/), 'Unfinished shorthand.');
     await openSearch(user);
     await user.click(screen.getByRole('button', { name: 'Add patient' }));
+    expect(screen.getByLabelText(/First name/)).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('combobox', { name: 'Search patients by name' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Search patients by name' })).toHaveFocus();
 
     await user.click(screen.getByRole('button', { name: 'Add patient' }));
     await user.type(screen.getByLabelText(/First name/), patient.firstName);
     await user.type(screen.getByLabelText(/Last name/), patient.lastName);
     await user.click(screen.getByRole('button', { name: 'Save patient' }));
-    expect(await screen.findByRole('button', { name: 'Unlink patient' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Unlink patient' })).toHaveFocus();
     expect(screen.getByLabelText(/Session Notes/)).toHaveValue('Unfinished shorthand.');
     await user.click(screen.getByRole('button', { name: 'Unlink patient' }));
     expect(screen.getByRole('textbox', { name: 'Patient' })).toHaveValue('');
@@ -1089,8 +1093,9 @@ describe('linking a patient while writing', () => {
     render(<NoteGenerationForm />);
     await choosePatient(user);
     expect(await screen.findByText(/Could not link this patient/)).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'Search patients by name' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Search patients by name' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Link patient' })).toHaveFocus();
     expect(screen.getByRole('textbox', { name: 'Patient' })).toHaveValue('');
   });
 
@@ -1100,7 +1105,7 @@ describe('linking a patient while writing', () => {
     render(<NoteGenerationForm />);
     await choosePatient(user);
     expect(await screen.findByText(/Could not link this patient/)).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'Search patients by name' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Search patients by name' })).toHaveFocus();
   });
 
   it('reports a failed search without displaying server details', async () => {
