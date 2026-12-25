@@ -22,6 +22,23 @@ async function generateNote(page: Page, quickNotes: string): Promise<void> {
 }
 
 test.describe('Note generation', () => {
+  test('cancelling in-app navigation keeps unsaved shorthand and accepting leaves', async ({ page }) => {
+    await signInNewUser(page, { label: 'leave-draft' });
+    await page.goto('/dashboard/notes/new');
+    const notes = page.getByLabel('Session Notes');
+    await fill(notes, 'Unfinished shorthand');
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    let warnings = 0;
+    page.on('dialog', dialog => ++warnings === 1 ? dialog.dismiss() : dialog.accept());
+    await navigation.getByRole('link', { name: 'Patients' }).click();
+    await expect(notes).toHaveValue('Unfinished shorthand');
+    await expect(page).toHaveURL('/dashboard/notes/new');
+    expect(warnings).toBe(1);
+    await page.getByRole('link', { name: 'Go back' }).click();
+    await expect(page).toHaveURL('/dashboard');
+    expect(warnings).toBe(2);
+  });
+
   test('keeps the patient status legible alongside the sidebar and generates from the keyboard', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await signInNewUser(page, { label: 'keyboard' });

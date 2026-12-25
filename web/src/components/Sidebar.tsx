@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirmNavigation } from '@/hooks/use-draft-guard';
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -31,10 +32,12 @@ function NavItem({
   comingSoon?: boolean;
   onNavigate?: () => void;
 }) {
+  const confirmNavigation = useConfirmNavigation();
   const active = isActive(pathname, href);
   return (
     <li>
       <Link
+        onNavigate={confirmNavigation}
         href={href}
         aria-current={active ? 'page' : undefined}
         onClick={onNavigate}
@@ -60,6 +63,7 @@ function SidebarContent({
   user: { email: string };
   onNavigate?: () => void;
 }) {
+  const confirmNavigation = useConfirmNavigation();
   const pathname = usePathname();
   const initial = user.email.charAt(0).toUpperCase();
 
@@ -78,6 +82,7 @@ function SidebarContent({
       {/* New Note CTA */}
       <div className="px-3 pb-4">
         <Link
+          onNavigate={confirmNavigation}
           href="/dashboard/notes/new"
           onClick={onNavigate}
           className="flex items-center justify-center gap-2 w-full py-2.5 min-h-[44px] rounded-fn-base

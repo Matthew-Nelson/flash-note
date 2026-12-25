@@ -1,5 +1,6 @@
 'use client';
 
+import { useDraftGuard } from '@/hooks/use-draft-guard';
 import { useState, useEffect, useRef, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { generateNoteAction, saveNoteAction } from '@/actions/notes';
@@ -134,15 +135,7 @@ export function NoteGenerationForm({
 
   const hasDraft = !!(quickNotes.trim() || patientContext.trim() || generatedNote || picker === 'create');
 
-  useEffect(() => {
-    if (!hasDraft) return;
-    function warnOnExit(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = '';
-    }
-    window.addEventListener('beforeunload', warnOnExit);
-    return () => window.removeEventListener('beforeunload', warnOnExit);
-  }, [hasDraft]);
+  useDraftGuard(hasDraft);
 
   // Incremented on every submit and on PHI cleanup. Server Actions can't be
   // aborted, so a response is applied only if its generation is still current

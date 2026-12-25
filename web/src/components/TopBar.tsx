@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirmNavigation } from '@/hooks/use-draft-guard';
 import Link from 'next/link';
 import { useSidebar } from './DashboardShell';
 
@@ -11,6 +12,7 @@ interface TopBarProps {
 }
 
 export function TopBar({ title, backHref, hasPageHeading, children }: TopBarProps) {
+  const confirmNavigation = useConfirmNavigation();
   const Title = hasPageHeading ? 'span' : 'h1';
   const { openSidebar } = useSidebar();
 
@@ -43,6 +45,7 @@ export function TopBar({ title, backHref, hasPageHeading, children }: TopBarProp
         {/* Back button — optional */}
         {backHref && (
           <Link
+            onNavigate={confirmNavigation}
             href={backHref}
             aria-label="Go back"
             className="w-[44px] h-[44px] flex items-center justify-center

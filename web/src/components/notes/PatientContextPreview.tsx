@@ -1,3 +1,6 @@
+'use client';
+
+import { useConfirmNavigation } from '@/hooks/use-draft-guard';
 import Link from 'next/link';
 
 import type { NotePatient } from '@/lib/types';
@@ -11,6 +14,7 @@ export function PatientContextPreview({
   patient,
   className = '',
 }: PatientContextPreviewProps) {
+  const confirmNavigation = useConfirmNavigation();
   const cardClass = `card p-4 break-words print:hidden ${className}`.trim();
 
   if (!patient) {
@@ -45,6 +49,7 @@ export function PatientContextPreview({
         </p>
       )}
       <Link
+        onNavigate={confirmNavigation}
         href={`/dashboard/patients/${patient.id}`}
         className="text-fn-sm text-fn-primary hover:underline"
       >
