@@ -10,26 +10,18 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import pg from 'pg';
 
+import { parseTestDatabaseUrl } from '../../../src/test/database-url';
 import { E2E_DATABASE_URL } from './env';
 
-const target = new URL(E2E_DATABASE_URL);
-const dbName = target.pathname.slice(1);
-
-// This script drops the database it is pointed at. Refuse anything that is not
-// unmistakably a throwaway e2e database, so a stray DATABASE_URL can't wipe dev data.
-if (!/^[a-z0-9_]+_e2e$/.test(dbName)) {
-  console.error(`Refusing to reset "${dbName}": e2e database names must end in _e2e`);
-  process.exit(1);
-}
-
-const admin = new URL(E2E_DATABASE_URL);
+const admin = parseTestDatabaseUrl(E2E_DATABASE_URL, 'e2e');
+const dbName = admin.pathname.slice(1);
 admin.pathname = '/postgres';
 
 async function main() {
   const client = new pg.Client({ connectionString: admin.toString() });
   await client.connect();
   try {
-    // dbName is validated against the regex above; identifiers can't be parameterized.
+    // The test URL guard validates dbName; identifiers can't be parameterized.
     await client.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
     await client.query(`CREATE DATABASE ${dbName}`);
   } finally {

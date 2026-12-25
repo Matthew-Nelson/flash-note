@@ -48,7 +48,7 @@ For mocks referenced inside `vi.mock` factories, use `vi.hoisted(() => vi.fn())`
 | `phi-lifecycle.test.ts` | Yes | `describe.skipIf(!hasTestDb)`, gated on `DATABASE_URL_TEST`. |
 | `phi-migration.test.ts` | Yes | `describe.skipIf(!process.env.DATABASE_URL_TEST)`. Exercises triggers, constraints and foreign keys of `002_phi_storage`. |
 
-The two database-backed files use `src/test/db-harness.ts`, which connects to `DATABASE_URL_TEST`, runs `DROP SCHEMA public CASCADE`, and applies migrations `001_initial_schema.sql` and `002_phi_storage.sql`. Point it only at a dedicated throwaway database.
+Database-backed suites use `src/test/db-harness.ts` and run serially via `pnpm test:db`. The harness requires a dedicated loopback PostgreSQL database ending in `_test`, resets its public schema, and runs the same migration command as deployment.
 
 No integration test reads Upstash credentials. The rate limiter is mocked where it appears.
 
@@ -65,7 +65,7 @@ Spec files: `auth`, `authorization`, `dashboard`, `email-verification`, `landing
 
 Details:
 
-- Database: `E2E_DATABASE_URL`, default `postgres://localhost:5432/flashnote_e2e` (`tests/e2e/setup/env.ts`). `prepare-db.ts` refuses any database name not matching `^[a-z0-9_]+_e2e$`.
+- Database: `E2E_DATABASE_URL`, default `postgres://localhost:5432/flashnote_e2e` (`tests/e2e/setup/env.ts`). `prepare-db.ts` requires a loopback PostgreSQL URL without query parameters and a database name matching `^[a-z0-9_]+_e2e$`.
 - Port: `E2E_PORT`, default 3100, so the suite never reuses a developer's `pnpm dev` server on 3000. `reuseExistingServer` is `false`.
 - Build directory: `NEXT_DIST_DIR=.next-e2e`, so it can run alongside a developer's dev server.
 - Server env: `NODE_ENV=test`, `USE_MOCK_AI=true`, `REGISTRATION_MODE=open`, `TRUSTED_PROXY_COUNT=0`, `LOG_LEVEL=warn`. Next skips `.env.local` when `NODE_ENV=test`, so keys kept there do not reach the e2e server; `.env`, `.env.test` and `.env.test.local` are still loaded and must hold no real third-party keys.
@@ -102,13 +102,13 @@ Enforcement points:
 
 `Terraform Plan` job (pull requests only) runs a plan when `infra/**` changed. `CI Success` fails if `Web` did not succeed or the plan failed.
 
-`.github/workflows/e2e.yml` runs on pushes to `main` (same path ignores) and `workflow_dispatch`. It is not run on pull requests, so an e2e failure turns `main` red rather than blocking a PR. It uses a `postgres:15` service container, installs Chromium, and runs `pnpm test:e2e` with `E2E_DATABASE_URL=postgres://test:test@localhost:5432/flashnote_e2e`. Playwright report and test results are uploaded as artifacts (7-day retention).
+`.github/workflows/e2e.yml` runs on pushes to `main`, relevant pull requests, and `workflow_dispatch`. It uses a `postgres:15` service container, runs `pnpm test:db` against `flashnote_test`, then installs Chromium and runs Playwright against `flashnote_e2e`. Playwright report and test results are uploaded as artifacts (7-day retention).
 
 `.github/workflows/deploy.yml` exists and is triggered after CI on `main`. Deployment is not part of testing and is out of scope here.
 
 ## Known Gaps
 
-- The `Web` job in `ci.yml` has no Postgres service and sets no `DATABASE_URL_TEST`, so `phi-lifecycle.test.ts` and `phi-migration.test.ts` are skipped in CI. They run only where a developer sets `DATABASE_URL_TEST`. The only real-Postgres coverage in CI is the post-merge e2e run.
+- The `Web` job in `ci.yml` runs tests without PostgreSQL. The separate E2E workflow runs `pnpm test:db` and Playwright against dedicated PostgreSQL databases on relevant PRs and on `main`.
 - No automated accessibility assertions: `axe-core`, `vitest-axe` and `jest-axe` are not in `web/package.json`. Rules 11 to 14 in CLAUDE.md are checked only by `eslint-plugin-jsx-a11y` (`web/eslint.config.mjs`) and manual review.
 - No DAST and no secret scanning in `.github/workflows/`. The only security scan is `pnpm audit`, which is advisory.
 - E2E clipboard coverage is one test (`notes.spec.ts`: copy, then sign out clears the clipboard). Other copy paths are not covered in e2e.

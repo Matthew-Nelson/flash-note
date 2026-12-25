@@ -1,8 +1,5 @@
 name: E2E Tests
 
-# Post-merge only: e2e runs on main after a PR lands, plus on demand.
-# PRs are gated by the CI workflow (lint, unit tests, build); a failure here
-# turns main red rather than blocking the PR.
 on:
   push:
     branches: [main]
@@ -10,12 +7,19 @@ on:
       - 'docs/**'
       - '**/*.md'
       - '.claude/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.github/workflows/e2e.yml'
   workflow_dispatch:
 
 concurrency:
   group: e2e-${{ github.ref }}
-  # Never cancel a running post-merge check; a newer push queues behind it
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NODE_VERSION: '26'
@@ -34,7 +38,7 @@ jobs:
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
-          POSTGRES_DB: postgres
+          POSTGRES_DB: flashnote_test
         ports:
           - 5432:5432
         options: >-
@@ -55,6 +59,12 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Test PostgreSQL integration
+        run: pnpm test:db
+        working-directory: ./web
+        env:
+          DATABASE_URL_TEST: postgres://test:test@localhost:5432/flashnote_test
 
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium

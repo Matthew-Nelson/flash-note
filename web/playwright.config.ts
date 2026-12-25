@@ -32,7 +32,8 @@ export default defineConfig({
 
   use: {
     baseURL: E2E_BASE_URL,
-    trace: 'on-first-retry',
+    channel: process.env.E2E_USE_CHROME === '1' ? 'chrome' : undefined,
+    trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'on-first-retry',
   },
@@ -66,6 +67,7 @@ export default defineConfig({
       // the e2e server. It still loads .env, .env.test and .env.test.local, so
       // those must hold no real Stripe, Upstash, Resend or Gemini keys.
       NODE_ENV: 'test',
+      TZ: 'UTC',
       // A separate build dir: Next allows one `next dev` per dir, and this lets
       // the suite run while a developer's own dev server is up.
       NEXT_DIST_DIR: '.next-e2e',

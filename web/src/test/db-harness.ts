@@ -9,9 +9,10 @@
  * PostgreSQL triggers, check constraints, and foreign keys — these cannot be
  * meaningfully mocked. Unit tests of DAL modules continue to mock pg.query.
  */
-import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import pg from 'pg';
+import { parseTestDatabaseUrl } from './database-url';
 
 const { Pool } = pg;
 
@@ -38,19 +39,25 @@ export async function setupTestDb(): Promise<TestDbHandle> {
     );
   }
 
+  parseTestDatabaseUrl(url, 'test');
+  if (process.env.DATABASE_URL !== url) {
+    throw new Error('DATABASE_URL must match DATABASE_URL_TEST. Use pnpm test:db to set both.');
+  }
+
   const pool = new Pool({ connectionString: url, max: 4 });
+  try {
+    await pool.query('DROP SCHEMA IF EXISTS public CASCADE');
+    await pool.query('CREATE SCHEMA public');
 
-  // Drop + recreate public schema for a clean slate. Safe ONLY against a
-  // dedicated test DB (hence the env-var gate above).
-  await pool.query('DROP SCHEMA IF EXISTS public CASCADE');
-  await pool.query('CREATE SCHEMA public');
-
-  const migrationsDir = path.join(process.cwd(), 'src/server/db/migrations');
-  const files = ['001_initial_schema.sql', '002_phi_storage.sql', '004_clinical_note_clock.sql', '005_visit_date.sql'];
-  for (const file of files) {
-    const filePath = path.join(migrationsDir, file);
-    const sql = fs.readFileSync(filePath, 'utf8');
-    await pool.query(sql);
+    // Use the same migration history and execution order as deployment.
+    execFileSync(
+      path.join(process.cwd(), 'node_modules/.bin/tsx'),
+      [path.join(process.cwd(), 'src/server/db/migrate.ts')],
+      { stdio: 'inherit', env: { ...process.env, DATABASE_URL: url } },
+    );
+  } catch (error) {
+    await pool.end();
+    throw error;
   }
 
   return {

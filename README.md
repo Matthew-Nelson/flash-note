@@ -56,10 +56,27 @@ pnpm dev
 cd web
 pnpm dev          # Start dev server
 pnpm build        # Production build
-pnpm test         # Run tests
+pnpm test         # Run unit tests
+pnpm check        # Lint, type check, and test with coverage
 pnpm test:e2e     # Playwright e2e (uses its own flashnote_e2e database)
 pnpm db:migrate   # Run database migrations
 ```
+
+### Local database and browser tests
+
+Use Node from `.nvmrc` and start PostgreSQL locally (Postgres.app on macOS). Run these commands from `web/`.
+
+```bash
+pg_isready -h localhost -p 5432
+createdb -h localhost flashnote_test  # Once, for a disposable test database
+DATABASE_URL_TEST=postgres://localhost:5432/flashnote_test pnpm test:db
+pnpm exec playwright install chromium  # Once per Playwright browser version
+pnpm test:e2e --workers=2
+```
+
+`test:db` resets the schema between suites and applies the deployment migrations. It requires a loopback PostgreSQL URL to a dedicated database ending in `_test`. Playwright resets a separate database ending in `_e2e` and starts its own server with mock AI. Use fictional records in both suites.
+
+If Google Chrome is already installed, run `E2E_USE_CHROME=1 pnpm test:e2e --workers=2`. Use `E2E_DATABASE_URL` and `E2E_PORT` to select a different local database or server port. Failure traces and screenshots are under `web/test-results/` or accessible from the Playwright report.
 
 ## Project Structure
 
