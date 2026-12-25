@@ -43,6 +43,25 @@ test.describe('Note generation', () => {
     await expect(page.getByText(MOCK_SUBJECTIVE)).toBeVisible();
   });
 
+  test('keeps edits after cancelling discard and saving from mobile review', async ({ page }) => {
+    await signInNewUser(page, { label: 'mobile-review' });
+    await page.setViewportSize({ width: 390, height: 700 });
+    const original = 'Pt reports L knee pain after stairs';
+    await generateNote(page, original);
+    await expect(page.getByRole('button', { name: 'Save note' })).toBeInViewport({ ratio: 1 });
+    await page.getByText('Original session notes').click();
+    await expect(page.getByText(original, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Edit Plan section' }).click();
+    const plan = page.getByLabel('Edit Plan section content');
+    await fill(plan, 'Reassess next visit.');
+    await page.getByRole('button', { name: 'Discard and edit session notes' }).click();
+    await page.getByRole('button', { name: 'Keep reviewing' }).click();
+    await expect(plan).toHaveValue('Reassess next visit.');
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
+    await expect(page.getByText('Reassess next visit.', { exact: true })).toBeVisible();
+  });
+
   test('generates a SOAP note and counts it toward monthly usage', async ({ page }) => {
     await signInNewUser(page, { label: 'generate' });
     await expect(page.getByRole('main')).toContainText(/Notes This Month\s*0(?!\d)/);

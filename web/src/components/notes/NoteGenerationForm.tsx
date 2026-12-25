@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { generateNoteAction, saveNoteAction } from '@/actions/notes';
 import type { GenerateNoteResponse } from '@/actions/notes';
 import { GeneratedNote } from './GeneratedNote';
-import { Alert, Button } from '@/components/ui';
+import { Alert, Button, ConfirmDialog } from '@/components/ui';
 import type { NoteSection, NoteType, NoteTemplateWithSections, Patient } from '@/lib/types';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import { mapNoteError } from './error-messages';
@@ -108,6 +108,24 @@ export function NoteGenerationForm({
   const [isPending, startTransition] = useTransition();
   const [isSaving, startSaving] = useTransition();
   const router = useRouter();
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const discardRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (saveErrorCode || errorCode) errorRef.current?.focus();
+  }, [saveErrorCode, errorCode]);
+
+  const hasDraft = !!(quickNotes.trim() || patientContext.trim() || generatedNote);
+
+  useEffect(() => {
+    if (!hasDraft) return;
+    function warnOnExit(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', warnOnExit);
+    return () => window.removeEventListener('beforeunload', warnOnExit);
+  }, [hasDraft]);
 
   // Incremented on every submit and on PHI cleanup. Server Actions can't be
   // aborted, so a response is applied only if its generation is still current
@@ -131,6 +149,7 @@ export function NoteGenerationForm({
   // away from /dashboard/notes/new via usePhiCleanup.
   function clearPhi() {
     generationRef.current += 1;
+    setConfirmDiscard(false);
     setQuickNotes('');
     setPatientContext('');
     setModality('in_person');
@@ -179,6 +198,7 @@ export function NoteGenerationForm({
   }
 
   function handleDiscard() {
+    setConfirmDiscard(false);
     focusNotesAfterDiscard.current = true;
     setGeneratedNote(null);
     setSaveErrorCode(null);
@@ -230,7 +250,7 @@ export function NoteGenerationForm({
       <StepIndicator activeStep={generatedNote ? 2 : 1} />
 
       {/* Error display — above form per spec */}
-      <div aria-live="assertive">
+      <div ref={errorRef} tabIndex={-1} className="scroll-mt-24" aria-live="assertive">
         {errorCode && (
           <Alert variant="error" className="mb-5">
             {/* Prefer curated message from local table; fall back to shared
@@ -252,14 +272,34 @@ export function NoteGenerationForm({
 
       {generatedNote ? (
         <div>
-          <Button type="button" variant="secondary" onClick={handleDiscard} disabled={isSaving}>
-            Discard and edit session notes
-          </Button>
+          <ConfirmDialog
+            open={confirmDiscard}
+            title="Discard this draft?"
+            body="Your session notes and visit details will stay in the editor. The generated note and your edits will be lost."
+            confirmLabel="Discard draft"
+            cancelLabel="Keep reviewing"
+            confirmVariant="destructive"
+            onConfirm={handleDiscard}
+            onCancel={() => {
+              setConfirmDiscard(false);
+              discardRef.current?.focus();
+            }}
+          />
           <GeneratedNote
+            shorthand={quickNotes.trim()}
             note={generatedNote}
             onSave={(content) => handleSave(generatedNote, content)}
             isSaving={isSaving}
           />
+          <button
+            type="button"
+            ref={discardRef}
+            onClick={() => setConfirmDiscard(true)}
+            disabled={isSaving}
+            className="min-h-[44px] text-sm font-medium text-fn-error underline underline-offset-4"
+          >
+            Discard and edit session notes
+          </button>
         </div>
       ) : (
         <div className="rounded-fn-lg bg-fn-bg-card border border-fn-border">

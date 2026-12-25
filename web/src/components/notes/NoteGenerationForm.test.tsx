@@ -186,6 +186,7 @@ describe('NoteGenerationForm', () => {
     expect(await screen.findByTestId('generated-note')).toHaveTextContent('First note.');
 
     await user.click(screen.getByRole('button', { name: 'Discard and edit session notes' }));
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
     let resolveSecond!: (v: unknown) => void;
     mockGenerateNoteAction.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -794,6 +795,39 @@ describe('NoteGenerationForm', () => {
     expect(nav.querySelector('[aria-current="step"]')).toHaveTextContent('2');
   });
 
+  it('protects the draft on cancellation and clears the dialog on logout', async () => {
+    mockGenerateNoteAction.mockResolvedValue(buildSuccessResponse());
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+    await generate(user);
+    const discard = screen.getByRole('button', { name: 'Discard and edit session notes' });
+    await user.click(discard);
+    expect(screen.getByRole('button', { name: 'Keep reviewing' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(discard).toHaveFocus();
+    expect(screen.getByTestId('generated-note')).toBeVisible();
+    await user.click(discard);
+    act(() => { window.dispatchEvent(new CustomEvent('flashnote:logout')); });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('generated-note')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Session Notes/)).toHaveValue('');
+  });
+
+  it('warns on reload only while unsaved shorthand or context is present', async () => {
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+    const canLeave = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(canLeave()).toBe(true);
+    await user.type(screen.getByLabelText(/Additional Context/), 'Context');
+    expect(canLeave()).toBe(false);
+    await user.clear(screen.getByLabelText(/Additional Context/));
+    expect(canLeave()).toBe(true);
+    await user.type(screen.getByLabelText(/Session Notes/), 'Notes');
+    expect(canLeave()).toBe(false);
+    act(() => { window.dispatchEvent(new CustomEvent('flashnote:logout')); });
+    expect(canLeave()).toBe(true);
+  });
+
   it('discarding the generated note returns to the form with the session notes kept', async () => {
     mockGenerateNoteAction.mockResolvedValue(buildSuccessResponse());
     const user = userEvent.setup();
@@ -801,6 +835,7 @@ describe('NoteGenerationForm', () => {
 
     await generate(user, 'Some notes for the visit');
     await user.click(screen.getByRole('button', { name: 'Discard and edit session notes' }));
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
 
     expect(screen.queryByTestId('generated-note')).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Session Notes/i })).toHaveValue('Some notes for the visit');
@@ -815,6 +850,7 @@ describe('NoteGenerationForm', () => {
 
     await generate(user);
     await user.click(screen.getByRole('button', { name: 'Discard and edit session notes' }));
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
 
     expect(screen.getByRole('textbox', { name: /Session Notes/i })).toHaveFocus();
   });
@@ -834,6 +870,7 @@ describe('NoteGenerationForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save note' }));
 
     expect(await screen.findByText('Please sign in to continue.')).toBeInTheDocument();
+    expect(screen.getByRole('alert').parentElement).toHaveFocus();
     expect(screen.queryByText(/generate notes/i)).not.toBeInTheDocument();
   });
 

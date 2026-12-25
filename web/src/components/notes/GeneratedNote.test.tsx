@@ -135,47 +135,48 @@ describe('GeneratedNote', () => {
     expect(screen.getAllByText('97110').length).toBeGreaterThan(0);
   });
 
-  it('renders rating widget with 5 star buttons', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
-
-    const group = screen.getByRole('group', { name: 'Rate this note' });
-    expect(group).toBeInTheDocument();
-
-    const starButtons = screen.getAllByRole('button', { name: /Rate \d out of 5 stars/ });
-    expect(starButtons).toHaveLength(5);
-  });
-
-  it('rating widget selects star on click', async () => {
+  it('keeps original shorthand collapsed and out of print', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
-
-    const star3 = screen.getByRole('button', { name: 'Rate 3 out of 5 stars' });
-    await user.click(star3);
-
-    // Stars 1-3 should be pressed, 4-5 should not
-    expect(screen.getByRole('button', { name: 'Rate 1 out of 5 stars' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Rate 2 out of 5 stars' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Rate 3 out of 5 stars' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Rate 4 out of 5 stars' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: 'Rate 5 out of 5 stars' })).toHaveAttribute('aria-pressed', 'false');
+    render(<GeneratedNote shorthand="Original shorthand" onSave={noop} isSaving={false} note={buildNote()} />);
+    const source = screen.getByText('Original shorthand');
+    expect(source).not.toBeVisible();
+    expect(source.closest('details')).toHaveClass('print:hidden');
+    await user.click(screen.getByText('Original session notes'));
+    expect(source).toBeVisible();
   });
 
-  it('rating widget star buttons have descriptive aria-labels', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
-
-    for (let i = 1; i <= 5; i++) {
-      expect(screen.getByRole('button', { name: `Rate ${i} out of 5 stars` })).toBeInTheDocument();
-    }
-  });
-
-  it('rating widget announces selection via aria-live', async () => {
+  it('keeps shorthand out of copied SOAP text and saved sections', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    armClipboardMock();
+    mockWriteText.mockResolvedValue(undefined);
+    const save = vi.fn();
+    const note = buildNote();
+    render(<GeneratedNote shorthand="Original shorthand" onSave={save} isSaving={false} note={note} />);
+    await user.click(screen.getByText('Original session notes'));
+    await user.click(screen.getByRole('button', { name: 'Copy full SOAP note' }));
+    expect(mockWriteText).toHaveBeenCalledWith(note.content.map(s => `${s.title.toUpperCase()}\n${s.content}`).join('\n\n'));
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
+    expect(save).toHaveBeenCalledWith(note.content);
+  });
 
-    await user.click(screen.getByRole('button', { name: 'Rate 4 out of 5 stars' }));
+  it('keeps open section edits intact while comparing shorthand', async () => {
+    const user = userEvent.setup();
+    render(<GeneratedNote shorthand="Original shorthand" onSave={noop} isSaving={false} note={buildNote()} />);
+    await user.click(screen.getByRole('button', { name: 'Edit Plan section' }));
+    const plan = screen.getByRole('textbox', { name: 'Edit Plan section content' });
+    await user.clear(plan);
+    await user.type(plan, 'Reassess');
+    await user.click(screen.getByText('Original session notes'));
+    expect(plan).toHaveValue('Reassess');
+  });
 
-    const announcement = await screen.findByText('Rated 4 out of 5 stars');
-    expect(announcement).toHaveAttribute('aria-live', 'polite');
+  it('announces draft status while saving', () => {
+    const note = buildNote();
+    const { rerender } = render(<GeneratedNote note={note} onSave={noop} isSaving={false} />);
+    const status = screen.getByText('Unsaved draft');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    rerender(<GeneratedNote note={note} onSave={noop} isSaving />);
+    expect(status).toHaveTextContent('Saving…');
   });
 
   it('section copy buttons have 44px touch target', () => {
@@ -550,6 +551,22 @@ describe('GeneratedNote', () => {
 
     // Announcement should clear
     expect(liveRegion).toHaveTextContent('');
+  });
+
+  it('keeps the manual copy fallback current while editing and lets the user dismiss it', async () => {
+    const user = userEvent.setup();
+    armClipboardMock();
+    mockWriteText.mockRejectedValueOnce(new Error('Denied'));
+    render(<GeneratedNote note={buildNote()} onSave={noop} isSaving={false} />);
+    await user.click(screen.getByRole('button', { name: 'Copy full SOAP note' }));
+    const fallback = screen.getByRole('textbox', { name: /Copy full SOAP note — manual copy/ });
+    await user.click(screen.getByRole('button', { name: 'Edit Plan section' }));
+    const plan = screen.getByRole('textbox', { name: 'Edit Plan section content' });
+    await user.clear(plan);
+    await user.type(plan, 'New plan');
+    expect(fallback).toHaveProperty('value', expect.stringContaining('New plan'));
+    await user.click(screen.getByRole('button', { name: 'Close manual copy' }));
+    expect(fallback).not.toBeInTheDocument();
   });
 
   it('shows fallback textarea when clipboard.writeText rejects', async () => {
