@@ -383,7 +383,12 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         note.updatedAt,
       );
       expect(result).not.toBeNull();
+      if (!result) throw new Error('Expected a successful update');
+      const next = await notesDal.updateClinicalNoteContent(
+        winClient, { type: 'user', userId: USER_ID }, note.id, result.content, result.updatedAt,
+      );
       await winClient.query('COMMIT');
+      expect(next?.updatedAt.getTime()).toBeGreaterThan(result.updatedAt.getTime());
     } finally {
       winClient.release();
     }

@@ -1,8 +1,8 @@
 /**
  * Real-database integration harness for Phase 4 PHI integration tests.
  *
- * Boots a clean Postgres pool against DATABASE_URL_TEST and applies migrations
- * 001 + 002 in order. Tests using this harness must be skipped when
+ * Boots a clean Postgres pool against DATABASE_URL_TEST and applies
+ * schema migrations in order. Tests using this harness must be skipped when
  * DATABASE_URL_TEST is not set (use `describe.skipIf(!process.env.DATABASE_URL_TEST)`).
  *
  * Why a real DB (not mocks): the phi-migration.test.ts suite exercises
@@ -21,7 +21,7 @@ export interface TestDbHandle {
 }
 
 /**
- * Apply migrations 001 + 002 against the DATABASE_URL_TEST database and return
+ * Apply schema migrations against the DATABASE_URL_TEST database and return
  * a Pool + cleanup function. Throws if DATABASE_URL_TEST is not set.
  *
  * The caller is responsible for calling cleanup() in an afterAll hook.
@@ -46,7 +46,7 @@ export async function setupTestDb(): Promise<TestDbHandle> {
   await pool.query('CREATE SCHEMA public');
 
   const migrationsDir = path.join(process.cwd(), 'src/server/db/migrations');
-  const files = ['001_initial_schema.sql', '002_phi_storage.sql'];
+  const files = ['001_initial_schema.sql', '002_phi_storage.sql', '004_clinical_note_clock.sql'];
   for (const file of files) {
     const filePath = path.join(migrationsDir, file);
     const sql = fs.readFileSync(filePath, 'utf8');
