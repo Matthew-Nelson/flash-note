@@ -74,6 +74,12 @@ describe('NoteRow', () => {
     expect(screen.getByText('—')).toBeInTheDocument();
   });
 
+  it('shows a first-name-only patient and leaves missing modality blank', () => {
+    renderInTable(<NoteRow note={note({ patientLastName: null, modality: null })} />);
+    expect(screen.getByRole('link', { name: /^Jane$/ })).toHaveAttribute('href', '/dashboard/patients/patient-1');
+    expect(screen.getByRole('cell', { name: /^—$/ })).toBeVisible();
+  });
+
   it('renders note type label', () => {
     renderInTable(<NoteRow note={note({ noteType: 'discharge' })} />);
     expect(screen.getByText('Discharge')).toBeInTheDocument();
