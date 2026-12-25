@@ -1,3 +1,4 @@
+import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import Link from 'next/link';
 
 import { Card, CardContent } from '@/components/ui';
@@ -89,7 +90,7 @@ export function PatientNotesTable({
                     href={`/dashboard/notes/${note.id}`}
                     className="text-fn-primary hover:underline"
                   >
-                    {note.visitDate && <span className="block">Visit {note.visitDate}</span>}
+                    {note.visitDate && <span className="block">Visit {formatCalendarDate(note.visitDate)}</span>}
                     Created {formatDate(note.createdAt)}
                   </Link>
                 </td>

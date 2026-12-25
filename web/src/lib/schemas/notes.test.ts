@@ -230,7 +230,7 @@ describe('saveNoteSchema', () => {
     quickNotes: 'pt c/o knee pain, ROM improving',
   };
 
-  it.each([undefined, '', '2025-02-29', '0000-01-01', '2024-01-01T00:00Z'])(
+  it.each([undefined, '', '2025-02-29', '0000-01-01', '2205-03-01', '2024-01-01T00:00Z'])(
     'rejects invalid visit date %s', visitDate => {
       expect(saveNoteSchema.safeParse({ ...validSave, visitDate }).success).toBe(false);
     },

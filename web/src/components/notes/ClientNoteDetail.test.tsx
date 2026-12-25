@@ -57,7 +57,7 @@ describe('ClientNoteDetail', () => {
 
   it('shows the calendar visit date', () => {
     render(<ClientNoteDetail note={createNote({ visitDate: '2026-04-17' })} versions={[]} />);
-    expect(screen.getByText('Visit 2026-04-17')).toBeVisible();
+    expect(screen.getByText('Visit 4/17/2026')).toBeVisible();
   });
 
   it('includes patient name in h1 when note is linked to a patient', () => {

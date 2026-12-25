@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import { useState, useRef, useEffect } from 'react';
 import type { GenerateNoteResponse } from '@/actions/notes';
 import { Button } from '@/components/ui';
@@ -536,7 +537,7 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
 
       {/* Metadata bar */}
       <div className="flex items-center gap-3 text-fn-sm text-fn-text-secondary flex-wrap mb-4">
-        <span>Visit {visitDate ?? 'undated'}</span>
+        <span>Visit {visitDate ? formatCalendarDate(visitDate) : 'undated'}</span>
         {note.metadata.duration !== undefined && (
           <>
             <span aria-hidden="true">|</span>
@@ -559,7 +560,7 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
       <div data-testid="print-header" className="hidden print:block print-only mb-6">
         <div className="flex items-center justify-between mb-4">
           <span className="text-sm font-medium text-gray-500">FlashNote</span>
-          <span className="text-sm text-gray-500">Visit {visitDate ?? 'undated'}</span>
+          <span className="text-sm text-gray-500">Visit {visitDate ? formatCalendarDate(visitDate) : 'undated'}</span>
         </div>
         <h2 className="text-xl font-bold text-center mb-6">SOAP Note</h2>
         <div className="grid grid-cols-2 gap-4 mb-4">

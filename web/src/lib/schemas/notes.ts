@@ -54,7 +54,10 @@ const noteSectionSchema = z.object({
  * the context snapshot captured at generation time.
  */
 export const saveNoteSchema = z.object({
-  visitDate: z.iso.date().refine(value => !value.startsWith('0000-')),
+  visitDate: z.iso.date()
+    .refine(value => !value.startsWith('0000-'))
+    // UTC may still be on the previous day when a clinician is east of UTC.
+    .refine(value => value <= new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)),
   templateId: z.guid(),
   patientId: z.guid().nullable().optional(),
   noteType: z.enum(['daily_note', 'initial_eval', 'progress_note', 'discharge']),

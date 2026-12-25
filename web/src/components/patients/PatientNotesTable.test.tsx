@@ -72,7 +72,7 @@ describe('PatientNotesTable', () => {
         notes={[note({ id: 'dated', visitDate: '2026-04-17' }), note({ id: 'undated' })]}
       />,
     );
-    expect(screen.getByText('Visit 2026-04-17')).toBeVisible();
+    expect(screen.getByText('Visit 4/17/2026')).toBeVisible();
     expect(screen.getAllByText(/Visit /)).toHaveLength(1);
   });
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { loadRecentWork } from '@/actions/notes';
@@ -90,7 +91,7 @@ export function RecentWork() {
                       {labels[note.noteType]} · Updated {note.updatedAt.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
                     </span>
                     {note.visitDate && (
-                      <span className="block text-sm text-fn-text-secondary">Visit {note.visitDate}</span>
+                      <span className="block text-sm text-fn-text-secondary">Visit {formatCalendarDate(note.visitDate)}</span>
                     )}
                   </Link>
                 </li>

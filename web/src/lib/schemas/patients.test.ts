@@ -115,6 +115,10 @@ describe('createPatientSchema', () => {
     ).toEqual([{ path: 'dateOfBirth', code: 'invalid_format' }]);
   });
 
+  it('rejects year zero before sending a DOB to PostgreSQL', () => {
+    expect(createPatientSchema.safeParse({ ...validInput, dateOfBirth: '0000-01-01' }).success).toBe(false);
+  });
+
   it('accepts null dateOfBirth', () => {
     expect(
       createPatientSchema.safeParse({ ...validInput, dateOfBirth: null }).success

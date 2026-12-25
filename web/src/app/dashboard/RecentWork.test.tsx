@@ -37,7 +37,7 @@ describe('RecentWork', () => {
     const user = userEvent.setup();
     render(<RecentWork />);
     await user.click(screen.getByRole('button', { name: 'Show records' }));
-    expect(screen.getByText('Visit 2026-04-17')).toBeVisible();
+    expect(screen.getByText('Visit 4/17/2026')).toBeVisible();
     expect(screen.getAllByText(/Visit /)).toHaveLength(1);
     expect(screen.getAllByText(/Daily note · Updated /)).toHaveLength(2);
   });

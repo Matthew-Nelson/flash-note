@@ -89,7 +89,7 @@ test.describe('Note generation', () => {
     await page.getByLabel('Visit date').fill('2024-02-29');
     await fill(page.getByLabel('Session Notes'), original);
     await page.getByRole('button', { name: 'Generate Professional Note' }).click();
-    await expect(page.getByText('Visit 2024-02-29').first()).toBeVisible();
+    await expect(page.getByText('Visit 2/29/2024').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save note' })).toBeInViewport({ ratio: 1 });
     await page.getByText('Original session notes').click();
     await expect(page.getByText(original, { exact: true })).toBeVisible();
@@ -101,7 +101,7 @@ test.describe('Note generation', () => {
     await expect(plan).toHaveValue('Reassess next visit.');
     await page.getByRole('button', { name: 'Save note' }).click();
     await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
-    await expect(page.getByText(/2024-02-29/).first()).toBeVisible();
+    await expect(page.getByText('Visit 2/29/2024').first()).toBeVisible();
     await expect(page.getByText('Reassess next visit.', { exact: true })).toBeVisible();
   });
 

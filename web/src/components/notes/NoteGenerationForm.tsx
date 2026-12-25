@@ -116,10 +116,10 @@ export function NoteGenerationForm({
   const [lookupFailed, setLookupFailed] = useState(false);
   const patientId = selectedPatient === undefined ? initialPatientId : selectedPatient?.id;
   const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
-  const [visitDate, setVisitDate] = useState(() => {
-    const now = new Date();
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-  });
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  const [visitDate, setVisitDate] = useState(today);
+  const validVisitDate = visitDate.length === 10 && visitDate >= '0001-01-01' && visitDate <= today;
   const [noteType, setNoteType] = useState<NoteType>('daily_note');
   const [modality, setModality] = useState<'in_person' | 'telehealth'>('in_person');
   const [duration, setDuration] = useState<string>('');
@@ -226,7 +226,7 @@ export function NoteGenerationForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!visitDate || picker || (selectedPatient?.context && patientContext.trim())) return;
+    if (!validVisitDate || picker || (selectedPatient?.context && patientContext.trim())) return;
     setErrorCode(null);
     setFieldErrors(null);
     const generation = ++generationRef.current;
@@ -521,15 +521,17 @@ export function NoteGenerationForm({
                   id="visitDate"
                   type="date"
                   required
+                  min="0001-01-01"
+                  max={hydrated ? today : undefined}
                   value={hydrated ? visitDate : ''}
                   onChange={event => setVisitDate(event.target.value)}
                   disabled={!hydrated || isPending}
-                  aria-invalid={!visitDate}
+                  aria-invalid={!validVisitDate}
                   aria-describedby="visit-date-error"
                   className="input-field min-w-0 w-full px-3 py-2.5 text-fn-base"
                 />
                 <p id="visit-date-error" aria-live="assertive" className="text-sm text-fn-error">
-                  {!visitDate && 'Enter the visit date.'}
+                  {!validVisitDate && (visitDate ? 'Enter a visit date on or before today.' : 'Enter the visit date.')}
                 </p>
               </div>
             </div>
@@ -608,7 +610,7 @@ export function NoteGenerationForm({
               </p>
               <Button
                 type="submit"
-                disabled={!visitDate || isPending || !!picker || !!(selectedPatient?.context && patientContext.trim())}
+                disabled={!validVisitDate || isPending || !!picker || !!(selectedPatient?.context && patientContext.trim())}
                 loading={isPending}
                 aria-busy={isPending}
                 className="w-full md:w-auto"

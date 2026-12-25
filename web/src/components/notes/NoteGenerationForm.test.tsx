@@ -582,6 +582,10 @@ describe('NoteGenerationForm', () => {
     expect(screen.getByRole('button', { name: 'Generate Professional Note' })).toBeDisabled();
     await user.type(dateInput, '2024-02-29');
     expect(dateInput).toHaveValue('2024-02-29');
+    await user.clear(dateInput);
+    await user.type(dateInput, '2205-03-01');
+    expect(screen.getByText('Enter a visit date on or before today.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Generate Professional Note' })).toBeDisabled();
   });
 
   it('renders patient selector as readonly when no patient selected (Plan 04-03)', () => {

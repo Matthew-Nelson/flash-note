@@ -50,7 +50,7 @@ describe('NoteRow', () => {
 
   it('shows the calendar visit date separately from the creation date', () => {
     renderInTable(<NoteRow note={note({ visitDate: '2026-04-17' })} />);
-    expect(screen.getByText('Visit 2026-04-17')).toBeVisible();
+    expect(screen.getByText('Visit 4/17/2026')).toBeVisible();
     expect(screen.getByRole('link', { name: /Created.*2026/ })).toBeVisible();
   });
 
