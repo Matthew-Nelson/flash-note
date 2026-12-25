@@ -1,8 +1,6 @@
 # FlashNote
 
-AI-powered SOAP note generation for Physical Therapists. Built to HIPAA
-technical-safeguard requirements and architected to run entirely on Google Cloud
-Run, so the whole stack sits under a single Business Associate Agreement.
+AI-powered SOAP note generation for Physical Therapists. Built as a portfolio project with a Next.js app designed to run on Google Cloud Run.
 
 > **Not for clinical use.** This is a personal engineering project. It has not been
 > deployed, assessed for HIPAA compliance by a third party, or cleared for use with
@@ -11,7 +9,7 @@ Run, so the whole stack sits under a single Business Associate Agreement.
 
 ## What It Is
 
-FlashNote is a web application that helps Physical Therapists generate complete, insurance-compliant SOAP notes from shorthand input. Therapists enter abbreviated clinical notes, and the AI expands them into structured documentation.
+FlashNote helps physical therapists turn shorthand into structured SOAP drafts for review. The next milestone is an invite-only evaluation with physical therapists and time-limited recruiter demos, using fictional cases. See the [roadmap](./docs/ROADMAP.md#private-evaluation).
 
 Single Next.js 16 application with an integrated server-side backend — no separate API server or browser extension.
 
@@ -25,7 +23,7 @@ Single Next.js 16 application with an integrated server-side backend — no sepa
 | Auth | Cookie-based sessions (opaque tokens, bcryptjs) |
 | Validation | Zod |
 | Rate Limiting | Upstash Redis (`@upstash/ratelimit`) |
-| LLM | Google Gemini 2.5 Flash via Vertex AI |
+| LLM | Google Gemini via Vertex AI (model update planned before the evaluation) |
 | Payments | Stripe |
 | Styling | Tailwind CSS |
 | Logging | Pino (structured, GCP Cloud Logging format) |

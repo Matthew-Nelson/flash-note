@@ -6,7 +6,7 @@ Engineering rules, architecture decisions, and conventions live in [CLAUDE.md](.
 |---|---|
 | [ROADMAP.md](./ROADMAP.md) | **Start here.** Current state, what's next, and the status of all technical work. |
 | [BUGS.md](./BUGS.md) | Open and suspected bugs. This is the only bug list. |
-| [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) | Gates for the deferred deployment: infra, staging verification, ops, payments, legal. |
+| [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) | Gates for broader release, payments, and real patient data. |
 | [STRIPE.md](./STRIPE.md) | Billing reference: webhook events, subscription gating, local webhook testing, env vars. |
 | [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) | Design tokens and visual rules. The source of truth is `web/design-system/`. |
 | [COMPONENT_PATTERNS.md](./COMPONENT_PATTERNS.md) | Markup and accessibility patterns for common components. |
