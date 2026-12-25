@@ -30,13 +30,7 @@ export function PatientInfoCard({ patient }: PatientInfoCardProps): React.ReactE
 
   const [firstName, setFirstName] = useState(patient.firstName);
   const [lastName, setLastName] = useState(patient.lastName);
-  const [dob, setDob] = useState(
-    patient.dateOfBirth instanceof Date
-      ? patient.dateOfBirth.toISOString().slice(0, 10)
-      : patient.dateOfBirth
-        ? String(patient.dateOfBirth).slice(0, 10)
-        : '',
-  );
+  const [dob, setDob] = useState(patient.dateOfBirth ?? '');
   const [pronoun, setPronoun] = useState<Pronoun | ''>(patient.pronoun ?? '');
   const [phone, setPhone] = useState(patient.phone ?? '');
   const [email, setEmail] = useState(patient.email ?? '');
@@ -44,13 +38,7 @@ export function PatientInfoCard({ patient }: PatientInfoCardProps): React.ReactE
   function resetToPatient(): void {
     setFirstName(patient.firstName);
     setLastName(patient.lastName);
-    setDob(
-      patient.dateOfBirth instanceof Date
-        ? patient.dateOfBirth.toISOString().slice(0, 10)
-        : patient.dateOfBirth
-          ? String(patient.dateOfBirth).slice(0, 10)
-          : '',
-    );
+    setDob(patient.dateOfBirth ?? '');
     setPronoun(patient.pronoun ?? '');
     setPhone(patient.phone ?? '');
     setEmail(patient.email ?? '');

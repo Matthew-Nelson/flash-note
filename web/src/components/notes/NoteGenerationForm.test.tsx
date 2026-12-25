@@ -1019,7 +1019,7 @@ describe('linking a patient while writing', () => {
     id: '11111111-1111-1111-1111-111111111111',
     firstName: 'Rory',
     lastName: 'Sample',
-    dateOfBirth: new Date('1984-06-12T12:00:00'),
+    dateOfBirth: '1984-06-12',
     context: 'Saved context from an earlier visit.',
   };
   const details = { success: true, data: patient } as const;

@@ -3,6 +3,7 @@
 import { useConfirmNavigation } from '@/hooks/use-draft-guard';
 import Link from 'next/link';
 
+import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import type { NotePatient } from '@/lib/types';
 
 interface PatientContextPreviewProps {
@@ -42,7 +43,7 @@ export function PatientContextPreview({
       {(!inline || patient.dateOfBirth) && (
         <p className="text-fn-sm text-fn-text-primary mb-1">
           {!inline && `${patient.firstName} ${patient.lastName}`}
-          {patient.dateOfBirth && <span>{!inline && ' · '}DOB {patient.dateOfBirth.toLocaleDateString('en-US')}</span>}
+          {patient.dateOfBirth && <span>{!inline && ' · '}DOB {formatCalendarDate(patient.dateOfBirth)}</span>}
         </p>
       )}
       {patient.context ? (

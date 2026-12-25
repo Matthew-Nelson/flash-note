@@ -245,7 +245,7 @@ export interface PatientRow {
   organization_id: string | null;
   first_name: string;
   last_name: string;
-  date_of_birth: Date | null;
+  date_of_birth: string | null;
   pronoun: string | null;
   phone: string | null;
   email: string | null;

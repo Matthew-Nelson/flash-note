@@ -118,26 +118,17 @@ describe('PatientRow', () => {
     expect(h.refresh).not.toHaveBeenCalled();
   });
 
-  // Year is locale- and timezone-stable for these inputs; the full day is not.
-  it('renders DOB from Date object', () => {
-    const patient = createMockPatient({
-      dateOfBirth: new Date('1980-01-15T00:00:00Z'),
-    });
-    render(rowWrap(<PatientRow patient={patient} />));
-    expect(screen.getByRole('row')).toHaveTextContent('1980');
-  });
-
   it('renders DOB from string value', () => {
     const patient = createMockPatient({
-      dateOfBirth: '1990-06-20' as unknown as Date,
+      dateOfBirth: '1990-06-20',
     });
     render(rowWrap(<PatientRow patient={patient} />));
-    expect(screen.getByRole('row')).toHaveTextContent('1990');
+    expect(screen.getByRole('row')).toHaveTextContent('6/20/1990');
   });
 
   it('renders em dash for invalid DOB', () => {
     const patient = createMockPatient({
-      dateOfBirth: 'not-a-date' as unknown as Date,
+      dateOfBirth: 'not-a-date',
     });
     render(rowWrap(<PatientRow patient={patient} />));
     // Column order: name, DOB, pronoun, added, actions.

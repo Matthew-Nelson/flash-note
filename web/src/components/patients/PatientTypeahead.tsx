@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
+import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import type { PatientMatch } from '@/lib/types';
 
 interface PatientTypeaheadProps {
@@ -342,7 +343,7 @@ export function PatientTypeahead({
               {patient.firstName} {patient.lastName}
               {patient.dateOfBirth && (
                 <span className="ml-auto pl-2 text-sm text-fn-text-secondary">
-                  DOB {patient.dateOfBirth.toLocaleDateString('en-US')}
+                  DOB {formatCalendarDate(patient.dateOfBirth)}
                 </span>
               )}
             </li>

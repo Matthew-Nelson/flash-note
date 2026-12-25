@@ -80,7 +80,7 @@ describe('patients DAL', () => {
       const row = createMockPatientRow({
         first_name: 'Jane',
         last_name: 'Doe',
-        date_of_birth: new Date('1985-03-15'),
+        date_of_birth: '1985-03-15',
         archived_at: null,
       });
       mockDbQuery.mockResolvedValueOnce({ rows: [row] });
@@ -91,7 +91,7 @@ describe('patients DAL', () => {
       );
       expect(patient.firstName).toBe('Jane');
       expect(patient.lastName).toBe('Doe');
-      expect(patient.dateOfBirth).toEqual(new Date('1985-03-15'));
+      expect(patient.dateOfBirth).toEqual('1985-03-15');
       expect(patient.archivedAt).toBeNull();
     });
   });
@@ -397,7 +397,7 @@ describe('patients DAL', () => {
       await updatePatient(userScope, PATIENT_1, {
         firstName: 'Jane',
         lastName: 'Doe',
-        dateOfBirth: new Date('1985-03-15'),
+        dateOfBirth: '1985-03-15',
         pronoun: 'they/them',
         phone: '555-1234',
         email: 'jane@example.com',

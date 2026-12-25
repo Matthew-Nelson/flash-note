@@ -904,7 +904,7 @@ describe('saveNoteAction', () => {
       id: PHI_PATIENT_ID,
       firstName: 'PHI_FIRST_NAME',
       lastName: 'PHI_LAST_NAME',
-      dateOfBirth: new Date('1970-01-01'),
+      dateOfBirth: '1970-01-01',
       context: 'PHI_CTX_VALUE',
     });
 

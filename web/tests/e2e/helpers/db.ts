@@ -101,11 +101,11 @@ export async function findUserByEmail(
 
 export async function createPatient(
   userId: string,
-  patient: { firstName: string; lastName: string },
+  patient: { firstName: string; lastName: string; dateOfBirth?: string },
 ): Promise<{ id: string }> {
   const result = await pool.query<{ id: string }>(
-    'INSERT INTO patients (user_id, first_name, last_name) VALUES ($1, $2, $3) RETURNING id',
-    [userId, patient.firstName, patient.lastName],
+    'INSERT INTO patients (user_id, first_name, last_name, date_of_birth) VALUES ($1, $2, $3, $4) RETURNING id',
+    [userId, patient.firstName, patient.lastName, patient.dateOfBirth ?? null],
   );
   const row = result.rows[0];
   if (!row) throw new Error('createPatient: INSERT returned no row');

@@ -26,7 +26,8 @@ import type { PatientRow } from '@/lib/types/database';
  */
 
 const PATIENT_COLUMNS = `id, user_id, organization_id, first_name, last_name,
-                         date_of_birth, pronoun, phone, email, context,
+                         to_char(date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
+                         pronoun, phone, email, context,
                          archived_at, created_at, updated_at`;
 
 type QueryExecutor = Pick<pg.PoolClient, 'query'> | typeof db;
@@ -79,7 +80,7 @@ function scopeWhereClause(
 export interface CreatePatientDalInput {
   firstName: string;
   lastName: string;
-  dateOfBirth?: Date | string | null;
+  dateOfBirth?: string | null;
   pronoun?: Pronoun | null;
   phone?: string | null;
   email?: string | null;
@@ -212,7 +213,7 @@ export async function findPatientsByScope(
 export interface UpdatePatientDalInput {
   firstName?: string;
   lastName?: string;
-  dateOfBirth?: Date | string | null;
+  dateOfBirth?: string | null;
   pronoun?: Pronoun | null;
   phone?: string | null;
   email?: string | null;

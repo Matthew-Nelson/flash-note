@@ -5,18 +5,12 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ConfirmDialog } from '@/components/ui';
 import { archivePatientAction } from '@/actions/patients';
+import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import type { Patient } from '@/lib/types';
 import { mapPatientError } from './error-messages';
 
 interface PatientRowProps {
   patient: Patient;
-}
-
-function formatDob(dob: Patient['dateOfBirth']): string {
-  if (!dob) return '—';
-  const d = dob instanceof Date ? dob : new Date(dob);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-US');
 }
 
 function formatAdded(date: Date): string {
@@ -62,7 +56,7 @@ export function PatientRow({ patient }: PatientRowProps): React.ReactElement {
         </Link>
       </td>
       <td className="px-3 py-3 text-fn-base text-fn-text-secondary tabular-nums">
-        {formatDob(patient.dateOfBirth)}
+        {patient.dateOfBirth ? formatCalendarDate(patient.dateOfBirth) : '—'}
       </td>
       <td className="px-3 py-3 text-fn-base text-fn-text-secondary">
         {patient.pronoun ?? '—'}

@@ -87,7 +87,7 @@ export interface Patient {
   organizationId: string | null;
   firstName: string;
   lastName: string;
-  dateOfBirth: Date | null;
+  dateOfBirth: string | null;
   pronoun: Pronoun | null;
   phone: string | null;
   email: string | null;
