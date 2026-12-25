@@ -405,8 +405,8 @@ async function authorizePatientLookup() {
   return { userId: session.userId } as const;
 }
 
-export async function searchNotePatients(query: string): Promise<ActionResult<PatientMatch[]>> {
-  const parsed = z.string().trim().min(2).max(100).safeParse(query);
+export async function searchNotePatients(form: FormData): Promise<ActionResult<PatientMatch[]>> {
+  const parsed = z.string().trim().min(2).max(100).safeParse(form instanceof FormData && form.get('query'));
   if (!parsed.success) return { success: false, error: 'validation_error' };
   const auth = await authorizePatientLookup();
   if (auth.error) return { success: false, error: auth.error };
@@ -426,8 +426,8 @@ export async function searchNotePatients(query: string): Promise<ActionResult<Pa
   };
 }
 
-export async function loadNotePatient(id: string): Promise<ActionResult<NotePatient>> {
-  const parsed = patientIdSchema.safeParse(id);
+export async function loadNotePatient(form: FormData): Promise<ActionResult<NotePatient>> {
+  const parsed = patientIdSchema.safeParse(form instanceof FormData && form.get('id'));
   if (!parsed.success) return { success: false, error: 'validation_error' };
   const auth = await authorizePatientLookup();
   if (auth.error) return { success: false, error: auth.error };

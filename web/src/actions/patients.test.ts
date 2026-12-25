@@ -713,12 +713,12 @@ describe('M-6: transactional DAL + audit share the same PoolClient', () => {
 
 describe('note patient lookup', () => {
   it('rejects invalid input before querying and requires verified access', async () => {
-    expect(await searchNotePatients(' ')).toEqual({ success: false, error: 'validation_error' });
-    expect(await loadNotePatient('bad')).toEqual({ success: false, error: 'validation_error' });
+    expect(await searchNotePatients(toFormData({ query: ' ' }))).toEqual({ success: false, error: 'validation_error' });
+    expect(await loadNotePatient(toFormData({ id: 'bad' }))).toEqual({ success: false, error: 'validation_error' });
     expect(h.getSession).not.toHaveBeenCalled();
     h.getSession.mockResolvedValueOnce(null).mockResolvedValueOnce(validSession({ emailVerified: false }));
-    expect((await searchNotePatients('name')).success).toBe(false);
-    expect((await loadNotePatient(PATIENT_ID)).success).toBe(false);
+    expect((await searchNotePatients(toFormData({ query: 'name' }))).success).toBe(false);
+    expect((await loadNotePatient(toFormData({ id: PATIENT_ID }))).success).toBe(false);
     expect(h.findPatientsByScope).not.toHaveBeenCalled();
     expect(h.findPatientById).not.toHaveBeenCalled();
   });
@@ -726,7 +726,7 @@ describe('note patient lookup', () => {
   it('limits lookup results to identifiers and audits without search text or context', async () => {
     const patient = createMockPatient({ id: PATIENT_ID, context: 'private context' });
     h.findPatientsByScope.mockResolvedValue({ patients: [patient] });
-    const result = await searchNotePatients('private query');
+    const result = await searchNotePatients(toFormData({ query: 'private query' }));
     expect(h.findPatientsByScope).toHaveBeenCalledWith({ type: 'user', userId: USER_ID }, { search: 'private query', limit: 10 });
     expect(result).toEqual({ success: true, data: [{
       id: PATIENT_ID, firstName: patient.firstName, lastName: patient.lastName, dateOfBirth: null,
@@ -738,7 +738,7 @@ describe('note patient lookup', () => {
 
   it('audits denied selection and returns only the generic missing patient code', async () => {
     h.findPatientById.mockResolvedValue(null);
-    expect(await loadNotePatient(PATIENT_ID)).toEqual({ success: false, error: 'patient_not_found' });
+    expect(await loadNotePatient(toFormData({ id: PATIENT_ID }))).toEqual({ success: false, error: 'patient_not_found' });
     expect(h.findPatientById).toHaveBeenCalledWith({ type: 'user', userId: USER_ID }, PATIENT_ID);
     expect(h.auditLog).toHaveBeenCalledWith(expect.objectContaining({ status: 'FAILURE' }));
   });

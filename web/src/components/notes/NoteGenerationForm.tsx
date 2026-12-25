@@ -94,7 +94,9 @@ export interface NoteGenerationFormProps {
 }
 
 async function searchPatients(query: string, signal: AbortSignal) {
-  const result = await searchNotePatients(query);
+  const form = new FormData();
+  form.set('query', query);
+  const result = await searchNotePatients(form);
   if (signal.aborted) return [];
   if (!result.success) throw new Error('Patient search unavailable');
   return result.data;
@@ -191,7 +193,9 @@ export function NoteGenerationForm({
     setPicker('loading');
     setLookupFailed(false);
     try {
-      const result = await loadNotePatient(id);
+      const form = new FormData();
+      form.set('id', id);
+      const result = await loadNotePatient(form);
       if (generation !== generationRef.current) return;
       if (result.success) {
         setSelectedPatient(result.data);
