@@ -141,7 +141,7 @@ The [launch checklist](./LAUNCH_CHECKLIST.md) records requirements for any futur
 
 ## Ideas (not scheduled)
 
-OAuth/social login, treatment-plan generation, a custom template builder UI, and conversational or review modes. Earlier research for these is in the [historical docs](#history).
+OAuth/social login, treatment-plan generation, a custom template builder UI, conversational or review modes, rating a generated note (a quick score and an optional comment, treated as PHI), and Mermaid diagrams of the database schema and auth flow in the docs. Earlier research for these is in the [historical docs](#history).
 
 API-as-a-service is not planned. Pursuing it would require extracting a standalone API server (see the ADR in CLAUDE.md).
 
