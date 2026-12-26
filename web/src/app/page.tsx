@@ -1,8 +1,24 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MarketingNav } from '@/components/MarketingNav';
 import { Footer } from '@/components/Footer';
 import { Movement } from '@/components/Movement';
 import { config } from '@/server/db/config';
+
+export const metadata: Metadata = {
+  openGraph: {
+    title: 'FlashNote | SOAP notes for physical therapists',
+    description: 'Turn session shorthand into a structured SOAP draft you can review and edit.',
+    type: 'website',
+    images: [{
+      url: '/share.png',
+      width: 1200,
+      height: 630,
+      alt: 'FlashNote Three Frames wordmark and SOAP drafts for physical therapists',
+    }],
+  },
+  twitter: { card: 'summary_large_image' },
+};
 
 export default function Home() {
   return (
