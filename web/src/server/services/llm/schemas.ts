@@ -163,26 +163,25 @@ export const PTNoteOutputSchema = z.object({
   subjective: z
     .string()
     .describe(
-      'Patient-reported symptoms, pain levels (0-10), functional limitations, ' +
-      'home exercise program compliance, and changes since last visit',
+      'What the clinician recorded of patient-reported symptoms, pain levels (0-10), ' +
+      'functional limitations, home exercise program compliance, and changes since last visit',
     ),
   objective: z
     .string()
     .describe(
-      'Measurable clinical findings (ROM in degrees, strength MMT grades, special tests, ' +
-      'gait analysis) AND interventions performed with time, technique, and skilled language ' +
-      'that supports medical necessity',
+      'Recorded clinical findings (ROM in degrees, strength MMT grades, special tests, ' +
+      'gait analysis) AND interventions performed, with time and technique where stated',
     ),
   assessment: z
     .string()
     .describe(
-      'Clinical interpretation of findings, progress toward established goals, ' +
-      'treatment effectiveness, barriers to progress, and justification for skilled care',
+      'Summary of documented findings and response to treatment. Diagnosis, progress, prognosis, ' +
+      'barriers, and justification for skilled care ONLY if the clinician stated them',
     ),
   plan: z
     .string()
     .describe(
-      'Treatment plan for next visit, frequency/duration recommendations, ' +
+      'Plan as the clinician stated it: next visit, frequency/duration, ' +
       'home exercise program updates, patient education, and short-term goals',
     ),
 
@@ -194,7 +193,7 @@ export const PTNoteOutputSchema = z.object({
 
   // Goals tracking (when PT mentions progress toward goals)
   goals: GoalsTrackingSchema.optional().describe(
-    'Goal status tracking when progress toward goals is mentioned in the quick notes',
+    'Goal status tracking, ONLY when the clinician states a goal and says how it is going',
   ),
 
   // Alerts for the therapist
@@ -214,7 +213,8 @@ export const PTNoteOutputSchema = z.object({
       'Areas where the clinician input was ambiguous and the model made an interpretation choice. ' +
       'Examples: "Interpreted \'ther ex\' as \'therapeutic exercise\' (not therapy extension)", ' +
       '"ROM mentioned without specifying joint - used general language", ' +
-      '"Unclear if \'15 min\' applies to manual therapy or total session". ' +
+      '"Unclear if \'15 min\' applies to manual therapy or total session", ' +
+      '"No clinical assessment was provided". ' +
       'Flag these for clinician review. Only include genuinely ambiguous items. ' +
       'Do NOT flag routine shorthand expansion (e.g., "HEP" to "home exercise program").',
     ),

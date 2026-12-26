@@ -24,27 +24,27 @@ import { wrapWithDelimiters } from '@/server/lib/prompt-sanitization';
  * instructions are cross-template (they apply to any template, not just SOAP).
  */
 export const NOTE_TYPE_INSTRUCTIONS: Record<NoteType, string> = {
-  daily_note: `This is a daily treatment note for an ongoing patient. Focus on:
+  daily_note: `This is a daily treatment note for an ongoing patient. Where documented, cover:
 - Today's presentation vs previous visits
 - Treatment provided today
 - Response to treatment
 - Plan for next visit`,
 
-  initial_eval: `This is an initial evaluation note for a new patient. Include:
+  initial_eval: `This is an initial evaluation note for a new patient. Where documented, cover:
 - Comprehensive history and presentation
 - Baseline measurements
 - Assessment of impairments and functional limitations
 - Established goals (short-term and long-term)
 - Plan of care with frequency and duration`,
 
-  progress_note: `This is a progress note (typically every 10 visits or 30 days). Include:
+  progress_note: `This is a progress note (typically every 10 visits or 30 days). Where documented, cover:
 - Summary of progress since evaluation or last progress note
 - Current status vs initial presentation
 - Goal achievement status
 - Justification for continued skilled care
 - Updated plan of care if needed`,
 
-  discharge: `This is a discharge summary. Include:
+  discharge: `This is a discharge summary. Where documented, cover:
 - Summary of episode of care
 - Initial vs discharge status comparison
 - Goals achieved and not achieved

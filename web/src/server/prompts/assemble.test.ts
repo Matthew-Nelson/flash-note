@@ -315,6 +315,13 @@ describe('getSystemPrompt', () => {
     expect(s).not.toContain('### PLAN Section');
   });
 
+  it('requires support for every statement and no longer asks for medical necessity', () => {
+    const s = getSystemPrompt();
+    expect(s).toContain('Every statement must be supported');
+    expect(s).toContain('Never add a diagnosis, prognosis, progress, goals, compliance');
+    expect(s).not.toContain('Ensure documentation supports medical necessity');
+  });
+
   it('keeps anti-hallucination meta-rules in code', () => {
     const s = getSystemPrompt();
     expect(s).toMatch(/NEVER hallucinate|NEVER HALLUCINATE/);
