@@ -219,7 +219,7 @@ Not transactional (fire-and-forget `auditService.log`):
 
 ## Implementation Status
 
-Core audit logging is implemented (`web/src/server/services/audit.ts`, tests in `web/src/server/services/audit.test.ts`). Immutability protections are in place (database triggers in `001_initial_schema.sql`). Remaining work (retention, log viewing and export) is not implemented; see [ROADMAP.md](../ROADMAP.md) for tracking.
+Core audit logging is implemented (`web/src/server/services/audit.ts`, tests in `web/src/server/services/audit.test.ts`). Immutability protections are in place (database triggers in `001_initial_schema.sql`). The [launch checklist](../LAUNCH_CHECKLIST.md#operations) records the retention gate. Use [GitHub Issues](https://github.com/Matthew-Nelson/flash-note/issues) to track work on retention, log viewing, or export.
 
 ---
 

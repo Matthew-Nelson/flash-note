@@ -93,7 +93,8 @@ infra/              # Terraform for Google Cloud
 
 ## Documentation
 
-- [docs/ROADMAP.md](./docs/ROADMAP.md): current state and what's next
+- [Roadmap](./docs/ROADMAP.md) for project direction and pilot priorities
+- [GitHub Issues](https://github.com/Matthew-Nelson/flash-note/issues) for actionable work
 - [docs/README.md](./docs/README.md): index of the remaining docs
 
 ## Engineering Guide
