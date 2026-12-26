@@ -111,6 +111,18 @@ describe('LoginPage', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it('tells a verified credential holder when pilot access has ended', async () => {
+    vi.mocked(loginAction).mockResolvedValueOnce({ success: false, error: 'pilot_access_ended' });
+    const user = userEvent.setup();
+    render(<LoginPage />);
+    await user.type(screen.getByLabelText('Email address'), 'test@example.com');
+    await user.type(screen.getByLabelText('Password'), 'Password1');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByText('Your pilot access has ended. Contact the person who invited you.')).toBeVisible();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it('shows curated error for rate_limit_exceeded', async () => {
     vi.mocked(loginAction).mockResolvedValueOnce({
       success: false,

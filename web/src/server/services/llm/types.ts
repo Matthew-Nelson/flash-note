@@ -22,6 +22,7 @@ export interface LLMRequestConfig {
   maxTokens: number;
   temperature: number;
   timeoutMs: number;
+  beforeAttempt?: () => Promise<void>;
 }
 
 // Retry configuration

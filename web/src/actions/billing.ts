@@ -38,6 +38,7 @@ const checkoutSchema = z.object({
 export async function createCheckoutAction(
   formData: FormData
 ): Promise<ActionResult<{ checkoutUrl: string }>> {
+  if (config.PILOT_MODE) return { success: false, error: 'billing_disabled' };
   const session = await getSession();
   if (!session) return { success: false, error: 'unauthenticated' };
   if (!session.emailVerified) return { success: false, error: 'email_not_verified' };
@@ -73,6 +74,7 @@ export async function createCheckoutAction(
  * Returns the portal URL for client-side redirect.
  */
 export async function createPortalAction(): Promise<ActionResult<{ portalUrl: string }>> {
+  if (config.PILOT_MODE) return { success: false, error: 'billing_disabled' };
   const session = await getSession();
   if (!session) return { success: false, error: 'unauthenticated' };
   if (!session.emailVerified) return { success: false, error: 'email_not_verified' };

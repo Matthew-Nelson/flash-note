@@ -51,6 +51,9 @@ jobs:
         run: pnpm build
         working-directory: ./web
 
+      - name: Build release container
+        run: docker build --platform linux/amd64 --tag flashnote-ci .
+
       - name: Coverage summary
         if: always()
         run: |

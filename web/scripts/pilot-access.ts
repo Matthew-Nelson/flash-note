@@ -1,0 +1,69 @@
+/* eslint-disable no-console -- operator-facing CLI */
+import { open, unlink } from 'node:fs/promises';
+import { z } from 'zod';
+
+const operatorId = z.guid();
+const command = z.union([
+  z.tuple([z.literal('issue'), operatorId, z.enum(['pt', 'recruiter']), z.email().max(255), z.string().min(1)]),
+  z.tuple([z.literal('revoke'), operatorId, z.email().max(255)]),
+  z.tuple([z.enum(['disable', 'enable']), operatorId, z.guid()]),
+  z.tuple([z.enum(['pause', 'resume', 'reset']), operatorId]),
+  z.tuple([z.literal('status')]),
+]).safeParse(process.argv.slice(2));
+
+async function main() {
+  if (!command.success) {
+    console.error('Usage: pilot-access issue <operator-id> <pt|recruiter> <email> <new-private-file>');
+    console.error('       pilot-access revoke <operator-id> <invited-email>');
+    console.error('       pilot-access <disable|enable> <operator-id> <user-id>');
+    console.error('       pilot-access <pause|resume|reset> <operator-id>');
+    console.error('       pilot-access status');
+    process.exitCode = 1;
+    return;
+  }
+
+  const { db } = await import('../src/server/db');
+  try {
+    const { issuePilotInvite, revokePilotInvites, setPilotAccessDisabled } = await import('../src/server/dal/pilot-access');
+    const [action] = command.data;
+    if (action === 'issue') {
+      const [, actor, role, email, output] = command.data;
+      const file = await open(output, 'wx', 0o600);
+      let inviteIssued = false;
+      try {
+        const code = await issuePilotInvite(actor, email, role);
+        inviteIssued = true;
+        await file.writeFile(code + '\n');
+      } finally {
+        await file.close().finally(async () => {
+          if (!inviteIssued) await unlink(output);
+        });
+      }
+      console.log('Pilot invite written to the private output file.');
+    } else if (action === 'revoke') {
+      const [, actor, email] = command.data;
+      console.log(`Unredeemed pilot invites revoked: ${await revokePilotInvites(actor, email)}`);
+    } else if (action === 'disable' || action === 'enable') {
+      const [, actor, target] = command.data;
+      const changed = await setPilotAccessDisabled(actor, target, action === 'disable');
+      console.log(changed ? 'Pilot access updated.' : 'No matching pilot access required an update.');
+    } else {
+      const { getPilotGenerationStatus, updatePilotGeneration } = await import('../src/server/dal/pilot-generation');
+      if (action !== 'status') {
+        const [, actor] = command.data;
+        await updatePilotGeneration(actor, action);
+      }
+      console.log(await getPilotGenerationStatus());
+    }
+  } finally {
+    await db.end();
+  }
+}
+
+void main().catch((error: unknown) => {
+  const code = error instanceof Error && 'code' in error ? error.code : undefined;
+  const safeCode = typeof code === 'string' && /^(?:[0-9A-Z]{5}|E[A-Z0-9_]{1,30})$/.test(code) ? code : undefined;
+  const hint = safeCode === '23503' ? ' Verify the operator ID exists in this database.' : '';
+  console.error(`Pilot access command failed${safeCode ? ` (${safeCode})` : ''}.${hint}`);
+  process.exitCode = 1;
+});

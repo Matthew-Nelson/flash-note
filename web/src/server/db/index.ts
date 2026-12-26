@@ -62,6 +62,11 @@ export function buildPoolConfig(): pg.PoolConfig {
   // or `?application_name=x?sslmode=require`.
   const parsed = parseConnectionString(url);
   const host = parsed.host ?? '';
+  // Neon's transaction pool ignores the startup timeout. The pilot checks
+  // the server-side role setting through its database health check.
+  if (config.PILOT_MODE && /^[^.]+-pooler\..+\.neon\.tech$/.test(host)) {
+    delete base.statement_timeout;
+  }
   const isProxyTunnel =
     host === '127.0.0.1' ||
     host === 'localhost' ||

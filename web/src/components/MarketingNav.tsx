@@ -6,9 +6,10 @@ import { BetaBadge } from './BetaBadge';
 
 interface MarketingNavProps {
   showDashboardLink?: boolean;
+  showPricing?: boolean;
 }
 
-export function MarketingNav({ showDashboardLink = false }: MarketingNavProps) {
+export function MarketingNav({ showDashboardLink = false, showPricing = true }: MarketingNavProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   // Escape key closes mobile drawer
@@ -39,12 +40,14 @@ export function MarketingNav({ showDashboardLink = false }: MarketingNavProps) {
 
         {/* Desktop nav — hidden on mobile */}
         <div className="hidden md:flex items-center space-x-6">
-          <Link
-            href="/pricing"
-            className="inline-flex items-center min-h-[44px] text-fn-text-secondary hover:text-fn-text-primary transition-colors"
-          >
-            Pricing
-          </Link>
+          {showPricing && (
+            <Link
+              href="/pricing"
+              className="inline-flex items-center min-h-[44px] text-fn-text-secondary hover:text-fn-text-primary transition-colors"
+            >
+              Pricing
+            </Link>
+          )}
           {showDashboardLink ? (
             <Link
               href="/dashboard"
@@ -111,13 +114,15 @@ export function MarketingNav({ showDashboardLink = false }: MarketingNavProps) {
           </button>
 
           <div className="mt-6 space-y-4">
-            <Link
-              href="/pricing"
-              onClick={() => setIsOpen(false)}
-              className="block min-h-[44px] flex items-center text-fn-text-secondary hover:text-fn-text-primary transition-colors py-2"
-            >
-              Pricing
-            </Link>
+            {showPricing && (
+              <Link
+                href="/pricing"
+                onClick={() => setIsOpen(false)}
+                className="block min-h-[44px] flex items-center text-fn-text-secondary hover:text-fn-text-primary transition-colors py-2"
+              >
+                Pricing
+              </Link>
+            )}
             {showDashboardLink ? (
               <Link
                 href="/dashboard"

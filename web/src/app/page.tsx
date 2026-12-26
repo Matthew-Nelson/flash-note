@@ -2,11 +2,12 @@ import Link from 'next/link';
 import { MarketingNav } from '@/components/MarketingNav';
 import { Footer } from '@/components/Footer';
 import { Movement } from '@/components/Movement';
+import { config } from '@/server/db/config';
 
 export default function Home() {
   return (
     <>
-      <MarketingNav />
+      <MarketingNav showPricing={!config.PILOT_MODE} />
       <main id="main-content" tabIndex={-1}>
         <section className="mx-auto max-w-7xl px-6 py-10 lg:py-20 grid lg:grid-cols-2 gap-12 items-center">
           <div>
@@ -19,13 +20,17 @@ export default function Home() {
             </p>
             <div className="flex flex-wrap items-center gap-6 mt-8">
               <Link href="/signup" className="btn-primary px-6 py-3">
-                Start Free Trial <span aria-hidden="true" className="ml-3">↗</span>
+                {config.PILOT_MODE ? 'Use Your Invite' : 'Start Free Trial'} <span aria-hidden="true" className="ml-3">↗</span>
               </Link>
               <Link href="#demo" className="py-3 font-semibold underline underline-offset-4">
                 See Demo
               </Link>
             </div>
-            <p className="mt-4 text-sm text-fn-text-secondary">14 days free. No credit card required.</p>
+            <p className="mt-4 text-sm text-fn-text-secondary">
+              {config.PILOT_MODE
+                ? 'Invite-only evaluation. Use fictional cases only.'
+                : '14 days free. No credit card required.'}
+            </p>
           </div>
           <figure className="relative overflow-hidden bg-fn-sidebar-bg text-white rounded-fn-lg px-5 sm:px-12 py-10 sm:py-14">
             <div className="absolute -right-1/4 -top-16 sm:-top-32 w-[85%] text-[#bcde99]"><Movement /></div>
@@ -78,13 +83,15 @@ export default function Home() {
             </div>
           </div>
         </section>
-        <section className="max-w-7xl mx-auto px-6 py-16 flex flex-wrap items-center justify-between gap-8">
-          <div>
-            <h2 className="display-type text-4xl sm:text-5xl">Simple, Affordable Pricing</h2>
-            <p className="mt-4 text-fn-text-secondary">$29/month for unlimited SOAP notes on the monthly plan.</p>
-          </div>
-          <Link href="/pricing" className="btn-secondary px-6 py-3">Compare plans <span aria-hidden="true">↗</span></Link>
-        </section>
+        {!config.PILOT_MODE && (
+          <section className="max-w-7xl mx-auto px-6 py-16 flex flex-wrap items-center justify-between gap-8">
+            <div>
+              <h2 className="display-type text-4xl sm:text-5xl">Simple, Affordable Pricing</h2>
+              <p className="mt-4 text-fn-text-secondary">$29/month for unlimited SOAP notes on the monthly plan.</p>
+            </div>
+            <Link href="/pricing" className="btn-secondary px-6 py-3">Compare plans <span aria-hidden="true">↗</span></Link>
+          </section>
+        )}
       </main>
       <Footer />
     </>

@@ -14,6 +14,7 @@ import { logger } from '@/server/lib/logger';
  * Returns: { deleted: number } on success.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  if (config.PILOT_MODE) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const authHeader = request.headers.get('authorization');
   const expectedSecret = config.CLEANUP_SECRET;
 

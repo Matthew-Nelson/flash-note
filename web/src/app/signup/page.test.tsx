@@ -7,6 +7,9 @@ import { registerAction } from '@/actions/auth';
 import type { ActionResult } from '@/lib/types/actions';
 import type { SanitizedUser } from '@/server/services/auth';
 
+const mockConfig = vi.hoisted(() => ({ PILOT_MODE: false }));
+vi.mock('@/server/db/config', () => ({ config: mockConfig }));
+
 vi.mock('@/actions/auth', () => ({
   registerAction: vi.fn(),
   logoutAction: vi.fn(),
@@ -16,6 +19,16 @@ vi.mock('@/actions/auth', () => ({
 const mockPush = vi.fn();
 
 describe('SignupPage', () => {
+  it.each([
+    [false, 'Start your 14-day free trial'],
+    [true, 'Use your invited email address and code for 7 days of pilot access'],
+  ])('describes the access a new account gets (pilot=%s)', (pilotMode, subtitle) => {
+    mockConfig.PILOT_MODE = pilotMode;
+    render(<SignupPage />);
+    expect(screen.getByText(subtitle)).toBeInTheDocument();
+    mockConfig.PILOT_MODE = false;
+  });
+
   beforeEach(() => {
     vi.mocked(useRouter).mockReturnValue({
       push: mockPush,

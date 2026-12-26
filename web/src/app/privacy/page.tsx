@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { MarketingNav } from '@/components/MarketingNav';
 import { Footer } from '@/components/Footer';
+import { config } from '@/server/db/config';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | FlashNote',
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 export default function PrivacyPolicyPage() {
   return (
     <div className="min-h-screen bg-fn-bg-primary">
-      <MarketingNav />
+      <MarketingNav showPricing={!config.PILOT_MODE} />
 
       {/* Content */}
       <main id="main-content" tabIndex={-1} className="container mx-auto px-6 py-12 leading-relaxed">

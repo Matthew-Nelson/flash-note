@@ -4,9 +4,10 @@ import bcrypt from 'bcryptjs';
 
 import { getPoolClient } from '@/server/db';
 import { logger } from '@/server/lib/logger';
-import { BCRYPT_ROUNDS, LEGAL_DOCUMENT_VERSIONS } from '@/server/db/config';
+import { BCRYPT_ROUNDS, config, LEGAL_DOCUMENT_VERSIONS } from '@/server/db/config';
 import { findUserByEmail, createUserWithClient, updatePassword, resetLockout, updateUserOrganization, markEmailVerified } from '@/server/dal/users';
-import { createSession, deleteSessionsByUserId } from '@/server/dal/sessions';
+import { createSession, deleteSessionsByUserId, SessionAccessDeniedError } from '@/server/dal/sessions';
+import { redeemPilotAccess } from '@/server/dal/pilot-access';
 import { recordLegalAcceptances } from '@/server/dal/legal-acceptances';
 import { findByCodeForUpdate, markCodeAsUsed, validateCodeRedeemable } from '@/server/dal/invite-codes';
 import { findOrganizationByIdForUpdate } from '@/server/dal/organizations';
@@ -60,6 +61,7 @@ interface RegisterContext extends SessionContext {
  * - Fail-secure: lockout check errors → deny access
  * - Fail-soft: lockout reset errors → allow login (user has valid credentials)
  * - Same error for invalid credentials and locked account (no lockout reveal)
+ * - Every failure returned from here writes exactly one LOGIN_FAILED audit row
  */
 export async function login(
   email: string,
@@ -67,6 +69,14 @@ export async function login(
   context: SessionContext
 ): Promise<LoginResult> {
   const user = await findUserByEmail(email);
+  const auditFailure = (reason?: string) => auditService.log({
+    userId: user?.id ?? null,
+    action: AuditAction.LOGIN_FAILED,
+    status: 'FAILURE',
+    metadata: { emailProvided: true, ...(reason && { reason }) }, // H-4: never log the email
+    ipAddress: context.ipAddress,
+    userAgent: context.userAgent,
+  });
 
   // Timing-safe: always compare, even when user doesn't exist
   const hashToCompare = user?.passwordHash ?? DUMMY_HASH;
@@ -82,6 +92,7 @@ export async function login(
     } catch (error) {
       logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_record_failed', audit: true }, 'Lockout service error during failed attempt recording');
     }
+    await auditFailure();
     return { success: false, error: 'invalid_credentials' };
   }
 
@@ -92,21 +103,12 @@ export async function login(
   } catch (error) {
     // Fail-secure: can't check lockout → deny access
     logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_check_failed', audit: true }, 'Lockout service error during status check');
+    await auditFailure('lockout_check_failed');
     return { success: false, error: 'invalid_credentials' };
   }
 
   if (lockoutStatus.isLocked) {
-    // HIPAA: Log the authentication attempt for the locked account audit trail.
-    // When a locked account submits the correct password, the normal
-    // recordFailedAttempt path is bypassed. Audit this event separately.
-    await auditService.log({
-      userId: user.id,
-      action: AuditAction.LOGIN_FAILED,
-      status: 'FAILURE',
-      metadata: { reason: 'account_locked', emailProvided: true },
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-    });
+    await auditFailure('account_locked');
     // Don't reveal that the password was correct
     return { success: false, error: 'invalid_credentials' };
   }
@@ -119,7 +121,14 @@ export async function login(
   }
 
   // Create session
-  const session = await createSession(user.id, context);
+  let session;
+  try {
+    session = await createSession(user.id, context);
+  } catch (error) {
+    if (!(error instanceof SessionAccessDeniedError)) throw error;
+    await auditFailure('session_access_denied');
+    return { success: false, error: 'pilot_access_ended' };
+  }
 
   logger.info(
     { source: 'service_auth', userId: user.id, emailVerified: user.emailVerified },
@@ -172,10 +181,24 @@ export async function register(
         return { success: false, error: 'invalid_invite_code' };
       }
       const invalidReason = validateCodeRedeemable(validatedCode);
-      if (invalidReason) {
+      const pilotReason = validatedCode.invitedEmail
+        ? (validatedCode.invitedEmail !== email.trim().toLowerCase() ? 'invite_email_mismatch' : null)
+        : (config.PILOT_MODE ? 'pilot_invite_required' : null);
+      if (invalidReason || pilotReason) {
         await client.query('ROLLBACK');
+        await auditService.log({
+          userId: null,
+          action: AuditAction.INVITE_CODE_VALIDATION_FAILED,
+          status: 'FAILURE',
+          metadata: { codeId: validatedCode.id, reason: invalidReason ?? pilotReason },
+          ipAddress: context.ipAddress,
+          userAgent: context.userAgent,
+        });
         return { success: false, error: 'invalid_invite_code' };
       }
+    } else if (config.PILOT_MODE) {
+      await client.query('ROLLBACK');
+      return { success: false, error: 'invalid_invite_code' };
     }
 
     user = await createUserWithClient(client, email, passwordHash);
@@ -216,6 +239,9 @@ export async function register(
     // Mark invite code as used
     if (validatedCode) {
       await markCodeAsUsed(client, validatedCode.id, user.id);
+      if (validatedCode.invitedEmail) {
+        await redeemPilotAccess(client, validatedCode.id, user.id);
+      }
       redeemedCodeId = validatedCode.id;
     }
 

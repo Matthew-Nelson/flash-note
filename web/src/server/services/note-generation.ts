@@ -1,6 +1,8 @@
 import 'server-only';
 
 import { config, isProduction } from '@/server/db/config';
+import { PilotGenerationControlMissing, PilotGenerationDenied, reservePilotAttempt } from '@/server/dal/pilot-generation';
+import { logger } from '@/server/lib/logger';
 import { getSystemPrompt } from '@/server/prompts/system';
 import { assembleUserPrompt } from '@/server/prompts/assemble';
 import { detectSuspiciousPatterns } from '@/server/lib/prompt-sanitization';
@@ -186,7 +188,28 @@ export interface GenerateNoteInput {
  */
 export async function generateNote(
   input: GenerateNoteInput,
+  userId?: string,
 ): Promise<GeneratedNoteResult> {
+  let beforeAttempt: LLMRequestConfig['beforeAttempt'];
+  if (config.PILOT_MODE) {
+    if (!userId) throw new PilotGenerationDenied('pilot_access_required');
+    beforeAttempt = async () => {
+      try {
+        await reservePilotAttempt(userId);
+      } catch (error) {
+        if (error instanceof PilotGenerationDenied) throw error;
+        // Keep raw database diagnostics out of the logs. The code (SQLSTATE or
+        // a Node errno) is enough to tell a timeout from a refused connection.
+        logger.error({
+          source: 'service_note_generation',
+          errorType: error instanceof PilotGenerationControlMissing ? 'pilot_control_missing' : 'pilot_reservation_failed',
+          dbCode: error instanceof Error && 'code' in error ? error.code : undefined,
+          userId,
+        }, 'Pilot generation reservation failed');
+        throw new Error('Pilot generation reservation failed');
+      }
+    };
+  }
   // SECURITY (MEDIUM-005): Detect suspicious patterns for monitoring
   // This is detection-only; we do NOT block requests based on this
   const quickNotesDetection = detectSuspiciousPatterns(input.quickNotes);
@@ -201,6 +224,7 @@ export async function generateNote(
 
   // Mock AI for development/testing (production guard above prevents misuse)
   if (config.USE_MOCK_AI) {
+    await beforeAttempt?.();
     return { ...generateMockNote(input.template, input.quickNotes.length), securityMetadata };
   }
 
@@ -225,6 +249,7 @@ export async function generateNote(
   });
 
   const requestConfig = getRequestConfig();
+  if (beforeAttempt) requestConfig.beforeAttempt = beforeAttempt;
   const result = await provider.generatePTNote(systemPrompt, userPrompt, requestConfig);
   const generationTimeMs = Date.now() - startTime;
 

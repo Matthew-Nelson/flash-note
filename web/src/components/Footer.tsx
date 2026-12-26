@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { config } from '@/server/db/config';
 
 export function Footer() {
   return (
@@ -11,16 +12,18 @@ export function Footer() {
               AI-powered documentation for physical therapists.
             </p>
           </div>
-          <div>
-            <p className="font-semibold text-white mb-4">Product</p>
-            <ul className="space-y-2 text-sm text-fn-sidebar-text">
-              <li>
-                <Link href="/pricing" className="inline-flex items-center min-h-[44px] hover:text-white transition-colors">
-                  Pricing
-                </Link>
-              </li>
-            </ul>
-          </div>
+          {!config.PILOT_MODE && (
+            <div>
+              <p className="font-semibold text-white mb-4">Product</p>
+              <ul className="space-y-2 text-sm text-fn-sidebar-text">
+                <li>
+                  <Link href="/pricing" className="inline-flex items-center min-h-[44px] hover:text-white transition-colors">
+                    Pricing
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          )}
           <div>
             <p className="font-semibold text-white mb-4">Support</p>
             <ul className="space-y-2 text-sm text-fn-sidebar-text">

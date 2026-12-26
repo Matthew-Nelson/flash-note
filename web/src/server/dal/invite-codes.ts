@@ -29,12 +29,13 @@ export interface InviteCode {
   expiresAt: Date;
   isActive: boolean;
   createdAt: Date;
+  invitedEmail?: string;
 }
 
 /**
  * Transform database row (snake_case) to application type (camelCase)
  */
-function rowToInviteCode(row: InviteCodeRow): InviteCode {
+function rowToInviteCode(row: InviteCodeRow & { invited_email?: string | null }): InviteCode {
   return {
     id: row.id,
     code: row.code,
@@ -46,6 +47,7 @@ function rowToInviteCode(row: InviteCodeRow): InviteCode {
     expiresAt: row.expires_at,
     isActive: row.is_active,
     createdAt: row.created_at,
+    ...(row.invited_email ? { invitedEmail: row.invited_email } : {}),
   };
 }
 
@@ -114,8 +116,10 @@ export async function findByCodeForUpdate(
   client: pg.PoolClient,
   code: string
 ): Promise<InviteCode | null> {
-  const result = await client.query<InviteCodeRow>(
-    `SELECT ${INVITE_CODE_COLUMNS} FROM invite_codes WHERE code = $1 FOR UPDATE`,
+  const result = await client.query<InviteCodeRow & { invited_email: string | null }>(
+    `SELECT ${INVITE_CODE_COLUMNS},
+       (SELECT invited_email FROM pilot_access WHERE invite_code_id = invite_codes.id) AS invited_email
+     FROM invite_codes WHERE code = $1 FOR UPDATE`,
     [code]
   );
 

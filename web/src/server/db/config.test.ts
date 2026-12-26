@@ -23,6 +23,36 @@ describe('Server Config', () => {
     Object.assign(env, originalEnv);
   });
 
+  it('allows invite-only production pilot mode without Stripe credentials', async () => {
+    Object.assign(env, {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://localhost:5432/flashnote',
+      PILOT_MODE: 'true',
+      REGISTRATION_MODE: 'invite',
+      GEMINI_API_URL: 'https://aiplatform.us.rep.googleapis.com/v1/projects/example/locations/us/publishers/google',
+      GEMINI_USE_ADC: 'true',
+      USE_MOCK_AI: 'false',
+    });
+    delete env.STRIPE_SECRET_KEY;
+    delete env.STRIPE_WEBHOOK_SECRET;
+    delete env.CLEANUP_SECRET;
+    expect((await import('./config')).config.PILOT_MODE).toBe(true);
+  });
+
+  it('rejects pilot mode with open registration', async () => {
+    Object.assign(env, {
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgres://localhost:5432/flashnote',
+      PILOT_MODE: 'true',
+      REGISTRATION_MODE: 'open',
+      USE_MOCK_AI: 'true',
+    });
+    vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('process.exit called'); });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(import('./config')).rejects.toThrow('process.exit called');
+    expect(log).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ PILOT_MODE: expect.any(Array) }));
+  });
+
   // L-7 fix: DATABASE_URL must start with postgres:// or postgresql://
   describe('DATABASE_URL validation', () => {
     it('should accept postgres:// prefix', async () => {
@@ -283,7 +313,7 @@ describe('Server Config', () => {
 
       const { config } = await import('./config');
       expect(config.LLM_PROVIDER).toBe('gemini');
-      expect(config.GEMINI_MODEL).toBe('gemini-2.5-flash');
+      expect(config.GEMINI_MODEL).toBe('gemini-3.5-flash-lite');
       expect(config.GEMINI_MAX_TOKENS).toBe(4000);
       expect(config.GEMINI_TEMPERATURE).toBe(0.2);
       expect(config.GEMINI_TIMEOUT_MS).toBe(30000);

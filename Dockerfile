@@ -2,10 +2,8 @@
 FROM --platform=linux/amd64 node:26-alpine AS deps
 WORKDIR /app
 RUN npm install -g pnpm@10.28.2
-COPY pnpm-lock.yaml package.json ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY web/package.json ./web/
-# Ensure workspace narrowed to web only
-RUN printf 'packages:\n  - "web"\n' > pnpm-workspace.yaml
 RUN pnpm install --frozen-lockfile
 
 # Stage 2: Build the Next.js app

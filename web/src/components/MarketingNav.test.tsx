@@ -27,6 +27,11 @@ describe('MarketingNav', () => {
     expect(pricingLinks[0]).toHaveAttribute('href', '/pricing');
   });
 
+  it('hides both Pricing links when showPricing is false', () => {
+    const { container } = render(<MarketingNav showPricing={false} />);
+    expect(container.querySelectorAll('a[href="/pricing"]')).toHaveLength(0);
+  });
+
   it('renders Sign In and Get Started links by default', () => {
     render(<MarketingNav />);
     const signInLinks = screen.getAllByRole('link', { name: 'Sign In' });

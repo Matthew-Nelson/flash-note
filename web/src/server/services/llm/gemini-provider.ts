@@ -173,6 +173,7 @@ export class GeminiProvider extends BaseLLMProvider {
       headers['x-goog-api-key'] = this.apiKey!;
     }
 
+    await config.beforeAttempt?.();
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), config.timeoutMs);
 

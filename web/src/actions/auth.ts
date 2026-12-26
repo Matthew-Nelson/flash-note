@@ -61,15 +61,7 @@ export async function loginAction(formData: FormData): Promise<ActionResult<{ us
   const result = await login(email, password, context);
 
   if (!result.success) {
-    // Audit failed login (fire-and-forget — auditService.log swallows errors)
-    await auditService.log({
-      userId: null,
-      action: AuditAction.LOGIN_FAILED,
-      status: 'FAILURE',
-      metadata: { emailProvided: true },  // H-4: never log the email
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-    });
+    // login() has already audited the failure with the user ID and reason
     return { success: false, error: result.error };
   }
 

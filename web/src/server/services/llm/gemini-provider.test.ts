@@ -353,6 +353,24 @@ describe('GeminiProvider', () => {
   });
 
   describe('retry logic', () => {
+    it('requires a new reservation before retrying a model request', async () => {
+      const denial = new Error('Pilot generation limit');
+      const beforeAttempt = vi.fn()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(denial);
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: new Headers(),
+        json: () => Promise.resolve({ error: { status: 'RESOURCE_EXHAUSTED' } }),
+      });
+
+      await expect(provider.generatePTNote('system', 'user', { ...requestConfig, beforeAttempt })).rejects.toBe(denial);
+      expect(beforeAttempt).toHaveBeenCalledTimes(2);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(beforeAttempt.mock.invocationCallOrder[0]).toBeLessThan(mockFetch.mock.invocationCallOrder[0]);
+    });
+
     it('should retry on rate limit error', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
@@ -743,10 +761,10 @@ describe('GeminiProvider', () => {
   });
 
   describe('ADC authentication', () => {
-    it('should use bearer token when useADC is true', async () => {
+    it('sends the SOAP schema and bearer token to Gemini 3.5 Flash-Lite on US Vertex AI', async () => {
       const adcProvider = new GeminiProvider({
-        model: 'gemini-2.5-flash',
-        apiUrl: 'https://us-central1-aiplatform.googleapis.com/v1/projects/test/locations/us-central1/publishers/google',
+        model: 'gemini-3.5-flash-lite',
+        apiUrl: 'https://aiplatform.us.rep.googleapis.com/v1/projects/test/locations/us/publishers/google',
         useADC: true,
         retryConfig: FAST_RETRY_CONFIG,
       });
@@ -771,7 +789,8 @@ describe('GeminiProvider', () => {
           }),
       });
 
-      await adcProvider.generatePTNote('test system', 'test user', requestConfig);
+      const result = await adcProvider.generatePTNote('test system', 'test user', requestConfig);
+      expect(result.note).toEqual(validPTNoteResponse);
 
       // First call: metadata server
       const [metadataUrl, metadataOpts] = mockFetch.mock.calls[0];
@@ -781,7 +800,16 @@ describe('GeminiProvider', () => {
       expect((metadataOpts as { headers: Record<string, string> }).headers['Metadata-Flavor']).toBe('Google');
 
       // Second call: API with bearer token
-      const [, apiOpts] = mockFetch.mock.calls[1];
+      const [apiUrl, apiOpts] = mockFetch.mock.calls[1];
+      expect(apiUrl).toBe('https://aiplatform.us.rep.googleapis.com/v1/projects/test/locations/us/publishers/google/models/gemini-3.5-flash-lite:generateContent');
+      expect(JSON.parse((apiOpts as { body: string }).body)).toMatchObject({
+        systemInstruction: { parts: [{ text: 'test system' }] },
+        contents: [{ parts: [{ text: 'test user' }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: { required: ['subjective', 'objective', 'assessment', 'plan'] },
+        },
+      });
       expect((apiOpts as { headers: Record<string, string> }).headers['Authorization']).toBe('Bearer test-adc-token');
       expect((apiOpts as { headers: Record<string, string> }).headers['x-goog-api-key']).toBeUndefined();
     });

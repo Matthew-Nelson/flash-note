@@ -49,6 +49,9 @@ function LoginContent() {
           case 'invalid_credentials':
             setErrors(['Invalid email or password.']);
             break;
+          case 'pilot_access_ended':
+            setErrors(['Your pilot access has ended. Contact the person who invited you.']);
+            break;
           case 'rate_limit_exceeded':
             setErrors(['Too many login attempts. Please try again later.']);
             break;

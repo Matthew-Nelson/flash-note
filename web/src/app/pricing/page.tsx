@@ -1,5 +1,7 @@
 import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
 import { getSession } from '@/server/lib/get-session';
+import { config } from '@/server/db/config';
 import type { SessionData } from '@/server/types';
 import { MarketingNav } from '@/components/MarketingNav';
 import { Footer } from '@/components/Footer';
@@ -124,6 +126,7 @@ function PricingContent({
 
 export default async function PricingPage() {
   const session = await getSession();
+  if (config.PILOT_MODE) redirect(session ? '/dashboard' : '/');
 
   return (
     <PricingContent

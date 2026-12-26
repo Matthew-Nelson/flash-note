@@ -9,8 +9,12 @@ import type { SessionData } from '@/server/types';
 import type { GeneratedNoteResult } from '@/server/services/note-generation';
 import { toFormData } from '@/test/form-data';
 import { createMockSession } from '@/test/factories/session-factory';
+import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
 
 // --- Mocks ---
+
+const mockConfig = vi.hoisted(() => ({ PILOT_MODE: false }));
+vi.mock('@/server/db/config', () => ({ config: mockConfig }));
 
 const mockGetSession = vi.hoisted(() => vi.fn());
 const mockGetRequestContext = vi.hoisted(() => vi.fn());
@@ -164,6 +168,21 @@ function createGenerateResult(overrides: Partial<GeneratedNoteResult> = {}): Gen
 }
 
 describe('generateNoteAction', () => {
+  it('uses pilot access in place of a subscription and audits quota denial', async () => {
+    mockConfig.PILOT_MODE = true;
+    try {
+      mockGenerateNote.mockRejectedValueOnce(new PilotGenerationDenied('pilot_generation_limit'));
+      expect(await generateNoteAction(makeFormData())).toEqual({ success: false, error: 'pilot_generation_limit' });
+      expect(mockCheckSubscriptionAccess).not.toHaveBeenCalled();
+      expect(mockAuditLog).toHaveBeenCalledWith(expect.objectContaining({
+        action: 'ACCESS_DENIED', status: 'FAILURE',
+        metadata: expect.objectContaining({ errorCode: 'pilot_generation_limit' }),
+      }));
+    } finally {
+      mockConfig.PILOT_MODE = false;
+    }
+  });
+
   beforeEach(() => {
     mockGetSession.mockResolvedValue(createSession());
     mockGetRequestContext.mockResolvedValue({ ipAddress: '127.0.0.1', userAgent: 'TestAgent/1.0' });
@@ -230,6 +249,7 @@ describe('generateNoteAction', () => {
         patientContext: '65 y/o female',  // Should be trimmed
         template: expect.objectContaining({ id: SOAP_TEMPLATE_ID }),
       }),
+      'user-1',
     );
   });
 
@@ -246,6 +266,7 @@ describe('generateNoteAction', () => {
         patientContext: null,
         template: expect.objectContaining({ id: SOAP_TEMPLATE_ID }),
       }),
+      'user-1',
     );
   });
 
@@ -395,6 +416,7 @@ describe('generateNoteAction', () => {
         noteType: 'daily_note',
         patientContext: '65 y/o female',
       }),
+      'user-1',
     );
   });
 
@@ -648,6 +670,7 @@ describe('generateNoteAction', () => {
     );
     expect(mockGenerateNote).toHaveBeenCalledWith(
       expect.objectContaining({ patientContext: 'SERVER_DB_PATIENT_CONTEXT' }),
+      'user-1',
     );
   });
 

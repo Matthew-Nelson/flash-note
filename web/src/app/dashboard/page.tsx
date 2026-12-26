@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { getSession } from '@/server/lib/get-session';
+import { config } from '@/server/db/config';
 import { getUsageForUser } from '@/server/dal/usage';
 import type { SessionData } from '@/server/types';
 import { SubscriptionBadge } from '@/components/ui';
@@ -195,12 +196,12 @@ export default async function DashboardPage() {
       <TopBar title="Dashboard" />
       <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-8 space-y-6">
         {/* Checkout success alert — requires Suspense because it uses useSearchParams */}
-        <Suspense fallback={null}>
+        {!config.PILOT_MODE && <Suspense fallback={null}>
           <CheckoutSuccessAlert />
-        </Suspense>
+        </Suspense>}
 
         {/* Trial / subscription status banner (hidden for active subscribers) */}
-        <TrialBanner session={session} />
+        {!config.PILOT_MODE && <TrialBanner session={session} />}
 
         <section className="relative overflow-hidden bg-fn-primary-light rounded-fn-lg p-6 sm:p-10">
           <div className="absolute hidden md:block w-[26rem] -right-12 -top-16 text-fn-primary">
@@ -248,11 +249,11 @@ export default async function DashboardPage() {
               </p>
             )}
           </div>
-          <div>
+          {!config.PILOT_MODE && <div>
             <p className="eyebrow text-fn-text-secondary mb-2">Subscription</p>
             <SubscriptionBadge status={session.subscriptionStatus} />
             <SubscriptionKPIContent session={session} />
-          </div>
+          </div>}
         </div>
       </main>
     </>
