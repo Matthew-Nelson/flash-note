@@ -5,7 +5,7 @@ vi.mock('@/server/db/config', () => ({ config: { PILOT_MODE: false }, MAX_SESSIO
 vi.mock('@/server/services/audit', () => ({ auditService: { logWithClient: vi.fn() } }));
 
 import { auditService } from '@/server/services/audit';
-import { issuePilotInvite, redeemPilotAccess, revokePilotInvites, setPilotAccessDisabled } from './pilot-access';
+import { extendPilotAccess, issuePilotInvite, redeemPilotAccess, revokePilotInvites, setPilotAccessDisabled } from './pilot-access';
 
 describe('pilot access operator transactions', () => {
   it('rolls back issuance if the audit log cannot be written', async () => {
@@ -91,6 +91,40 @@ describe('pilot access operator transactions', () => {
     vi.mocked(auditService.logWithClient).mockRejectedValueOnce(new Error('audit unavailable'));
 
     await expect(revokePilotInvites('operator-id', 'pilot@example.test')).rejects.toThrow('audit unavailable');
+    expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
+    expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
+  });
+
+  it('extends a grant and commits the audit atomically', async () => {
+    const client = setupMockClient();
+    const expiresAt = new Date('2027-01-09T00:00:00Z');
+    mockClientQuery.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ expires_at: expiresAt, disabled: false }] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    expect(await extendPilotAccess('operator-id', 'pilot-id')).toEqual({ expiresAt, disabled: false });
+    expect(auditService.logWithClient).toHaveBeenCalledWith(client, expect.objectContaining({
+      userId: 'operator-id',
+      action: 'PILOT_ACCESS_EXTENDED',
+      metadata: { targetUserId: 'pilot-id', expiresAt: expiresAt.toISOString() },
+    }));
+    expect(mockClientQuery).toHaveBeenCalledWith('COMMIT');
+  });
+
+  it('extends nothing and writes no audit row for an unknown user', async () => {
+    setupMockClient();
+    mockClientQuery.mockResolvedValue({ rows: [] });
+    expect(await extendPilotAccess('operator-id', 'unknown-id')).toBeNull();
+    expect(auditService.logWithClient).not.toHaveBeenCalled();
+  });
+
+  it('rolls back an extension if the audit log cannot be written', async () => {
+    setupMockClient();
+    mockClientQuery.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ expires_at: new Date(), disabled: false }] })
+      .mockResolvedValueOnce({ rows: [] });
+    vi.mocked(auditService.logWithClient).mockRejectedValueOnce(new Error('audit unavailable'));
+    await expect(extendPilotAccess('operator-id', 'pilot-id')).rejects.toThrow('audit unavailable');
     expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
     expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
   });

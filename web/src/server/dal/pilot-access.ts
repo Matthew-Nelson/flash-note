@@ -126,3 +126,38 @@ export async function setPilotAccessDisabled(
     client.release();
   }
 }
+
+/**
+ * Operator-only. Add seven days to a redeemed grant, counted from today or the
+ * current end date, whichever is later. A disabled grant stays disabled.
+ * Returns null when the user has no grant.
+ */
+export async function extendPilotAccess(
+  operatorId: string,
+  userId: string,
+): Promise<{ expiresAt: Date; disabled: boolean } | null> {
+  const client = await getPoolClient();
+  try {
+    await client.query('BEGIN');
+    const { rows: [grant] } = await client.query<{ expires_at: Date; disabled: boolean }>(
+      `UPDATE pilot_access SET expires_at = GREATEST(expires_at, NOW()) + INTERVAL '7 days'
+       WHERE user_id = $1 RETURNING expires_at, disabled_at IS NOT NULL AS disabled`,
+      [userId],
+    );
+    if (grant) {
+      await auditService.logWithClient(client, {
+        userId: operatorId,
+        action: AuditAction.PILOT_ACCESS_EXTENDED,
+        status: 'SUCCESS',
+        metadata: { targetUserId: userId, expiresAt: grant.expires_at.toISOString() },
+      });
+    }
+    await client.query('COMMIT');
+    return grant ? { expiresAt: grant.expires_at, disabled: grant.disabled } : null;
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
+    throw error;
+  } finally {
+    client.release();
+  }
+}

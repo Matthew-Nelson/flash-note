@@ -87,6 +87,7 @@ export enum AuditAction {
   INVITE_CODE_REVOKED = 'INVITE_CODE_REVOKED',
   PILOT_ACCESS_DISABLED = 'PILOT_ACCESS_DISABLED',
   PILOT_ACCESS_ENABLED = 'PILOT_ACCESS_ENABLED',
+  PILOT_ACCESS_EXTENDED = 'PILOT_ACCESS_EXTENDED',
   PILOT_GENERATION_CHANGED = 'PILOT_GENERATION_CHANGED',
   // ------------------------------------------------------------------
   // Phase 4 (04-01) — PHI Storage audit actions.
