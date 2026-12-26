@@ -19,6 +19,7 @@
     "test:e2e:headed": "pnpm exec playwright test --headed",
     "test:e2e:debug": "pnpm exec playwright test --debug",
     "test:e2e:codegen": "pnpm exec playwright codegen http://localhost:3100",
+    "check:ai": "tsx --conditions=react-server scripts/check-ai.ts",
     "db:migrate": "npx tsx --env-file-if-exists=.env.local src/server/db/migrate.ts"
   },
   "dependencies": {
