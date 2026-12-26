@@ -41,6 +41,7 @@ const mockRecordFailedAttempt = vi.hoisted(() => vi.fn());
 const mockResetFailedAttempts = vi.hoisted(() => vi.fn());
 const mockCreateToken = vi.hoisted(() => vi.fn());
 const mockSendVerificationEmail = vi.hoisted(() => vi.fn());
+const mockSendPilotInviteRedeemedEmail = vi.hoisted(() => vi.fn());
 
 vi.mock('@/server/services/audit', () => ({
   auditService: { log: mockAuditLog, logWithClient: mockAuditLogWithClient },
@@ -60,6 +61,7 @@ vi.mock('./token', () => ({
 }));
 
 vi.mock('./email', () => ({
+  sendPilotInviteRedeemedEmail: mockSendPilotInviteRedeemedEmail,
   sendVerificationEmail: mockSendVerificationEmail,
 }));
 
@@ -654,7 +656,7 @@ describe('auth service', () => {
         .mockResolvedValueOnce({ rows: [{ id: 'la-2' }] })    // legal acceptance 2
         .mockResolvedValueOnce({ rows: [{ id: 'la-3' }] })    // legal acceptance 3
         .mockResolvedValueOnce({ rows: [] });                   // markCodeAsUsed
-      if (invitedEmail) mockClientQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+      if (invitedEmail) mockClientQuery.mockResolvedValueOnce({ rows: [{ tester_role: 'pt' }] });
       mockClientQuery
         .mockResolvedValueOnce({ rows: [{ count: '0' }] })    // session count
         .mockResolvedValueOnce({ rows: [{ id: 'session-1' }] }) // session insert
@@ -662,13 +664,20 @@ describe('auth service', () => {
 
       mockCreateToken.mockResolvedValueOnce('verification-token');
       mockSendVerificationEmail.mockResolvedValueOnce(undefined);
+      mockSendPilotInviteRedeemedEmail.mockRejectedValueOnce(new Error('email unavailable'));
 
       const result = await register('new@example.com', 'Password1', {
         ...context,
         inviteCode: 'ABCD1234',
       });
 
+      // The operator notice is sent for pilot invites only, and its failure must not fail signup.
       expect(result.success).toBe(true);
+      if (invitedEmail) {
+        expect(mockSendPilotInviteRedeemedEmail).toHaveBeenCalledExactlyOnceWith('pt', userRow.id);
+      } else {
+        expect(mockSendPilotInviteRedeemedEmail).not.toHaveBeenCalled();
+      }
       expect(mockClient.release).toHaveBeenCalled();
 
       // Verify markCodeAsUsed was called (7th client query = UPDATE invite_codes)

@@ -42,6 +42,9 @@ const baseSchema = z.object({
   EMAIL_FROM_NAME: z.string().min(1).default('FlashNote'),
   EMAIL_FROM_ADDRESS: z.string().email().default('noreply@flashnote.app'),
 
+  // Where to send a notice when a pilot invite is redeemed. No notice if unset.
+  PILOT_ALERT_EMAIL: z.string().email().optional(),
+
   // Web URL — used to construct email links (verification, password reset)
   WEB_URL: z.string().url().default('http://localhost:3000'),
 
