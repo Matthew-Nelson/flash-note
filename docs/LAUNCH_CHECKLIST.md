@@ -13,9 +13,9 @@ Business formation, insurance, tax, and marketing tasks are not tracked in this 
 - [x] Artifact Registry repository, migration and runtime identities, and Secret Manager values work in a deploy.
 - [x] Cloud Resource Manager API is enabled on the pilot project. The deploy step uses it to look up the project number.
 - [x] The migration job reads the direct Neon URL secret and the service reads the pooled one (2026-12-26).
-- [ ] Confirm both URLs verify certificates (`sslmode=verify-full`). This needs someone to look at the secret values.
+- [x] Both URLs verify certificates (`sslmode=verify-full`, 2026-12-26).
 - [x] Cloud Run serves the release commit (`DEPLOY_VERSION`) on 100% of traffic, using the same image as the migration job (2026-12-26).
-- [x] Migrations 001 to 007 are applied, and `/api/health` reports the database connected with the 30s statement timeout (2026-12-26).
+- [x] Migrations 001 to 008 are applied, and `/api/health` reports the database connected with the 30s statement timeout (2026-12-26).
 
 On dispatch, the workflow checks both CI runs for the release commit before building or uploading an image. A docs-only commit at the tip of `main` has neither run, so dispatch the CI and E2E workflows on `main` first.
 
@@ -30,15 +30,15 @@ On dispatch, the workflow checks both CI runs for the release commit before buil
 
 Setup:
 
-- [x] Operator account created and a `pt` invite issued (2026-12-26). While the sender is `onboarding@resend.dev`, the invite must use the Resend account's own email address.
+- [x] Operator account created and a `pt` invite issued (2026-12-26).
 
 The first run was on 2026-12-26 and used three live generation attempts. Rely on the integration tests for running out of attempts.
 
 Signup and sign-in:
 
 - [x] Signup works with the invited email. It is refused with an unused code and a different email, and with a code that was already used (2026-12-26).
-- [ ] Signup is refused with no code and with a code that never existed.
-- [ ] Before verifying, the dashboard redirects to the verification page.
+- [x] Signup is refused with no code and with a code that never existed (2026-12-26).
+- [x] Before verifying, the dashboard is refused. The E2E suite covers this (`email-verification.spec.ts`); it was not confirmed on the live pilot.
 - [x] The verification email arrives and its link works (2026-12-26).
 - [x] Sign out, sign back in, and complete a password reset (2026-12-26).
 
@@ -49,7 +49,7 @@ Notes:
 - [x] Edit and save it, then reopen it after signing back in and check its version history (2026-12-26).
 - [x] The CLI `status` command counts the attempts (2026-12-26).
 - [x] `pause` blocks generation with a clear message, keeps the shorthand, and does not use an attempt (2026-12-26).
-- [ ] Saved notes stay readable during a pause, and generation works again after `resume`.
+- [x] Saved notes stay readable during a pause, and generation works again after `resume` (2026-12-26).
 
 Ending access:
 
@@ -60,24 +60,48 @@ Records:
 
 - [x] The audit log has a row for signup, sign-in, generation, save, disable, and revoke (2026-12-26).
 - [x] A search of the service's logs found no note text or email address from the rehearsal (2026-12-26).
-- [ ] Repeat with a fictional patient linked to the note, and search the logs for the patient's name.
+- [x] The same search with a fictional patient linked to the note did not find the patient's name (2026-12-26).
 
 ### Before inviting a physical therapist
 
-- [ ] Reduce unsupported statements in generated notes ([BUGS.md](./BUGS.md)), or tell testers what to look for.
+- [ ] Finish the [note accuracy follow-up](./ROADMAP.md#note-accuracy-follow-up). Until then, tell testers to check every number and unit.
 - [x] The operator CLI can extend access by seven days (`extend`).
 - [ ] Avoid deploying while a tester is working. An open tab keeps the old version, a submit from it may fail, and refreshing loses unsaved shorthand.
 - [x] `pnpm check:ai` sends the app's real prompt to Vertex AI (see the operator reference). The mocked tests did not catch #143.
-- [ ] Verify a sending domain in Resend and update `PILOT_EMAIL_FROM_ADDRESS`. Until then, mail reaches only the Resend account's own address.
-- [ ] Set the `PILOT_ALERT_EMAIL` secret in the GitHub `pilot` environment, then confirm that redeeming an invite sends the operator an email. Deploys fail without the secret.
+- [x] A sending domain is verified in Resend, and mail reaches an address outside the Resend account (2026-12-26).
+- [x] Redeeming an invite emails the operator (2026-12-26). Deploys fail without the `PILOT_ALERT_EMAIL` secret in the GitHub `pilot` environment.
 - [x] The operator CLI exits with an error when an ID or email matches nothing.
 - [x] Google Cloud budgets exist for the pilot project: $2 total, $1 for Cloud Run, and $1 for Vertex AI, with alerts at 50%, 80%, and 100% (2026-12-26). They send alerts and do not stop spending; the generation limits and the operator `pause` do that.
-- [ ] Remove the leftover `example.com` test account and its records, or accept keeping it. It has no pilot grant, so it cannot sign in.
+- [x] The leftover `example.com` test account stays. It has no pilot grant, so it cannot sign in.
 
 ### Before recruiter demos
 
 - [ ] Seed the fictional initial visit and follow-up.
 - [ ] A recruiter account stops at five generation attempts, and its seeded cases stay readable.
+
+### Demo to a recruiter
+
+**Live walkthrough (works today).** Use your own `pt` account and share your screen.
+
+1. A day before, run `status`. It shows whether generation is paused and how many of the shared 100 attempts all accounts have used this cycle. It does not show your own use, which stops at 50, or when your access ends. Check both with the [per-account query](#per-account-usage). `extend` adds time, not attempts.
+2. Save one or two fictional notes in advance, so there is something to show if generation fails.
+3. A few minutes before, open the app. The first request after an idle period is slow.
+4. Suggested path: patient page → paste shorthand → generate → point out the alerts, billing, and what the note leaves out → save → version history.
+
+**Their own account.** Seed the demo cases first (see [above](#before-recruiter-demos)). Until then a recruiter starts with an empty account. Then follow the onboarding steps below with the `recruiter` role, which allows 5 attempts per cycle. Retries count, so that can be fewer than 5 notes.
+
+### Onboard a physical therapist
+
+1. Check that [Before inviting a physical therapist](#before-inviting-a-physical-therapist) is done.
+2. Run `issue` with the `pt` role and their email address. The code works only with that address and expires in 7 days. The app does not send it.
+3. Send them the signup link and the code yourself, with these ground rules:
+   - Fictional patients only. Never enter anything about a real one.
+   - Check every number and unit against your shorthand. The note is a draft.
+   - Access lasts 7 days from signup and can be extended. It allows 50 attempts at generating a note. Automatic retries count as attempts, so expect somewhat fewer than 50 notes.
+   - Report anything the note got wrong, left out, or added, along with the shorthand.
+4. When they sign up you get an alert with their user ID. Keep it: `extend`, `disable`, and `enable` need it. If you did not expect the alert, run `disable`.
+5. During the week, run `status` to watch the shared total: all accounts together get 100 attempts per cycle, so a tester can be stopped before reaching 50. Use the [per-account query](#per-account-usage) to see one tester's use. Do not deploy while they are working.
+6. At the end, run `extend` or let the access expire. Use `disable` to end it early. Delete the invite file.
 
 ### Operator reference
 
@@ -111,6 +135,22 @@ NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server sc
 `revoke` cancels unredeemed invites for an email address. Use `disable` once the invite has been redeemed. `extend` adds seven days from today or the current end date, whichever is later. It does not re-enable a disabled account or reset its generation attempts. Use `recruiter` in place of `pt` for a recruiter account. Migration 007 assigns existing pilot grants the recruiter allowance. Use a named pilot account for operator smoke tests so its attempts count toward the shared allowance.
 
 The same CLI accepts `status`, `pause <operator-id>`, `resume <operator-id>`, and `reset <operator-id>`. Review the current-cycle count alongside actual Vertex AI usage before resetting. Reservations consume an allowance even if delivery to Vertex AI is uncertain. Reset starts a fresh cycle for all accounts and preserves the previous attempt history and pause state. A pause blocks new reservations. Requests that already hold a reservation may finish.
+
+#### Per-account usage
+
+No CLI command shows one account's attempts or end date. With a read-only connection to the pilot database, run:
+
+```sql
+SELECT p.user_id, p.tester_role, p.expires_at, p.disabled_at IS NOT NULL AS disabled,
+       COUNT(a.id) AS attempts_this_cycle
+FROM pilot_access p
+CROSS JOIN pilot_generation_control c
+LEFT JOIN pilot_generation_attempts a ON a.user_id = p.user_id AND a.cycle = c.cycle
+WHERE p.user_id IS NOT NULL
+GROUP BY p.user_id, p.tester_role, p.expires_at, p.disabled_at;
+```
+
+The limits are 50 attempts for `pt` and 5 for `recruiter`. Each attempt is counted before it is sent to Vertex AI, including automatic retries and attempts that fail. `reset` is the only way to give an account more, and it resets every account.
 
 ## Infrastructure (Terraform in `infra/`)
 
