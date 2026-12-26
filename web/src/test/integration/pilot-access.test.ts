@@ -232,4 +232,115 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
     const { rows } = await database.pool.query('SELECT COUNT(*)::int AS attempts FROM pilot_generation_attempts WHERE cycle = 1');
     expect(rows).toEqual([{ attempts: 100 }]);
   });
+
+  describe('recruiter demo cases', () => {
+    let notes: typeof import('@/server/dal/clinical-notes');
+    let patients: typeof import('@/server/dal/patients');
+    let versions: typeof import('@/server/dal/note-versions');
+
+    beforeAll(async () => {
+      notes = await import('@/server/dal/clinical-notes');
+      patients = await import('@/server/dal/patients');
+      versions = await import('@/server/dal/note-versions');
+    });
+
+    const scopeOf = (userId: string) => ({ type: 'user', userId }) as const;
+
+    async function signUp(address: string, role: 'pt' | 'recruiter') {
+      const inviteCode = await pilot.issuePilotInvite(operatorId, address, role);
+      const signup = await auth.register(address, password, { inviteCode });
+      if (!signup.success) throw new Error('Expected pilot registration to succeed');
+      return signup.user.id;
+    }
+
+    it('gives a recruiter both visits as ordinary saved notes, and a PT nothing', async () => {
+      const recruiter = await signUp('seeded-recruiter@example.test', 'recruiter');
+      const pt = await signUp('unseeded-pt@example.test', 'pt');
+
+      const { patients: [patient], total } = await patients.findPatientsByScope(scopeOf(recruiter));
+      expect(total).toBe(1);
+      const saved = await notes.findClinicalNotesByScope(scopeOf(recruiter));
+      // Newest first, although both rows were written in one transaction.
+      expect(saved.notes.map((note) => note.noteType)).toEqual(['progress_note', 'initial_eval']);
+      expect((await notes.findRecentWork(recruiter)).notes.map((note) => note.noteType))
+        .toEqual(['progress_note', 'initial_eval']);
+      const { DEMO_VISITS } = await import('@/server/services/recruiter-cases');
+      for (const [index, note] of saved.notes.toReversed().entries()) {
+        const visit = DEMO_VISITS[index];
+        expect(note).toMatchObject({
+          userId: recruiter, patientId: patient?.id, patientLastName: 'Sample (fictional)',
+          quickNotes: visit?.quickNotes, patientContext: visit?.patientContext, content: visit?.content,
+        });
+        const history = await versions.findVersionsByNoteId(scopeOf(recruiter), note.id);
+        expect(history.map((version) => [version.sectionTitle, version.version, version.content])).toEqual(
+          note.content.map((section) => [section.title, 1, section.content]),
+        );
+      }
+      const { rows: [dates] } = await database.pool.query<{ days: number[] }>(
+        `SELECT array_agg((NOW() AT TIME ZONE 'UTC')::date - visit_date ORDER BY visit_date) AS days
+         FROM clinical_notes WHERE user_id = $1`, [recruiter],
+      );
+      expect(dates?.days).toEqual([32, 4]);
+
+      const { rows: audits } = await database.pool.query(
+        `SELECT user_id, action, metadata->>'source' AS source FROM audit_logs
+         WHERE metadata->>'targetUserId' = $1 ORDER BY action`, [recruiter],
+      );
+      expect(audits).toEqual(['NOTE_SAVED', 'NOTE_SAVED', 'PATIENT_CREATED'].map((action) => ({
+        user_id: null, action, source: 'recruiter_demo_seed',
+      })));
+
+      expect((await patients.findPatientsByScope(scopeOf(pt))).total).toBe(0);
+      expect((await notes.findClinicalNotesByScope(scopeOf(pt))).total).toBe(0);
+    });
+
+    it('uses no allowance, stays readable at the limit, and is invisible to other accounts', async () => {
+      const recruiter = await signUp('limited-recruiter@example.test', 'recruiter');
+      const other = await signUp('other-recruiter@example.test', 'recruiter');
+      await database.pool.query('UPDATE users SET email_verified = true WHERE id = $1', [recruiter]);
+      const { rows: [spent] } = await database.pool.query(
+        `SELECT (SELECT COUNT(*)::int FROM pilot_generation_attempts WHERE user_id = $1) AS attempts,
+                (SELECT COUNT(*)::int FROM usage WHERE user_id = $1) AS usage`, [recruiter],
+      );
+      expect(spent).toEqual({ attempts: 0, usage: 0 });
+
+      // All five attempts are still available, and the sixth is refused.
+      for (let index = 0; index < 5; index++) await generation.reservePilotAttempt(recruiter);
+      await expect(generation.reservePilotAttempt(recruiter)).rejects.toMatchObject({ code: 'pilot_generation_limit' });
+
+      const { notes: seeded } = await notes.findClinicalNotesByScope(scopeOf(recruiter));
+      expect(seeded).toHaveLength(2);
+      for (const { id, patientId } of seeded) {
+        if (!patientId) throw new Error('Expected a seeded note to have a patient');
+        expect(await notes.findClinicalNoteById(scopeOf(recruiter), id)).toMatchObject({ id });
+        expect(await notes.findClinicalNoteById(scopeOf(other), id)).toBeNull();
+        expect(await versions.findVersionsByNoteId(scopeOf(other), id)).toEqual([]);
+        expect(await patients.findPatientById(scopeOf(other), patientId)).toBeNull();
+      }
+    });
+
+    it('leaves no account behind when the second visit cannot be saved', async () => {
+      const address = 'rolled-back-recruiter@example.test';
+      const inviteCode = await pilot.issuePilotInvite(operatorId, address, 'recruiter');
+      const countRows = async () => (await database.pool.query<Record<'users' | 'patients' | 'notes' | 'audits', string>>(
+        `SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM patients) AS patients,
+                (SELECT COUNT(*) FROM clinical_notes) AS notes, (SELECT COUNT(*) FROM audit_logs) AS audits`,
+      )).rows;
+      const before = await countRows();
+      await database.pool.query(
+        `CREATE FUNCTION reject_progress_note() RETURNS trigger AS $$
+         BEGIN RAISE EXCEPTION 'forced seeding failure'; END; $$ LANGUAGE plpgsql;
+         CREATE TRIGGER reject_progress_note BEFORE INSERT ON clinical_notes
+         FOR EACH ROW WHEN (NEW.note_type = 'progress_note') EXECUTE FUNCTION reject_progress_note()`,
+      );
+      try {
+        await expect(auth.register(address, password, { inviteCode })).rejects.toThrow('forced seeding failure');
+      } finally {
+        await database.pool.query('DROP FUNCTION reject_progress_note() CASCADE');
+      }
+      expect(await countRows()).toEqual(before);
+      // The invite was not spent, so the recruiter can simply try again.
+      expect((await auth.register(address, password, { inviteCode })).success).toBe(true);
+    });
+  });
 });

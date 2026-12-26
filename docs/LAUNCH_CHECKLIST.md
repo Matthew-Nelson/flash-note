@@ -88,7 +88,7 @@ Records:
 3. A few minutes before, open the app. The first request after an idle period is slow.
 4. Suggested path: patient page → paste shorthand → generate → point out the alerts, billing, and what the note leaves out → save → version history.
 
-**Their own account.** Seed the demo cases first (see [above](#before-recruiter-demos)). Until then a recruiter starts with an empty account. Then follow the onboarding steps below with the `recruiter` role, which allows 5 attempts per cycle. Retries count, so that can be fewer than 5 notes.
+**Their own account.** Finish the [checks above](#before-recruiter-demos) first. An account created with the `recruiter` role starts with one fictional patient, an initial visit and a follow-up; recruiter accounts created before this was deployed stay empty. Follow the onboarding steps below with the `recruiter` role, which allows 5 attempts per cycle. Retries count, so that can be fewer than 5 notes.
 
 ### Onboard a physical therapist
 

@@ -687,6 +687,10 @@ describe('auth service', () => {
           'code-1', userRow.id,
         ]);
       }
+      // Only recruiters get the demo cases.
+      expect(mockClientQuery).not.toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO patients'), expect.anything(),
+      );
 
       // Verify INVITE_CODE_REDEEMED audit was logged via logWithClient
       expect(mockAuditLogWithClient).toHaveBeenCalledWith(
@@ -696,6 +700,69 @@ describe('auth service', () => {
           metadata: { codeId: 'code-1' },
         })
       );
+    });
+
+    describe('with a recruiter invite', () => {
+      function arrangeRecruiterSignup(failingNoteType?: string) {
+        mockDbQuery.mockResolvedValueOnce({ rows: [] }); // findUserByEmail
+        const mockClient = setupMockClient();
+        const userRow = createMockUserRow();
+        mockClientQuery.mockImplementation((...args) => {
+          const [sql, params] = args as [string, unknown[]];
+          if (sql.includes('FROM invite_codes')) {
+            return Promise.resolve({ rows: [{
+              id: 'code-1', code: 'ABCD1234', type: 'beta', invited_email: 'new@example.com',
+              organization_id: null, created_by: 'admin-user', used_by: null, used_at: null,
+              expires_at: new Date(Date.now() + 86_400_000), is_active: true, created_at: new Date(),
+            }] });
+          }
+          if (sql.includes('INSERT INTO users')) return Promise.resolve({ rows: [userRow] });
+          if (sql.includes('UPDATE pilot_access')) return Promise.resolve({ rows: [{ tester_role: 'recruiter' }] });
+          if (sql.includes('INSERT INTO clinical_notes')) {
+            const [, , , , noteType, content, , , modality] = params as string[];
+            if (noteType === failingNoteType) return Promise.reject(new Error('insert failed'));
+            return Promise.resolve({ rows: [{
+              id: `note-${noteType}`, note_type: noteType, content: JSON.parse(content) as unknown, modality,
+            }] });
+          }
+          return Promise.resolve({ rows: [{ id: 'row-1', count: '0' }] });
+        });
+        return { mockClient, userRow };
+      }
+      const statements = () => mockClientQuery.mock.calls.map(([sql]) => sql as string);
+
+      it('seeds both demo cases before commit and audits them as system actions', async () => {
+        const { mockClient, userRow } = arrangeRecruiterSignup();
+
+        const result = await register('new@example.com', 'Password1', { ...context, inviteCode: 'ABCD1234' });
+
+        expect(result.success).toBe(true);
+        expect(statements().filter((sql) => sql.includes('INSERT INTO clinical_notes'))).toHaveLength(2);
+        expect(statements().at(-1)).toBe('COMMIT');
+        const provenance = { source: 'recruiter_demo_seed', targetUserId: userRow.id };
+        expect(mockAuditLogWithClient).toHaveBeenCalledWith(mockClient, {
+          userId: null, action: 'PATIENT_CREATED', status: 'SUCCESS',
+          metadata: { ...provenance, patientId: 'row-1' },
+        });
+        for (const noteType of ['initial_eval', 'progress_note']) {
+          expect(mockAuditLogWithClient).toHaveBeenCalledWith(mockClient, {
+            userId: null, action: 'NOTE_SAVED', status: 'SUCCESS',
+            metadata: expect.objectContaining({ ...provenance, noteType, noteId: `note-${noteType}` }) as unknown,
+          });
+        }
+      });
+
+      it('rolls the signup back when seeding fails', async () => {
+        arrangeRecruiterSignup('progress_note');
+
+        await expect(
+          register('new@example.com', 'Password1', { ...context, inviteCode: 'ABCD1234' }),
+        ).rejects.toThrow('insert failed');
+
+        expect(statements()).not.toContain('COMMIT');
+        expect(statements().at(-1)).toBe('ROLLBACK');
+        expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+      });
     });
 
     it('registers with clinic invite code, joins org, fires ORG_MEMBER_JOINED audit', async () => {

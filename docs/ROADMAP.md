@@ -34,7 +34,7 @@ Use named, expiring accounts in the synthetic-only Cloud Run environment. Before
 
 ### Recruiter access and spend decisions
 
-**Recruiter policy.** Bind a single-use invitation to a verified email address. Let the unredeemed invite expire after one week. Give the account a separate one-week window after redemption, with early revocation. Seed an initial visit and follow-up, and allow five live generation attempts. Keep the seeded review available when the allowance is exhausted. Extend access by request. A walkthrough with pre-generated drafts is the lower-cost option if account setup or live generation gets in the way.
+**Recruiter policy.** Bind a single-use invitation to a verified email address. Let the unredeemed invite expire after one week. Give the account a separate one-week window after redemption, with early revocation. Signup seeds one fictional patient with an initial visit and a follow-up (`web/src/server/services/recruiter-cases.ts`). Allow five live generation attempts. Keep the seeded review available when the allowance is exhausted. Extend access by request. A walkthrough with pre-generated drafts is the lower-cost option if account setup or live generation gets in the way.
 
 **Initial generation limits.** Allow up to 50 attempts per PT tester and 5 per recruiter within a shared limit of 100 across the pilot, including operator smoke tests. Count retries that reach Vertex AI against both limits. Reset the allowances manually after reviewing actual usage.
 
