@@ -64,7 +64,7 @@ Records:
 
 ### Before inviting a physical therapist
 
-- [ ] Finish the [note accuracy follow-up](https://github.com/Matthew-Nelson/flash-note/issues/158). Until then, tell testers to check every number and unit.
+- [ ] Finish and deploy the [fictional-patients-only acknowledgement and reminders](https://github.com/Matthew-Nelson/flash-note/issues/182). Deploying it from `main` also brings the number warnings ([#179](https://github.com/Matthew-Nelson/flash-note/pull/179)) and the shorthand on saved notes ([#180](https://github.com/Matthew-Nelson/flash-note/pull/180)).
 - [x] The operator CLI can extend access by seven days (`extend`).
 - [ ] Avoid deploying while a tester is working. An open tab keeps the old version, a submit from it may fail, and refreshing loses unsaved shorthand.
 - [x] `pnpm check:ai` sends the app's real prompt to Vertex AI (see the operator reference). The mocked tests did not catch #143.
@@ -74,9 +74,11 @@ Records:
 - [x] Google Cloud budgets exist for the pilot project: $2 total, $1 for Cloud Run, and $1 for Vertex AI, with alerts at 50%, 80%, and 100% (2026-12-26). They send alerts and do not stop spending; the generation limits and the operator `pause` do that.
 - [x] The leftover `example.com` test account stays. It has no pilot grant, so it cannot sign in.
 
+[Note accuracy](https://github.com/Matthew-Nelson/flash-note/issues/158) does not hold up an invite. It is learned from the PT's feedback during [onboarding](#onboard-a-physical-therapist). The AI can still misread very terse shorthand, such as a number with no unit, so testers must check every number and unit.
+
 ### Before recruiter demos
 
-- [ ] Confirm a recruiter account can open the [seeded fictional initial visit and follow-up](https://github.com/Matthew-Nelson/flash-note/issues/159).
+- [ ] After deploying [#178](https://github.com/Matthew-Nelson/flash-note/pull/178), [#180](https://github.com/Matthew-Nelson/flash-note/pull/180), and [#181](https://github.com/Matthew-Nelson/flash-note/pull/181), confirm a new recruiter account can open the [seeded fictional initial visit and follow-up](https://github.com/Matthew-Nelson/flash-note/issues/159) and the shorthand saved with each.
 - [ ] A recruiter account stops at five generation attempts, and its seeded cases stay readable.
 
 ### Demo to a recruiter
@@ -86,9 +88,9 @@ Records:
 1. A day before, run `status`. It shows whether generation is paused and how many of the shared 100 attempts all accounts have used this cycle. It does not show your own use, which stops at 50, or when your access ends. Check both with the [per-account query](#per-account-usage). `extend` adds time, not attempts.
 2. Save one or two fictional notes in advance, so there is something to show if generation fails.
 3. A few minutes before, open the app. The first request after an idle period is slow.
-4. Suggested path: patient page → paste shorthand → generate → point out the alerts, billing, and what the note leaves out → save → version history.
+4. Suggested path: patient page → paste shorthand → generate → point out the alerts, billing, and what the note leaves out → save → version history. Once [#179](https://github.com/Matthew-Nelson/flash-note/pull/179) and [#180](https://github.com/Matthew-Nelson/flash-note/pull/180) are deployed, also show any numbers the review screen lists to check, and open "Original session notes" on the saved note.
 
-**Their own account.** Finish the [checks above](#before-recruiter-demos) first. An account created with the `recruiter` role starts with one fictional patient, an initial visit and a follow-up; recruiter accounts created before this was deployed stay empty. Follow the onboarding steps below with the `recruiter` role, which allows 5 attempts per cycle. Retries count, so that can be fewer than 5 notes.
+**Their own account.** Finish the [checks above](#before-recruiter-demos) first. Once [#178](https://github.com/Matthew-Nelson/flash-note/pull/178) is deployed, a new account with the `recruiter` role starts with one fictional patient, an initial visit and a follow-up. Recruiter accounts created before then stay empty. Follow the onboarding steps below with the `recruiter` role, which allows 5 attempts per cycle. Retries count, so that can be fewer than 5 notes.
 
 ### Onboard a physical therapist
 
@@ -98,10 +100,12 @@ Records:
    - Fictional patients only. Never enter anything about a real one.
    - Check every number and unit against your shorthand. The note is a draft.
    - Access lasts 7 days from signup and can be extended. It allows 50 attempts at generating a note. Automatic retries count as attempts, so expect somewhat fewer than 50 notes.
-   - Report anything the note got wrong, left out, or added, along with the shorthand.
+   - The review screen lists degrees, strength grades out of 5, minutes, and percentages that are in the draft but not in the shorthand or patient context. It does not check other numbers, such as pain scores, reps, or distances, or whether a number is used correctly: "15 reps" in the shorthand hides a wrong "15°". An empty list does not mean the note is right.
+   - When a note gets something wrong, leaves something out, or adds something, send the fictional shorthand and a line saying what. A quick message is enough.
 4. When they sign up you get an alert with their user ID. Keep it: `extend`, `disable`, and `enable` need it. If you did not expect the alert, run `disable`.
 5. During the week, run `status` to watch the shared total: all accounts together get 100 attempts per cycle, so a tester can be stopped before reaching 50. Use the [per-account query](#per-account-usage) to see one tester's use. Do not deploy while they are working.
-6. At the end, run `extend` or let the access expire. Use `disable` to end it early. Delete the invite file.
+6. Check in twice at most, in passing: after their first few notes, ask whether anything was wrong, missing, or added; near the end of the week, ask what they had to fix most often. Record what you learn in [#158](https://github.com/Matthew-Nelson/flash-note/issues/158), which is public: fictional shorthand only, and nothing that identifies the tester.
+7. At the end, run `extend` or let the access expire. Use `disable` to end it early. Delete the invite file.
 
 ### Operator reference
 
