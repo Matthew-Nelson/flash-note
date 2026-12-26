@@ -314,7 +314,8 @@ describe('Server Config', () => {
       const { config } = await import('./config');
       expect(config.LLM_PROVIDER).toBe('gemini');
       expect(config.GEMINI_MODEL).toBe('gemini-3.5-flash-lite');
-      expect(config.GEMINI_MAX_TOKENS).toBe(4000);
+      expect(config.GEMINI_MAX_TOKENS).toBe(8000);
+      expect(config.GEMINI_THINKING_LEVEL).toBe('MEDIUM');
       expect(config.GEMINI_TEMPERATURE).toBe(0.2);
       expect(config.GEMINI_TIMEOUT_MS).toBe(30000);
       expect(config.ANTHROPIC_MODEL).toBe('claude-sonnet-4-20250514');

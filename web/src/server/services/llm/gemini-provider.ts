@@ -42,6 +42,7 @@ const GeminiCandidateSchema = z.object({
 const GeminiUsageSchema = z.object({
   promptTokenCount: z.number().optional(),
   candidatesTokenCount: z.number().optional(),
+  thoughtsTokenCount: z.number().optional(),
   totalTokenCount: z.number().optional(),
 });
 
@@ -200,6 +201,7 @@ export class GeminiProvider extends BaseLLMProvider {
             temperature: config.temperature,
             responseMimeType: 'application/json',
             responseSchema: this.geminiSchema,
+            ...(config.thinkingLevel && { thinkingConfig: { thinkingLevel: config.thinkingLevel } }),
           },
           // PROMPT-01: explicit safety thresholds — top-level sibling per Vertex AI spec.
           safetySettings: GEMINI_SAFETY_SETTINGS,
@@ -271,7 +273,9 @@ export class GeminiProvider extends BaseLLMProvider {
       }
 
       const inputTokens = data.usageMetadata?.promptTokenCount ?? 0;
-      const outputTokens = data.usageMetadata?.candidatesTokenCount ?? 0;
+      // Google bills thinking tokens as output.
+      const outputTokens =
+        (data.usageMetadata?.candidatesTokenCount ?? 0) + (data.usageMetadata?.thoughtsTokenCount ?? 0);
 
       return {
         note,

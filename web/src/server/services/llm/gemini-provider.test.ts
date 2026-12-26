@@ -260,6 +260,28 @@ describe('GeminiProvider', () => {
       );
     });
 
+    it('should send the thinking level and count thinking tokens as output', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            candidates: [{ content: { parts: [{ text: JSON.stringify(validPTNoteResponse) }] }, finishReason: 'STOP' }],
+            usageMetadata: {
+              promptTokenCount: 50,
+              candidatesTokenCount: 20,
+              thoughtsTokenCount: 30,
+              totalTokenCount: 100,
+            },
+          }),
+      });
+
+      const result = await provider.generatePTNote('system', 'user', { ...requestConfig, thinkingLevel: 'MEDIUM' });
+
+      const body = JSON.parse((mockFetch.mock.calls[0][1] as { body: string }).body);
+      expect(body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'MEDIUM' });
+      expect(result.usage).toEqual({ inputTokens: 50, outputTokens: 50, totalTokens: 100 });
+    });
+
     it('should include systemInstruction in request body', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -820,7 +842,7 @@ describe('GeminiProvider', () => {
         contents: [{ role: 'user', parts: [{ text: 'test user' }] }],
         generationConfig: {
           responseMimeType: 'application/json',
-          responseSchema: { required: ['subjective', 'objective', 'assessment', 'plan'] },
+          responseSchema: { required: ['subjective', 'objective', 'assessment', 'plan', 'billing', 'alerts'] },
         },
       });
       expect((apiOpts as { headers: Record<string, string> }).headers['Authorization']).toBe('Bearer test-adc-token');

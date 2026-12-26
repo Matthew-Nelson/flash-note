@@ -52,6 +52,14 @@ The always-on Cloud SQL and load balancer design would add roughly $28 per month
 
 For a sizing example, assume 4,000 input and 2,000 billed output tokens including reasoning per attempt. At published standard non-global rates, 100 live attempts cost about $0.68 on Gemini 3.5 Flash-Lite or $2.31 on Gemini 3.8 Flash at January 2027 rates. Measure actual token usage before raising the allowances. [Gemini pricing](https://cloud.google.com/model-garden/pricing)
 
+### Note accuracy follow-up
+
+The prompt redesign (#151) still misreads very terse shorthand, mostly numbers with no unit ([BUGS.md](./BUGS.md)). The test cases so far were written by the developer, so how often this happens in practice is unknown. Do this before a PT relies on generated notes, even with fictional cases:
+
+1. Get 5–10 invented visits from a PT in their normal shorthand, with the finished note they would want for one or two.
+2. Run them on Gemini 3.5 Flash-Lite and Gemini 3.8 Flash, and have the PT mark what is wrong or missing.
+3. Choose the model, and decide whether the app should ask about a number with no unit before generating.
+
 ### After the evaluation
 
 - **Voice dictation.** Compare OS dictation with web push-to-talk and short cloud transcription. Require review in the shorthand editor and meter audio separately. Defer ambient recording and raw-audio persistence.
@@ -81,6 +89,9 @@ Work through [BUGS.md](./BUGS.md). The backlog was re-verified against the code 
 |---|---|
 | Per-section copy | ✅ |
 | Literal text search over note content | ✅ (#118) |
+| Fill-in-the-gap prompts: show each alert inside the section it belongs to, with choices the therapist picks (for example goal met, progressing, or not met, and why). The app inserts the sentence. No extra AI call. Alerts would need to name their section and gap | ❌ |
+| Regenerate one section of a draft from the therapist's correction. Treat the correction as part of the notes, show old and new before replacing, warn when other sections may now disagree, and count it against generation limits. Magic Edit (section 5) is the saved-note counterpart | ❌ |
+| Billing code details on hover, focus, or tap: a plain-language summary of each code, a link to CMS guidance, and what in the notes it came from. Check AMA licensing before using official CPT wording | ❌ |
 | Search by patient name and date range | ❌ |
 | Auto-generated note titles (the `title` field exists; nothing generates a title) | ❌ |
 | PDF export (patient, provider, date, SOAP sections) | ❌ |

@@ -150,7 +150,7 @@ infra/                    # Terraform (Cloud Run, Cloud SQL, ALB, Secret Manager
 
 ## Database Schema
 
-20 tables. Migrations live in `web/src/server/db/migrations/` (`001_initial_schema.sql`, `002_phi_storage.sql`, `003_seed_soap_prompts.sql`, `004_clinical_note_clock.sql`, `005_visit_date.sql`, `006_pilot_access.sql`, `007_pilot_generation.sql`).
+20 tables. Migrations live in `web/src/server/db/migrations/` (`001_initial_schema.sql`, `002_phi_storage.sql`, `003_seed_soap_prompts.sql`, `004_clinical_note_clock.sql`, `005_visit_date.sql`, `006_pilot_access.sql`, `007_pilot_generation.sql`, `008_supported_claims_prompts.sql`).
 
 Accounts, auth, and billing:
 - `users` - User accounts, subscription info, org membership, email verification, lockout state
