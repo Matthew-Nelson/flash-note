@@ -66,6 +66,9 @@ export function buildPoolConfig(): pg.PoolConfig {
   // the server-side role setting through its database health check.
   if (config.PILOT_MODE && /^[^.]+-pooler\..+\.neon\.tech$/.test(host)) {
     delete base.statement_timeout;
+    // Neon suspends an idle database. A live login after a quiet spell hit the
+    // 2s limit while the compute took 1.6s to start.
+    base.connectionTimeoutMillis = 10000;
   }
   const isProxyTunnel =
     host === '127.0.0.1' ||
