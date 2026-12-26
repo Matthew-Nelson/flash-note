@@ -1,0 +1,73 @@
+/* eslint-disable no-console -- operator-facing CLI */
+import { execFileSync } from 'node:child_process';
+
+const [project, account] = process.argv.slice(2);
+
+const FICTIONAL_NOTES =
+  'L shoulder pain 3/10, was 6/10. AROM flex 140. Manual therapy 15 min, ther ex 20 min: ' +
+  'scap rows 3x12. Tolerated well. Plan 2x/wk.';
+
+/**
+ * Sends the app's real prompt, schema and settings to the pilot's Vertex AI
+ * endpoint. Mocked tests cannot tell when Vertex rejects the request shape.
+ */
+async function main() {
+  if (!project) {
+    console.error('Usage: check-ai <gcp-project> [gcloud-account]');
+    process.exitCode = 1;
+    return;
+  }
+
+  // Match .github/workflows/deploy-pilot.yml, which leaves the model settings at their defaults.
+  for (const name of ['GEMINI_MODEL', 'GEMINI_MAX_TOKENS', 'GEMINI_TEMPERATURE', 'GEMINI_TIMEOUT_MS']) {
+    delete process.env[name];
+  }
+  Object.assign(process.env, {
+    LLM_PROVIDER: 'gemini',
+    USE_MOCK_AI: 'false',
+    PILOT_MODE: 'false',
+    GEMINI_USE_ADC: 'true',
+    GEMINI_API_URL: `https://aiplatform.us.rep.googleapis.com/v1/projects/${project}/locations/us/publishers/google`,
+  });
+
+  const token = execFileSync(
+    'gcloud',
+    ['auth', 'print-access-token', ...(account ? ['--account', account] : [])],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
+  ).trim();
+
+  // Cloud Run gets its token from a metadata server that only exists there.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) =>
+    typeof input === 'string' && input.startsWith('http://metadata.google.internal/')
+      ? Promise.resolve(Response.json({ access_token: token, expires_in: 3600 }))
+      : realFetch(input, init);
+
+  const { db } = await import('../src/server/db');
+  try {
+    const { findBuiltinTemplates } = await import('../src/server/dal/note-templates');
+    const { generateNote } = await import('../src/server/services/note-generation');
+    const [template] = await findBuiltinTemplates();
+    if (!template) throw new Error('No built-in template. Run pnpm db:migrate first.');
+
+    const note = await generateNote({
+      template,
+      noteType: 'daily_note',
+      quickNotes: FICTIONAL_NOTES,
+      patientContext: null,
+    });
+    for (const { title, content } of note.content) console.log(`${title}:\n${content}\n`);
+    console.log(note.metadata);
+
+    const empty = note.content.filter(({ content }) => !content.trim()).map(({ title }) => title);
+    if (empty.length > 0) throw new Error(`Empty sections: ${empty.join(', ')}`);
+    console.log('AI check passed.');
+  } finally {
+    await db.end();
+  }
+}
+
+void main().catch((error: unknown) => {
+  console.error('AI check failed:', error instanceof Error ? error.message : 'unknown error');
+  process.exitCode = 1;
+});

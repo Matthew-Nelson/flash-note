@@ -67,7 +67,7 @@ Records:
 - [ ] Reduce unsupported statements in generated notes ([BUGS.md](./BUGS.md)), or tell testers what to look for.
 - [ ] Add an operator command to extend access. A grant cannot be extended today, and it ends seven days after signup.
 - [ ] Avoid deploying while a tester is working. An open tab keeps the old version, a submit from it may fail, and refreshing loses unsaved shorthand.
-- [ ] Add a pre-deploy check that sends the app's real prompt to Vertex AI. The mocked tests did not catch #143.
+- [x] `pnpm check:ai` sends the app's real prompt to Vertex AI (see the operator reference). The mocked tests did not catch #143.
 - [ ] Verify a sending domain in Resend and update `PILOT_EMAIL_FROM_ADDRESS`. Until then, mail reaches only the Resend account's own address.
 - [ ] Decide whether to email the operator when an invite is redeemed. Redemptions are audited, but nothing sends an alert.
 - [x] The operator CLI exits with an error when an ID or email matches nothing.
@@ -80,6 +80,8 @@ Records:
 - [ ] A recruiter account stops at five generation attempts, and its seeded cases stay readable.
 
 ### Operator reference
+
+Before deploying a change to the prompts, the response schema, or the Gemini provider, run `pnpm check:ai <gcp-project> [gcloud-account]` from `web`. It sends one fictional case to the pilot's Vertex AI endpoint, with up to three retries, and fails on an error or an empty section. Supply `DATABASE_URL` for a local database migrated from the same checkout, because the section instructions come from there. The call is billed but does not count toward the pilot allowance.
 
 Before deploying, set a server-side statement timeout on the Neon login role used by the pilot runtime. When connected directly as that role to the pilot database, run `ALTER ROLE CURRENT_USER IN DATABASE neondb SET statement_timeout = '30s';`. Confirm `SHOW statement_timeout;` returns `30s` through the pooled URL once its existing server connections have expired. A shared login role also gets this setting on new direct connections to the same database.
 
