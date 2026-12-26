@@ -268,7 +268,7 @@ describe('GeminiProvider', () => {
       expect(body.systemInstruction).toEqual({
         parts: [{ text: 'test system prompt' }],
       });
-      expect(body.contents[0].parts[0].text).toBe('test user prompt');
+      expect(body.contents).toEqual([{ role: 'user', parts: [{ text: 'test user prompt' }] }]);
     });
 
     it('should include explicit safetySettings in request body (PROMPT-01)', async () => {
@@ -804,7 +804,7 @@ describe('GeminiProvider', () => {
       expect(apiUrl).toBe('https://aiplatform.us.rep.googleapis.com/v1/projects/test/locations/us/publishers/google/models/gemini-3.5-flash-lite:generateContent');
       expect(JSON.parse((apiOpts as { body: string }).body)).toMatchObject({
         systemInstruction: { parts: [{ text: 'test system' }] },
-        contents: [{ parts: [{ text: 'test user' }] }],
+        contents: [{ role: 'user', parts: [{ text: 'test user' }] }],
         generationConfig: {
           responseMimeType: 'application/json',
           responseSchema: { required: ['subjective', 'objective', 'assessment', 'plan'] },
