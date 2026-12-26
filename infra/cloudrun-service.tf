@@ -82,12 +82,12 @@ resource "google_cloud_run_v2_service" "flashnote" {
 
       env {
         name  = "GEMINI_API_URL"
-        value = "https://aiplatform.us.rep.googleapis.com/v1/projects/${var.project_id}/locations/us/publishers/google"
+        value = "https://${var.region}-aiplatform.googleapis.com/v1/projects/${var.project_id}/locations/${var.region}/publishers/google"
       }
 
       env {
         name  = "GEMINI_MODEL"
-        value = "gemini-3.5-flash-lite"
+        value = "gemini-2.5-flash"
       }
 
       env {
