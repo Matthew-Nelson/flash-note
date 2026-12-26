@@ -10,7 +10,9 @@ Paths are relative to `web/src/`. Everything below was re-verified against the c
 
 | Location | Problem |
 |---|---|
-| `server/prompts/`, hallucination detector | Generated notes can still state things the shorthand does not support, though far less often since migration 008. In a live test on 2026-12-26 (6 fictional cases, 2 runs each), 1 of 12 notes claimed pain had decreased with no earlier score, and 4 of 12 plans added a line such as "Continue home exercise program". Assessments also vary: some summarize the findings and some say none was provided. The detector looks for numbers, so it catches none of this. |
+| `server/prompts/` | Generated notes can state things the shorthand does not support. In a live test on 2026-12-26 of an earlier wording (6 fictional cases, 2 runs each), 1 of 12 notes claimed pain had decreased with no earlier score, 4 of 12 plans added a line such as "Continue home exercise program", and the Assessment sometimes said only that none was provided. The prompt was redesigned after that test, and the new wording has not been tested against the live model. |
+| `server/services/note-generation/hallucination-detector.ts` | It checks four kinds of number and no other claims. It also compares only against the quick notes (`note-generation.ts`, `detectHallucinations(input.quickNotes, …)`), so a baseline correctly taken from the saved patient context is flagged as a possible inaccuracy. |
+| `server/services/llm/gemini-provider.ts` | Suspected: `GEMINI_TEMPERATURE` has no effect. Google's [prompting guide](https://ai.google.dev/gemini-api/docs/prompting-strategies) says Gemini 3.5 Flash-Lite silently ignores `temperature`. That page covers the Gemini API; Vertex AI was not checked. |
 | `components/notes/NoteGenerationForm.tsx` | The editor explains when saved patient context takes precedence. For an unlinked note, Additional Context is still temporary and is omitted from the saved note. Decide whether to keep it, merge it into session shorthand, or remove it. |
 
 ## Accessibility

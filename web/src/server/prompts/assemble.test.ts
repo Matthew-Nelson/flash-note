@@ -5,6 +5,8 @@ import {
   NOTE_TYPE_INSTRUCTIONS,
 } from './assemble';
 import { getSystemPrompt } from './system';
+import { PTNoteOutputSchema } from '@/server/services/llm/schemas';
+import { detectHallucinations } from '@/server/services/note-generation/hallucination-detector';
 import type { NoteTemplateSection, NoteType } from '@/lib/types';
 
 const now = new Date('2026-04-18T00:00:00Z');
@@ -171,15 +173,16 @@ describe('assembleUserPrompt', () => {
     expect(prompt).toContain('pain 5/10');
   });
 
-  it('lists each section UUID in the response-format reminder', () => {
+  it('names the response fields and does not ask for UUID keys the schema lacks', () => {
     const prompt = assembleUserPrompt({
       noteType: 'daily_note',
       sections: soapSections,
       quickNotes: 'notes',
       patientContext: null,
     });
+    expect(prompt).toContain('Write the Subjective, Objective, Assessment, Plan content');
     for (const section of soapSections) {
-      expect(prompt).toContain(`"${section.id}" (${section.title})`);
+      expect(prompt).not.toContain(section.id);
     }
   });
 
@@ -202,8 +205,8 @@ describe('assembleUserPrompt', () => {
       quickNotes: 'notes',
       patientContext: null,
     });
-    // "## Your Expertise" is unique to the system prompt
-    expect(prompt).not.toContain('## Your Expertise');
+    // This heading is unique to the system prompt
+    expect(prompt).not.toContain('## Supported Statements Only');
     expect(prompt).not.toContain('You are a professional physical therapy documentation assistant');
   });
 
@@ -318,13 +321,56 @@ describe('getSystemPrompt', () => {
   it('requires support for every statement and no longer asks for medical necessity', () => {
     const s = getSystemPrompt();
     expect(s).toContain('Every statement must be supported');
-    expect(s).toContain('Never add a diagnosis, prognosis, progress, goals, compliance');
+    expect(s).toContain('Add a diagnosis, cause, prognosis, goal, goal status, progress, compliance');
     expect(s).not.toContain('Ensure documentation supports medical necessity');
   });
 
   it('keeps anti-hallucination meta-rules in code', () => {
     const s = getSystemPrompt();
-    expect(s).toMatch(/NEVER hallucinate|NEVER HALLUCINATE/);
-    expect(s).toContain('Never fabricate information');
+    expect(s).toContain('Supply a number the input does not contain');
+    expect(s).toContain('Do not calculate the difference');
+  });
+});
+
+// The model copies what the examples do, so an example that breaks a rule
+// teaches it to break that rule.
+describe('worked examples in the system prompt', () => {
+  const examples = [...getSystemPrompt().matchAll(
+    /<example>\nNote type: (.+)\n([\s\S]+?)\nOutput:\n([\s\S]+?)\n<\/example>/g,
+  )].map(([, noteType, input, output]) => ({
+    noteType,
+    input,
+    note: PTNoteOutputSchema.strict().parse(JSON.parse(output)),
+  }));
+
+  it('has three', () => {
+    expect(examples).toHaveLength(3);
+  });
+
+  it.each(examples)('$noteType: uses no number the input lacks', ({ input, note }) => {
+    const text = [note.subjective, note.objective, note.assessment, note.plan].join('\n');
+    const allowed: string[] = input.match(/\d+(?:\.\d+)?/g) ?? [];
+    expect((text.match(/\d+(?:\.\d+)?/g) ?? []).filter((n) => !allowed.includes(n))).toEqual([]);
+    expect(detectHallucinations(input, [{ title: 'Note', content: text }])).toEqual([]);
+  });
+
+  it.each(examples)('$noteType: keeps every number the therapist recorded', ({ input, note }) => {
+    const text = [note.subjective, note.objective, note.assessment, note.plan].join('\n');
+    const written: string[] = text.match(/\d+(?:\.\d+)?/g) ?? [];
+    expect((input.match(/\d+(?:\.\d+)?/g) ?? []).filter((n) => !written.includes(n))).toEqual([]);
+  });
+
+  it.each(examples)('$noteType: bills only consistent, recorded time', ({ note }) => {
+    const charges = note.billing?.charges ?? [];
+    const minutes = charges.reduce((sum, c) => sum + c.minutes, 0);
+    const units = charges.reduce((sum, c) => sum + c.units, 0);
+    expect(note.billing?.totalTimedMinutes ?? 0).toBe(minutes);
+    expect(note.billing?.totalUnits ?? 0).toBe(units);
+    // CMS: 8-22 minutes is one unit, and each further 15 minutes adds one.
+    expect(units).toBe(Math.floor((minutes + 7) / 15));
+  });
+
+  it.each(examples)('$noteType: stays within the alert limit', ({ note }) => {
+    expect(note.alerts?.length ?? 0).toBeLessThanOrEqual(4);
   });
 });

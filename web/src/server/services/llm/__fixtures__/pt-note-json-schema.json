@@ -4,19 +4,19 @@
   "properties": {
     "subjective": {
       "type": "string",
-      "description": "What the clinician recorded of patient-reported symptoms, pain levels (0-10), functional limitations, home exercise program compliance, and changes since last visit"
+      "description": "What the patient reported, as the clinician recorded it. \"Not documented.\" if nothing was recorded"
     },
     "objective": {
       "type": "string",
-      "description": "Recorded clinical findings (ROM in degrees, strength MMT grades, special tests, gait analysis) AND interventions performed, with time and technique where stated"
+      "description": "Recorded tests and measures, treatment provided, skilled input, and response to treatment"
     },
     "assessment": {
       "type": "string",
-      "description": "Summary of documented findings and response to treatment. Diagnosis, progress, prognosis, barriers, and justification for skilled care ONLY if the clinician stated them"
+      "description": "The clinician's stated judgment with the recorded facts behind it, or a factual summary of the recorded findings if no judgment was stated. Never a new clinical conclusion"
     },
     "plan": {
       "type": "string",
-      "description": "Plan as the clinician stated it: next visit, frequency/duration, home exercise program updates, patient education, and short-term goals"
+      "description": "Only future actions the clinician stated. \"Not documented.\" if none were stated"
     },
     "billing": {
       "description": "Billing summary for reference. Note: EMRs use structured entry (checkboxes/dropdowns) for billing, not text fields. This is for visual reference while clicking checkboxes.",
@@ -46,7 +46,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 9007199254740991,
-                "description": "Billable units based on 8-minute rule"
+                "description": "Billable units, allocated from the total timed minutes under the 8-minute rule"
               }
             },
             "required": [
@@ -93,7 +93,7 @@
           }
         },
         "suggestedModifiers": {
-          "description": "Suggested modifiers (e.g., \"GP\" for Medicare, \"59\" for distinct procedures, \"KX\" for medical necessity)",
+          "description": "Modifiers the clinician input calls for (e.g., \"GP\" when it says the patient has Medicare)",
           "type": "array",
           "items": {
             "type": "string"
@@ -178,14 +178,14 @@
       "additionalProperties": false
     },
     "alerts": {
-      "description": "Billing warnings, documentation gaps, or modifier reminders (e.g., \"Medicare patient? Add GP modifier\", \"15 min manual therapy - 16+ safer for audits\")",
+      "description": "What the clinician still needs to add for a complete note of this type, most important first, at most 4. Names the gap, never the clinical answer",
       "type": "array",
       "items": {
         "type": "string"
       }
     },
     "uncertainAreas": {
-      "description": "Areas where the clinician input was ambiguous and the model made an interpretation choice. Examples: \"Interpreted 'ther ex' as 'therapeutic exercise' (not therapy extension)\", \"ROM mentioned without specifying joint - used general language\", \"Unclear if '15 min' applies to manual therapy or total session\", \"No clinical assessment was provided\". Flag these for clinician review. Only include genuinely ambiguous items. Do NOT flag routine shorthand expansion (e.g., \"HEP\" to \"home exercise program\").",
+      "description": "Input that can be read more than one way, and how it was read (e.g., \"Unclear if '15 min' applies to manual therapy or the total session\"). Not routine shorthand expansion, and not missing information, which belongs in alerts",
       "type": "array",
       "items": {
         "type": "string"

@@ -47,7 +47,7 @@ export const BillingChargeSchema = z.object({
     .number()
     .int()
     .min(1)
-    .describe('Billable units based on 8-minute rule'),
+    .describe('Billable units, allocated from the total timed minutes under the 8-minute rule'),
 });
 
 export type BillingCharge = z.infer<typeof BillingChargeSchema>;
@@ -132,7 +132,7 @@ export const BillingSummarySchema = z.object({
   suggestedModifiers: z
     .array(z.string())
     .optional()
-    .describe('Suggested modifiers (e.g., "GP" for Medicare, "59" for distinct procedures, "KX" for medical necessity)'),
+    .describe('Modifiers the clinician input calls for (e.g., "GP" when it says the patient has Medicare)'),
 });
 
 export type BillingSummary = z.infer<typeof BillingSummarySchema>;
@@ -163,26 +163,23 @@ export const PTNoteOutputSchema = z.object({
   subjective: z
     .string()
     .describe(
-      'What the clinician recorded of patient-reported symptoms, pain levels (0-10), ' +
-      'functional limitations, home exercise program compliance, and changes since last visit',
+      'What the patient reported, as the clinician recorded it. "Not documented." if nothing was recorded',
     ),
   objective: z
     .string()
     .describe(
-      'Recorded clinical findings (ROM in degrees, strength MMT grades, special tests, ' +
-      'gait analysis) AND interventions performed, with time and technique where stated',
+      'Recorded tests and measures, treatment provided, skilled input, and response to treatment',
     ),
   assessment: z
     .string()
     .describe(
-      'Summary of documented findings and response to treatment. Diagnosis, progress, prognosis, ' +
-      'barriers, and justification for skilled care ONLY if the clinician stated them',
+      "The clinician's stated judgment with the recorded facts behind it, or a factual summary " +
+      'of the recorded findings if no judgment was stated. Never a new clinical conclusion',
     ),
   plan: z
     .string()
     .describe(
-      'Plan as the clinician stated it: next visit, frequency/duration, ' +
-      'home exercise program updates, patient education, and short-term goals',
+      'Only future actions the clinician stated. "Not documented." if none were stated',
     ),
 
   // Structured billing reference (displayed separately, not pasted into EMR billing)
@@ -201,8 +198,8 @@ export const PTNoteOutputSchema = z.object({
     .array(z.string())
     .optional()
     .describe(
-      'Billing warnings, documentation gaps, or modifier reminders ' +
-      '(e.g., "Medicare patient? Add GP modifier", "15 min manual therapy - 16+ safer for audits")',
+      'What the clinician still needs to add for a complete note of this type, most important ' +
+      'first, at most 4. Names the gap, never the clinical answer',
     ),
 
   // Uncertainty signals for clinician review
@@ -210,13 +207,9 @@ export const PTNoteOutputSchema = z.object({
     .array(z.string())
     .optional()
     .describe(
-      'Areas where the clinician input was ambiguous and the model made an interpretation choice. ' +
-      'Examples: "Interpreted \'ther ex\' as \'therapeutic exercise\' (not therapy extension)", ' +
-      '"ROM mentioned without specifying joint - used general language", ' +
-      '"Unclear if \'15 min\' applies to manual therapy or total session", ' +
-      '"No clinical assessment was provided". ' +
-      'Flag these for clinician review. Only include genuinely ambiguous items. ' +
-      'Do NOT flag routine shorthand expansion (e.g., "HEP" to "home exercise program").',
+      'Input that can be read more than one way, and how it was read ' +
+      '(e.g., "Unclear if \'15 min\' applies to manual therapy or the total session"). ' +
+      'Not routine shorthand expansion, and not missing information, which belongs in alerts',
     ),
 });
 
