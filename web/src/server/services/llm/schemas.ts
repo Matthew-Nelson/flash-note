@@ -47,7 +47,7 @@ export const BillingChargeSchema = z.object({
     .number()
     .int()
     .min(1)
-    .describe('Billable units based on 8-minute rule'),
+    .describe('Billable units, allocated from the total timed minutes under the 8-minute rule'),
 });
 
 export type BillingCharge = z.infer<typeof BillingChargeSchema>;
@@ -63,10 +63,10 @@ export const GoalStatusSchema = z.object({
     .string()
     .describe('Goal description (e.g., "Knee flexion >= 110 degrees")'),
   status: z
-    .enum(['not_started', 'progressing', 'met', 'discontinued'])
+    .enum(['not_started', 'progressing', 'met', 'not_met', 'discontinued'])
     .describe(
-      'Current status of the goal. Can be inferred from language: ' +
-      '"making progress" -> progressing, "achieved" -> met, "stopped" -> discontinued',
+      'Status the clinician stated: "making progress" -> progressing, "achieved" -> met, ' +
+      '"not met" -> not_met, "stopped" -> discontinued. A goal with no stated status does not belong in this list',
     ),
   percentComplete: z
     .number()
@@ -132,7 +132,7 @@ export const BillingSummarySchema = z.object({
   suggestedModifiers: z
     .array(z.string())
     .optional()
-    .describe('Suggested modifiers (e.g., "GP" for Medicare, "59" for distinct procedures, "KX" for medical necessity)'),
+    .describe('Modifiers the clinician input calls for (e.g., "GP" when it says the patient has Medicare)'),
 });
 
 export type BillingSummary = z.infer<typeof BillingSummarySchema>;
@@ -163,27 +163,23 @@ export const PTNoteOutputSchema = z.object({
   subjective: z
     .string()
     .describe(
-      'Patient-reported symptoms, pain levels (0-10), functional limitations, ' +
-      'home exercise program compliance, and changes since last visit',
+      'What the patient reported, as the clinician recorded it. "Not documented." if nothing was recorded',
     ),
   objective: z
     .string()
     .describe(
-      'Measurable clinical findings (ROM in degrees, strength MMT grades, special tests, ' +
-      'gait analysis) AND interventions performed with time, technique, and skilled language ' +
-      'that supports medical necessity',
+      'Recorded tests and measures, treatment provided, skilled input, and response to treatment',
     ),
   assessment: z
     .string()
     .describe(
-      'Clinical interpretation of findings, progress toward established goals, ' +
-      'treatment effectiveness, barriers to progress, and justification for skilled care',
+      "The clinician's stated judgment with the recorded facts behind it, or a factual summary " +
+      'of the recorded findings if no judgment was stated. Never a new clinical conclusion',
     ),
   plan: z
     .string()
     .describe(
-      'Treatment plan for next visit, frequency/duration recommendations, ' +
-      'home exercise program updates, patient education, and short-term goals',
+      'Only future actions and goals the clinician stated. "Not documented." if none were stated',
     ),
 
   // Structured billing reference (displayed separately, not pasted into EMR billing)
@@ -194,7 +190,7 @@ export const PTNoteOutputSchema = z.object({
 
   // Goals tracking (when PT mentions progress toward goals)
   goals: GoalsTrackingSchema.optional().describe(
-    'Goal status tracking when progress toward goals is mentioned in the quick notes',
+    'Goal status tracking, ONLY when the clinician states a goal and says how it is going',
   ),
 
   // Alerts for the therapist
@@ -202,8 +198,8 @@ export const PTNoteOutputSchema = z.object({
     .array(z.string())
     .optional()
     .describe(
-      'Billing warnings, documentation gaps, or modifier reminders ' +
-      '(e.g., "Medicare patient? Add GP modifier", "15 min manual therapy - 16+ safer for audits")',
+      'What the clinician still needs to add for a complete note of this type, most important ' +
+      'first, at most 4. Names the gap, never the clinical answer. Empty array if nothing is missing',
     ),
 
   // Uncertainty signals for clinician review
@@ -211,12 +207,9 @@ export const PTNoteOutputSchema = z.object({
     .array(z.string())
     .optional()
     .describe(
-      'Areas where the clinician input was ambiguous and the model made an interpretation choice. ' +
-      'Examples: "Interpreted \'ther ex\' as \'therapeutic exercise\' (not therapy extension)", ' +
-      '"ROM mentioned without specifying joint - used general language", ' +
-      '"Unclear if \'15 min\' applies to manual therapy or total session". ' +
-      'Flag these for clinician review. Only include genuinely ambiguous items. ' +
-      'Do NOT flag routine shorthand expansion (e.g., "HEP" to "home exercise program").',
+      'Input that can be read more than one way, and how it was read ' +
+      '(e.g., "Unclear if \'15 min\' applies to manual therapy or the total session"). ' +
+      'Not routine shorthand expansion, and not missing information, which belongs in alerts',
     ),
 });
 
@@ -250,7 +243,11 @@ export type ClinicalSetting =
 export function getPTNoteJsonSchema(): Record<string, unknown> {
   // draft-07 matches what zod-to-json-schema emitted before the Zod 4
   // migration; reused sub-schemas are inlined by default, so no $ref/$defs.
-  return z.toJSONSchema(PTNoteOutputSchema, { target: 'draft-07' });
+  const schema = z.toJSONSchema(PTNoteOutputSchema, { target: 'draft-07' });
+  // As optional fields these were often skipped, even with gaps in the note or
+  // recorded minutes. The Zod schema keeps them optional so a response without
+  // them is not lost.
+  return { ...schema, required: [...(schema.required ?? []), 'billing', 'alerts'] };
 }
 
 /**

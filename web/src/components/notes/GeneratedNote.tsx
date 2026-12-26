@@ -312,12 +312,14 @@ function GoalStatusBadge({ status }: { status: GoalItem['status'] }) {
     not_started: 'bg-fn-bg-secondary text-fn-text-secondary',
     progressing: 'bg-fn-info-light text-fn-info-dark',
     met: 'bg-fn-success-light text-fn-success-dark',
+    not_met: 'bg-fn-warning-light text-fn-warning-dark',
     discontinued: 'bg-fn-error-light text-fn-error-dark',
   };
   const labels: Record<GoalItem['status'], string> = {
     not_started: 'Not Started',
     progressing: 'Progressing',
     met: 'Met',
+    not_met: 'Not Met',
     discontinued: 'Discontinued',
   };
   return (

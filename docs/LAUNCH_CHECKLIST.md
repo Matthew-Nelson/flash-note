@@ -15,7 +15,7 @@ Business formation, insurance, tax, and marketing tasks are not tracked in this 
 - [x] The migration job reads the direct Neon URL secret and the service reads the pooled one (2026-12-26).
 - [ ] Confirm both URLs verify certificates (`sslmode=verify-full`). This needs someone to look at the secret values.
 - [x] Cloud Run serves the release commit (`DEPLOY_VERSION`) on 100% of traffic, using the same image as the migration job (2026-12-26).
-- [x] All seven migrations are applied, and `/api/health` reports the database connected with the 30s statement timeout (2026-12-26).
+- [x] Migrations 001 to 007 are applied, and `/api/health` reports the database connected with the 30s statement timeout (2026-12-26).
 
 On dispatch, the workflow checks both CI runs for the release commit before building or uploading an image. A docs-only commit at the tip of `main` has neither run, so dispatch the CI and E2E workflows on `main` first.
 

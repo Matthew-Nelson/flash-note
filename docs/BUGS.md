@@ -10,7 +10,9 @@ Paths are relative to `web/src/`. Everything below was re-verified against the c
 
 | Location | Problem |
 |---|---|
-| `server/prompts/`, hallucination detector | Generated notes can state things the shorthand does not support. The live daily note of 2026-12-26 added progress toward goals, a prognosis, a likely diagnosis, and a treatment the shorthand did not mention (neuromuscular re-education). The detector looks for numbers and reported 0 issues. |
+| `server/prompts/` | Generated notes can state things the shorthand does not support, most often by guessing the meaning of a number with no unit. In a live test on 2026-12-26 of commit `e63db14` with 6 new, very terse fictional cases (2 runs each), 4 of 12 notes at medium thinking and 3 of 12 at high had a wrong clinical statement. Examples: "gait 15" became 15 feet, "x4 more" became 4 weeks, and a strength grade of 4/5 became 4+/5. The number checker flags the last kind only. The prompt was corrected afterwards and has not been retested live. |
+| `server/services/note-generation/hallucination-detector.ts` | It checks four kinds of number and no other claims. It also compares only against the quick notes (`note-generation.ts`, `detectHallucinations(input.quickNotes, …)`), so a baseline correctly taken from the saved patient context is flagged as a possible inaccuracy. |
+| `server/services/llm/gemini-provider.ts` | `GEMINI_TEMPERATURE` has no effect. Google's [model page](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini/3-5-flash-lite) says Gemini 3.5 Flash-Lite ignores custom temperature values. |
 | `components/notes/NoteGenerationForm.tsx` | The editor explains when saved patient context takes precedence. For an unlinked note, Additional Context is still temporary and is omitted from the saved note. Decide whether to keep it, merge it into session shorthand, or remove it. |
 
 ## Accessibility

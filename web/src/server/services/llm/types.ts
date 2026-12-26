@@ -22,6 +22,8 @@ export interface LLMRequestConfig {
   maxTokens: number;
   temperature: number;
   timeoutMs: number;
+  /** Gemini 3 and later only. Earlier Gemini models reject it. */
+  thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH';
   beforeAttempt?: () => Promise<void>;
 }
 

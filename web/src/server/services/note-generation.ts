@@ -6,6 +6,7 @@ import { logger } from '@/server/lib/logger';
 import { getSystemPrompt } from '@/server/prompts/system';
 import { assembleUserPrompt } from '@/server/prompts/assemble';
 import { detectSuspiciousPatterns } from '@/server/lib/prompt-sanitization';
+import { countBillingUnits } from './note-generation/billing-units';
 import { detectHallucinations } from './note-generation/hallucination-detector';
 import type { HallucinationIssue } from './note-generation/hallucination-detector';
 import {
@@ -69,6 +70,7 @@ function getRequestConfig(): LLMRequestConfig {
       maxTokens: config.GEMINI_MAX_TOKENS,
       temperature: config.GEMINI_TEMPERATURE,
       timeoutMs: config.GEMINI_TIMEOUT_MS,
+      thinkingLevel: config.GEMINI_THINKING_LEVEL,
     };
   }
   return {
@@ -265,11 +267,17 @@ export async function generateNote(
     sections.map((s) => ({ title: s.title, content: s.content })),
   );
 
+  const { billing, alerts: billingAlerts } = countBillingUnits(result.note.billing, input.quickNotes);
+  const alerts = [...(result.note.alerts ?? []), ...billingAlerts];
+  // The model sometimes returns an empty goals object, which would show an empty panel.
+  const { goals } = result.note;
+  const hasGoals = !!goals?.shortTerm?.length || !!goals?.longTerm?.length;
+
   return {
     content: sections,
-    billing: result.note.billing,
-    goals: result.note.goals,
-    alerts: result.note.alerts,
+    billing,
+    goals: hasGoals ? goals : undefined,
+    alerts: alerts.length > 0 ? alerts : undefined,
     uncertainAreas: result.note.uncertainAreas,
     hallucinationIssues,
     metadata: {

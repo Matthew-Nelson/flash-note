@@ -47,6 +47,7 @@ vi.mock('@/server/db/config', () => ({
     GEMINI_MAX_TOKENS: 4000,
     GEMINI_TEMPERATURE: 0.2,
     GEMINI_TIMEOUT_MS: 30000,
+    GEMINI_THINKING_LEVEL: 'MEDIUM',
     ANTHROPIC_API_KEY: undefined,
     ANTHROPIC_MODEL: 'claude-sonnet-4-20250514',
     ANTHROPIC_MAX_TOKENS: 2000,
@@ -257,7 +258,7 @@ describe('generateNote', () => {
     expect(mockProvider.generatePTNote).toHaveBeenCalledWith(
       'the system prompt',
       'the user prompt',
-      expect.objectContaining({ maxTokens: 4000, temperature: 0.2, timeoutMs: 30000 }),
+      expect.objectContaining({ maxTokens: 4000, temperature: 0.2, timeoutMs: 30000, thinkingLevel: 'MEDIUM' }),
     );
   });
 
@@ -302,6 +303,38 @@ describe('generateNote', () => {
     expect(result.goals).toBeUndefined();
     expect(result.alerts).toBeUndefined();
     expect(result.uncertainAreas).toBeUndefined();
+  });
+
+  it('recounts billing units, adds the alert, and drops an empty goals object', async () => {
+    mockProvider.generatePTNote.mockResolvedValueOnce({
+      note: {
+        subjective: 'S',
+        objective: 'O',
+        assessment: 'A',
+        plan: 'P',
+        billing: {
+          charges: [
+            { cptCode: '97110', description: 'Therapeutic Exercise', minutes: 10, units: 1 },
+            { cptCode: '97140', description: 'Manual Therapy', minutes: 9, units: 1 },
+          ],
+          totalTimedMinutes: 19,
+          totalUnits: 2,
+        },
+        goals: { shortTerm: [] },
+        alerts: ['No plan recorded.'],
+      },
+      usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
+    });
+
+    const result = await generateNote(buildInput({ quickNotes: 'ther ex 10 min, manual 9 min' }));
+
+    expect(result.billing).toMatchObject({ totalTimedMinutes: 19, totalUnits: 1 });
+    expect(result.billing?.charges).toHaveLength(1);
+    expect(result.alerts).toEqual([
+      'No plan recorded.',
+      'Manual Therapy (9 min) has no billable unit: 19 total timed minutes support 1 unit.',
+    ]);
+    expect(result.goals).toBeUndefined();
   });
 
   it('runs the hallucination detector and returns flagged issues', async () => {
@@ -367,6 +400,7 @@ describe('generateNote (mock AI mode)', () => {
         GEMINI_MAX_TOKENS: 4000,
         GEMINI_TEMPERATURE: 0.2,
         GEMINI_TIMEOUT_MS: 30000,
+    GEMINI_THINKING_LEVEL: 'MEDIUM',
         ANTHROPIC_API_KEY: undefined,
         ANTHROPIC_MODEL: 'claude-sonnet-4-20250514',
         ANTHROPIC_MAX_TOKENS: 2000,
@@ -451,6 +485,7 @@ describe('generateNote (environment-dependent configuration)', () => {
     GEMINI_MAX_TOKENS: 4000,
     GEMINI_TEMPERATURE: 0.2,
     GEMINI_TIMEOUT_MS: 30000,
+    GEMINI_THINKING_LEVEL: 'MEDIUM',
     ANTHROPIC_API_KEY: 'sk-ant-test',
     ANTHROPIC_MODEL: 'claude-sonnet-4-20250514',
     ANTHROPIC_MAX_TOKENS: 2000,
