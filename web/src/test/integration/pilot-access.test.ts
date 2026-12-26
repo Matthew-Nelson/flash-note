@@ -67,12 +67,12 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
     await database.pool.query('UPDATE users SET email_verified = true WHERE id = $1', [id]);
     expect(await sessions.findSessionByTokenHash(hash(signup.token))).toMatchObject({ user_id: id });
 
-    expect(await pilot.setPilotAccessDisabled(operatorId, id, true)).toBe(true);
+    expect(await pilot.setPilotAccessDisabled(operatorId, id, true)).toBe('changed');
     expect(await sessions.findSessionByTokenHash(hash(signup.token))).toBeNull();
     expect(await auth.login(email, password, {})).toEqual({ success: false, error: 'pilot_access_ended' });
     const sessionsAfterDisable = await database.pool.query('SELECT id FROM sessions WHERE user_id = $1', [id]);
     expect(sessionsAfterDisable.rows).toEqual([]);
-    expect(await pilot.setPilotAccessDisabled(operatorId, id, false)).toBe(true);
+    expect(await pilot.setPilotAccessDisabled(operatorId, id, false)).toBe('changed');
     expect(await sessions.findSessionByTokenHash(hash(signup.token))).toBeNull();
     const login = await auth.login(email, password, {});
     if (!login.success) throw new Error('Expected re-enabled account to be able to sign in');
@@ -130,6 +130,34 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  it('exits with an error when an operator command matches nothing', async () => {
+    const invitee = 'cli-match@example.test';
+    const inviteCode = await pilot.issuePilotInvite(operatorId, invitee, 'pt');
+    const signup = await auth.register(invitee, password, { inviteCode });
+    if (!signup.success) throw new Error('Expected registration to succeed');
+    function run(...args: string[]) {
+      return spawnSync('node_modules/.bin/tsx', [
+        '--conditions=react-server', 'scripts/pilot-access.ts', ...args,
+      ], { encoding: 'utf8' });
+    }
+
+    for (const action of ['disable', 'enable']) {
+      const unknown = run(action, operatorId, randomUUID());
+      expect(unknown.status).toBe(1);
+      expect(unknown.stderr).toContain('No pilot access exists for that user ID');
+    }
+    // Repeating a command on a real account is harmless, so it still succeeds.
+    const unchanged = run('enable', operatorId, signup.user.id);
+    expect(unchanged.status).toBe(0);
+    expect(unchanged.stdout).toContain('already enabled');
+
+    // The invite above is redeemed, so nothing is left to revoke.
+    const redeemed = run('revoke', operatorId, invitee);
+    expect(redeemed.status).toBe(1);
+    expect(redeemed.stderr).toContain('No unredeemed invite');
+    expect(redeemed.stderr).not.toContain(invitee);
+  }, 30_000);
 
   it('enforces both allowances during concurrent requests and preserves history across pause and reset', async () => {
     async function verifiedTester(address: string, role: 'pt' | 'recruiter') {
