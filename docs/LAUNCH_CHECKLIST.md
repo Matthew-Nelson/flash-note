@@ -187,6 +187,7 @@ The Terraform is written. Nothing in the repo shows it has been applied (both tf
 ## Payments
 
 - [ ] Stripe live mode: products/prices, customer portal, production webhook endpoint `https://<domain>/api/webhooks/stripe`
+- [ ] Show when a canceled subscription ends. Stripe keeps the status `active` until the period ends, and the app reads neither `cancel_at_period_end` nor `cancel_at`, so the dashboard still says active.
 - [ ] Failed-payment email to the customer (the `invoice.payment_failed` handler currently sends none)
 - [ ] One real $1 charge, verified end to end, then refunded
 
