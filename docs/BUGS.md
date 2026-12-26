@@ -25,8 +25,6 @@ Paths are relative to `web/src/`. Everything below was re-verified against the c
 
 | Location | Problem |
 |---|---|
-| `server/services/llm/gemini-provider.ts:170` | `getADCToken` runs before the timeout and outside the `try`, using a raw `fetch` with no timeout. A network failure surfaces as `internal_error` rather than `ai_unavailable`. A hang waits on Node's default timeouts rather than `GEMINI_TIMEOUT_MS`. |
-| `server/services/llm/{gemini,claude}-provider.ts` | Both providers call `response.json()` before checking `response.ok`. A non-JSON 429/5xx body becomes `NetworkError` (`ai_unavailable`), not `RateLimitError`, and `Retry-After` is lost. |
 | `components/auth/LogoutButton.tsx:24` | The clipboard clear on logout fails silently into an empty catch: no telemetry, and the user isn't warned that PHI may still be on the clipboard (Rule 4). |
 | `server/services/auth.ts`, `server/services/lockout.ts` | A login against a locked account is audited as `LOGIN_FAILED`, never `LOGIN_BLOCKED_LOCKED`. With a wrong password the audit row has no lockout reason. Also, 6 org `AuditAction` members plus `AUTH_FAILED`, `CSRF_FAILED`, and `EMAIL_VERIFICATION_SENT` are never emitted (see [compliance/AUDIT_LOGGING_REQUIREMENTS.md](./compliance/AUDIT_LOGGING_REQUIREMENTS.md)). |
 | `server/dal/users.ts:272`, `server/services/lockout.ts:16,47` | Lockout thresholds exist in three copies. The DAL SQL sets `locked_until`; the service's table drives the audit metadata and the returned status. They agree today, and no test would catch them drifting apart. |
