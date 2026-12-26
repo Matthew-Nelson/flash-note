@@ -191,4 +191,10 @@ describe('detectHallucinations — edge cases', () => {
       new Set(['Subjective', 'Objective']),
     );
   });
+
+  it.each(['12 mins', '12-minute', '12 min', '45 degree', '45-degree'])('checks a number written as "%s"', (text) => {
+    const sections = [{ title: 'Objective', content: `Recorded ${text} today.` }];
+    expect(detectHallucinations('gait training', sections)).toMatchObject([{ text }]);
+    expect(detectHallucinations('gait 12, flexion 45', sections)).toEqual([]);
+  });
 });

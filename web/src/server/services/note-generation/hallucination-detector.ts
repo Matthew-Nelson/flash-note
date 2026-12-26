@@ -17,15 +17,15 @@ import type { HallucinationIssue, HallucinationKind } from '@/lib/types';
 // Each pattern captures the whole number in group 1, decimals included, so
 // "12.5°" is read as 12.5 and not as 5.
 
-// Matches "120°", "12.5°", "110 deg", "45 degrees".
-const ROM_PATTERN = /(\d+(?:\.\d+)?)\s*(?:°|(?:deg|degrees)\b)/gi;
+// Matches "120°", "12.5°", "110 deg", "45-degree".
+const ROM_PATTERN = /(\d+(?:\.\d+)?)[\s-]*(?:°|(?:deg|degrees?)\b)/gi;
 
 // Matches "4/5", "3+/5", "5-/5"; group 1 is the grade. The lookahead skips
 // dates such as "3/5/2026".
 const MMT_PATTERN = /\b([0-5](?:\.\d+)?[+-]?)\s*\/\s*5\b(?!\/\d{2})/g;
 
-// Matches "15 min", "30 minute", "45 minutes".
-const BILLING_MIN_PATTERN = /(\d+(?:\.\d+)?)\s*(?:min|minute|minutes)\b/gi;
+// Matches "15 min", "30 mins", "45-minute".
+const BILLING_MIN_PATTERN = /(\d+(?:\.\d+)?)[\s-]*(?:mins?|minutes?)\b/gi;
 
 // Matches "75%", "100 %".
 const PERCENT_PATTERN = /(\d+(?:\.\d+)?)\s*%/g;
