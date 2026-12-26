@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { config } from '@/server/db/config';
 import './globals.css';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -12,12 +13,14 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(config.WEB_URL),
   title: 'FlashNote - AI SOAP Notes for Physical Therapists',
   description:
-    'Generate professional PT documentation in seconds. Type shorthand, get complete SOAP notes ready for any EMR.',
+    'Turn physical therapy shorthand into a structured SOAP draft you can review, edit, and copy into your EMR.',
   keywords: ['physical therapy', 'SOAP notes', 'PT documentation', 'AI', 'healthcare'],
   icons: {
     icon: [
+      { url: '/favicon-16.png', sizes: '16x16', type: 'image/png' },
       { url: '/favicon.png', sizes: '32x32', type: 'image/png' },
       { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
     ],

@@ -28,10 +28,16 @@ body {
 
 .wordmark::before {
   content: '';
-  width: 0.94em;
-  height: 1.08em;
+  width: 1.28em;
+  height: 0.9em;
+  flex: none;
   background: currentColor;
-  clip-path: polygon(28% 0, 100% 0, 50% 45%, 93% 45%, 0 100%, 28% 56%, 0 56%);
+  mask: url('/logo.svg') center / contain no-repeat;
+}
+
+.bg-fn-sidebar-bg .wordmark::before,
+.bg-fn-bg-inverse .wordmark::before {
+  background: #d2edaa;
 }
 
 .display-type {

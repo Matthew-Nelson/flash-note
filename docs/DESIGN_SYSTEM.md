@@ -1,4 +1,4 @@
-# FlashNote Design System — Refined Teal
+# FlashNote Design System — Paper, Ink, and Eucalyptus
 
 Reference for visual design tokens, typography, and principles. The live source of truth is the code: `web/design-system/design-tokens-teal.css` (tokens), `web/design-system/components.css` (component classes), `web/design-system/tailwind-preset-teal.js` (Tailwind utilities), and `web/src/app/globals.css` (imports them and sets global focus and print styles).
 
@@ -10,60 +10,60 @@ Reference for visual design tokens, typography, and principles. The live source 
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| `--fn-primary` | `#0D6E6E` | Buttons, links, active states, brand |
-| `--fn-primary-hover` | `#0A5A5A` | Button hover, interactive hover |
-| `--fn-primary-light` | `#E6F5F5` | Light tints, selected states, ghost button hover |
-| `--fn-primary-50` | `#F0FDFA` | Subtle backgrounds (editing state) |
+| `--fn-primary` | `#17614F` | Buttons, links, active states, brand |
+| `--fn-primary-hover` | `#104639` | Button hover, interactive hover |
+| `--fn-primary-light` | `#E3EFE6` | Light tints, selected states, ghost button hover |
+| `--fn-primary-50` | `#EFF6EF` | Subtle backgrounds (editing state) |
 
 ### Accent
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| `--fn-accent` | `#0EA5E9` | Secondary actions, Objective section accent |
-| `--fn-accent-light` | `#E0F2FE` | Accent tints |
+| `--fn-accent` | `#275B70` | Secondary actions, Objective section accent |
+| `--fn-accent-light` | `#E6EFF3` | Accent tints |
 
 ### SOAP Section Accents
 
 | Token | Value | Section |
 |-------|-------|---------|
-| `--fn-soap-subjective` | `#0D6E6E` | Subjective — teal |
-| `--fn-soap-objective` | `#0369A1` | Objective — sky-800 |
-| `--fn-soap-assessment` | `#7C3AED` | Assessment — violet-600 |
-| `--fn-soap-plan` | `#047857` | Plan — emerald-700 |
+| `--fn-soap-subjective` | `#17614F` | Subjective — eucalyptus |
+| `--fn-soap-objective` | `#285975` | Objective — blue |
+| `--fn-soap-assessment` | `#724257` | Assessment — plum |
+| `--fn-soap-plan` | `#395B30` | Plan — olive |
 
-### Neutrals (Slate)
+### Neutrals
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| `--fn-slate-50` | `#F8FAFC` | — |
-| `--fn-slate-100` | `#F1F5F9` | Subtle separators, hover bg |
-| `--fn-slate-200` | `#E2E8F0` | Default borders |
-| `--fn-slate-300` | `#CBD5E1` | — |
-| `--fn-slate-400` | `#94A3B8` | Placeholders, muted text |
-| `--fn-slate-500` | `#64748B` | Secondary text |
-| `--fn-slate-600` | `#475569` | — |
-| `--fn-slate-700` | `#334155` | — |
-| `--fn-slate-800` | `#1E293B` | Headings, body text |
-| `--fn-slate-900` | `#0F172A` | Darkest text |
+| `--fn-slate-50` | `#F8F9F5` | — |
+| `--fn-slate-100` | `#EEF1EA` | Subtle separators, hover bg |
+| `--fn-slate-200` | `#D6DED7` | Default borders |
+| `--fn-slate-300` | `#7B8982` | — |
+| `--fn-slate-400` | `#58695F` | Placeholders, muted text |
+| `--fn-slate-500` | `#495F55` | Secondary text |
+| `--fn-slate-600` | `#41564D` | — |
+| `--fn-slate-700` | `#293F36` | — |
+| `--fn-slate-800` | `#17372F` | Headings, body text |
+| `--fn-slate-900` | `#102E28` | Darkest text |
 
 ### Surfaces
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| `--fn-bg-surface` | `#F8FAFB` | Page background |
+| `--fn-bg-surface` | `#F8F8F2` | Page background |
 | `--fn-bg-card` | `#FFFFFF` | Card/panel backgrounds |
-| `--fn-sidebar-bg` | `#0D3D3D` | Sidebar background |
-| `--fn-sidebar-text` | `#B8D8D8` | Sidebar inactive text |
+| `--fn-sidebar-bg` | `#123B32` | Sidebar background |
+| `--fn-sidebar-text` | `#D5E7DC` | Sidebar inactive text |
 | `--fn-sidebar-text-active` | `#FFFFFF` | Sidebar active text |
 
 ### Semantic
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| `--fn-success` / light / dark | `#059669` / `#ECFDF5` / `#047857` | Success states |
-| `--fn-error` / light / dark | `#EF4444` / `#FEF2F2` / `#DC2626` | Error states |
-| `--fn-warning` / light / dark | `#D97706` / `#FFFBEB` / `#B45309` | Warning states |
-| `--fn-info` / light / dark | `#0EA5E9` / `#E0F2FE` / `#0284C7` | Info states |
+| `--fn-success` / light / dark | `#116244` / `#ECFDF5` / `#395B30` | Success states |
+| `--fn-error` / light / dark | `#B52832` / `#FEF2F2` / `#901521` | Error states |
+| `--fn-warning` / light / dark | `#8C4E09` / `#FFFBEB` / `#804104` | Warning states |
+| `--fn-info` / light / dark | `#275B70` / `#E6EFF3` / `#21516B` | Info states |
 
 ---
 
@@ -75,7 +75,7 @@ Reference for visual design tokens, typography, and principles. The live source 
 
 Fallback: `-apple-system, BlinkMacSystemFont, sans-serif`
 
-Replaces Inter. Plus Jakarta Sans is more distinctive and friendly while remaining professional — avoids the "generic tech product" feel of Inter.
+Display headings use Georgia. Transactional email uses the recipient’s system sans-serif.
 
 ### Scale
 
@@ -152,7 +152,7 @@ Component-level classes are defined in `web/design-system/components.css`. These
 |-------|---------|
 | `input-field` | Text inputs, selects, textareas — border, radius, focus ring, placeholder color |
 | `label` | Form labels — size, weight, color |
-| `btn-primary` | Teal fill button — bg, text, hover, focus ring, disabled state |
+| `btn-primary` | Eucalyptus fill button — bg, text, hover, focus ring, disabled state |
 | `btn-secondary` | Bordered button — border, text, hover bg, focus ring |
 | `btn-ghost` | Transparent button — text only, hover bg, focus ring |
 | `card` | Card container — bg, border, radius, shadow |
@@ -163,18 +163,17 @@ All button classes set `:focus-visible { outline: 2px solid var(--fn-primary); o
 
 ---
 
+## Brand mark
+
+Three Frames shows three increasingly tilted outlines with a pivot dot at the foot of each. The site pairs the outlined mark in `web/public/logo.svg` with the FlashNote wordmark. Use ink on light surfaces and pale green (`#D2EDAA`) on dark surfaces.
+
+Browser and home screen icons fill the frames and omit the pivot dots for legibility. The PNG and ICO files in `web/public/` use pale green frames on the forest tile. The landing page uses `web/public/share.png` for link previews.
+
+Transactional emails use a live-text wordmark, paper surfaces, eucalyptus actions, and dark supporting text. The brand and action remain readable with images blocked.
+
 ## Design Principles
 
-1. **No gradients in UI.** Gradients are reserved for the logo/wordmark only. Buttons, links, text, and accents use flat solid colors.
-
-2. **Flat primary buttons.** Teal fill (`#0D6E6E`), white text, subtle hover darkening. No gradient fills, no lift/glow effects.
-
-3. **Cool slate neutrals.** Slate (`#E2E8F0`, `#64748B`, `#1E293B`) replaces warm stone (`#e7e5e4`, `#57534e`, `#1c1917`). Reads clinical, not spa.
-
-4. **Dark sidebar for visual grounding.** `#0D3D3D` dark teal sidebar provides navigation anchoring and visual weight on the left edge.
-
-5. **Colored accent bars on SOAP sections.** 3px vertical bars on the left edge of each SOAP section card — Subjective (teal), Objective (sky), Assessment (violet), Plan (green). Not background fills.
-
-6. **Plus Jakarta Sans replaces Inter.** More distinctive character, avoids the "every AI product uses Inter" association. Loaded via `next/font/google` for performance.
-
-7. **Contrast-first color choices.** All text colors meet WCAG AA (4.5:1 minimum). Primary teal `#0D6E6E` achieves 5.2:1 on white. No gradient text anywhere.
+1. **Solid colors.** Use flat fills for the wordmark, links, and actions. The primary button uses eucalyptus (`#17614F`) with white text.
+2. **Paper and ink.** Use paper (`#F8F8F2`) for page surfaces, ink (`#17372F`) for main text, and forest (`#123B32`) for the sidebar.
+3. **SOAP accents.** Use the section tokens for Subjective, Objective, Assessment, and Plan.
+4. **Contrast.** Verify foreground and background pairs against WCAG AA, including muted text and interactive states.

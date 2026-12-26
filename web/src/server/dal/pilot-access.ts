@@ -9,13 +9,14 @@ import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
 
 /** Called in the registration transaction after locking the single-use invite. */
-export async function redeemPilotAccess(client: pg.PoolClient, inviteId: string, userId: string): Promise<void> {
-  const result = await client.query(
+export async function redeemPilotAccess(client: pg.PoolClient, inviteId: string, userId: string): Promise<'pt' | 'recruiter'> {
+  const { rows: [grant] } = await client.query<{ tester_role: 'pt' | 'recruiter' }>(
     `UPDATE pilot_access SET user_id = $2, expires_at = NOW() + INTERVAL '7 days'
-     WHERE invite_code_id = $1 AND user_id IS NULL`,
+     WHERE invite_code_id = $1 AND user_id IS NULL RETURNING tester_role`,
     [inviteId, userId],
   );
-  if (result.rowCount !== 1) throw new Error('Pilot access could not be activated');
+  if (!grant) throw new Error('Pilot access could not be activated');
+  return grant.tester_role;
 }
 
 /** Operator-only. Call from a process authorized to administer the database. */
@@ -119,6 +120,41 @@ export async function setPilotAccessDisabled(
     await client.query('COMMIT');
     if (!grant) return 'changed';
     return grant.rows.length > 0 ? 'unchanged' : 'not_found';
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Operator-only. Add seven days to a redeemed grant, counted from today or the
+ * current end date, whichever is later. A disabled grant stays disabled.
+ * Returns null when the user has no grant.
+ */
+export async function extendPilotAccess(
+  operatorId: string,
+  userId: string,
+): Promise<{ expiresAt: Date; disabled: boolean } | null> {
+  const client = await getPoolClient();
+  try {
+    await client.query('BEGIN');
+    const { rows: [grant] } = await client.query<{ expires_at: Date; disabled: boolean }>(
+      `UPDATE pilot_access SET expires_at = GREATEST(expires_at, NOW()) + INTERVAL '7 days'
+       WHERE user_id = $1 RETURNING expires_at, disabled_at IS NOT NULL AS disabled`,
+      [userId],
+    );
+    if (grant) {
+      await auditService.logWithClient(client, {
+        userId: operatorId,
+        action: AuditAction.PILOT_ACCESS_EXTENDED,
+        status: 'SUCCESS',
+        metadata: { targetUserId: userId, expiresAt: grant.expires_at.toISOString() },
+      });
+    }
+    await client.query('COMMIT');
+    return grant ? { expiresAt: grant.expires_at, disabled: grant.disabled } : null;
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
     throw error;

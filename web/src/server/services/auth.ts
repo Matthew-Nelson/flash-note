@@ -14,7 +14,7 @@ import { findOrganizationByIdForUpdate } from '@/server/dal/organizations';
 import { addMember, countBillableSeats } from '@/server/dal/organization-members';
 import { getAccountLockoutStatus, recordFailedAttempt, resetFailedAttempts } from './lockout';
 import { createToken, validateAndConsumeToken } from './token';
-import { sendVerificationEmail } from './email';
+import { sendPilotInviteRedeemedEmail, sendVerificationEmail } from './email';
 import { auditService } from './audit';
 import { AuditAction } from '@/server/types';
 import type { User, SessionContext } from '@/server/types';
@@ -168,6 +168,7 @@ export async function register(
   let user: User;
   let sessionToken: string;
   let redeemedCodeId: string | undefined;
+  let pilotRole: 'pt' | 'recruiter' | undefined;
   let joinedOrganizationId: string | undefined;
   try {
     await client.query('BEGIN');
@@ -240,7 +241,7 @@ export async function register(
     if (validatedCode) {
       await markCodeAsUsed(client, validatedCode.id, user.id);
       if (validatedCode.invitedEmail) {
-        await redeemPilotAccess(client, validatedCode.id, user.id);
+        pilotRole = await redeemPilotAccess(client, validatedCode.id, user.id);
       }
       redeemedCodeId = validatedCode.id;
     }
@@ -312,6 +313,15 @@ export async function register(
     await sendVerificationEmail(email, verificationToken);
   } catch (error) {
     logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'verification_email_failed' }, 'Failed to send verification email');
+  }
+
+  // The redemption is already committed and audited, so a failed notice must not fail signup.
+  if (pilotRole) {
+    try {
+      await sendPilotInviteRedeemedEmail(pilotRole, user.id);
+    } catch (error) {
+      logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'service_auth', errorType: 'pilot_alert_email_failed', userId: user.id }, 'Failed to send pilot invite notice');
+    }
   }
 
   return {
