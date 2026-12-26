@@ -21,7 +21,7 @@ import { config } from '@/server/db/config';
  */
 
 const telemetrySchema = z.object({
-  type: z.enum(['unhandled_error', 'unhandled_rejection', 'error_boundary']),
+  type: z.enum(['unhandled_error', 'unhandled_rejection', 'error_boundary', 'action_failure']),
   message: z.string().max(1000),
   stack: z.string().max(5000).optional(),
   digest: z.string().max(100).optional(),

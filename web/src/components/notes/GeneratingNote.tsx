@@ -32,6 +32,9 @@ const LINE_CLASS = 'rounded-fn-sm bg-fn-bg-secondary animate-fn-shimmer';
 interface GeneratingNoteProps {
   patient?: NotePatient | null;
   shorthand: string;
+  /** Held by the form so the panel stays open when the draft replaces the skeleton. */
+  shorthandOpen?: boolean;
+  onShorthandOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -39,7 +42,7 @@ interface GeneratingNoteProps {
  * the text lands where its placeholder was. The response arrives whole, so
  * nothing here implies per-section progress.
  */
-export function GeneratingNote({ patient, shorthand }: GeneratingNoteProps) {
+export function GeneratingNote({ patient, shorthand, shorthandOpen, onShorthandOpenChange }: GeneratingNoteProps) {
   const [isSlow, setIsSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setIsSlow(true), SLOW_GENERATION_MS);
@@ -68,7 +71,7 @@ export function GeneratingNote({ patient, shorthand }: GeneratingNoteProps) {
       </p>
 
       {patient && <PatientContextPreview patient={patient} className="mb-4" />}
-      {shorthand && <OriginalSessionNotes shorthand={shorthand} />}
+      {shorthand && <OriginalSessionNotes shorthand={shorthand} open={shorthandOpen} onOpenChange={onShorthandOpenChange} />}
 
       <div aria-hidden="true" className="flex flex-col xl:flex-row gap-4 xl:gap-6">
         <div className="flex-1 min-w-0">

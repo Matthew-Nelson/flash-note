@@ -22,6 +22,9 @@ vi.mock('@/actions/notes', () => ({
   saveNoteAction: mockSaveNoteAction,
 }));
 
+const mockReportActionFailure = vi.hoisted(() => vi.fn<(error: unknown) => void>());
+vi.mock('@/lib/telemetry', () => ({ reportActionFailure: mockReportActionFailure }));
+
 const mockPush = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
@@ -230,6 +233,49 @@ describe('NoteGenerationForm', () => {
     expect(screen.getByLabelText(/Duration/)).toHaveValue(45);
     expect(screen.getByLabelText(/Session Notes/)).toHaveValue('Some notes');
     expect(screen.getByLabelText(/Additional Context/)).toHaveValue('Post-op');
+  });
+
+  it('keeps every entry when the generation request itself fails', async () => {
+    mockGenerateNoteAction
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(buildSuccessResponse());
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+
+    await user.type(screen.getByLabelText(/Session Notes/), 'Some notes');
+    await user.type(screen.getByLabelText(/Additional Context/), 'Post-op');
+    await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(NOTE_ERROR_MESSAGES['request_failed']);
+    expect(alert).not.toHaveTextContent('Failed to fetch');
+    expect(alert.parentElement).toHaveFocus();
+    expect(screen.getByLabelText(/Session Notes/)).toHaveValue('Some notes');
+    expect(screen.getByLabelText(/Additional Context/)).toHaveValue('Post-op');
+    expect(mockReportActionFailure).toHaveBeenCalledWith(expect.any(TypeError));
+
+    await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
+    expect(await screen.findByTestId('generated-note')).toBeInTheDocument();
+  });
+
+  it('shows nothing when the generation request fails after logout (Rule 4)', async () => {
+    let rejectGeneration!: (error: Error) => void;
+    mockGenerateNoteAction.mockReturnValueOnce(
+      new Promise((_resolve, reject) => { rejectGeneration = reject; }),
+    );
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+
+    await user.type(screen.getByLabelText(/Session Notes/), 'Some clinical notes');
+    await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
+    act(() => { window.dispatchEvent(new CustomEvent('flashnote:logout')); });
+    await act(async () => {
+      rejectGeneration(new TypeError('Failed to fetch'));
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Session Notes/)).toHaveValue('');
   });
 
   it('a regenerated note replaces the discarded one (stale note prevention)', async () => {
@@ -1016,6 +1062,23 @@ describe('NoteGenerationForm', () => {
       await screen.findByText("The selected template isn't available. Please try again."),
     ).toBeInTheDocument();
     expect(screen.getByTestId('generated-note')).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('keeps the draft and does not claim the save failed when its request is lost', async () => {
+    mockGenerateNoteAction.mockResolvedValue(buildSuccessResponse());
+    mockSaveNoteAction.mockRejectedValue(new TypeError('Failed to fetch'));
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+
+    await generate(user);
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
+
+    // The server may have saved it before the response was lost
+    expect(await screen.findByText(/couldn’t confirm that your note was saved/)).toBeInTheDocument();
+    expect(screen.getByTestId('generated-note')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save note' })).toBeEnabled();
+    expect(mockReportActionFailure).toHaveBeenCalledWith(expect.any(TypeError));
     expect(mockPush).not.toHaveBeenCalled();
   });
 

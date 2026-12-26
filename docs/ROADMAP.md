@@ -151,7 +151,7 @@ API-as-a-service is not planned. Pursuing it would require extracting a standalo
 
 | When | Work |
 |---|---|
-| 2026-12 | Generating a note now shows a skeleton of it in place of the disabled form. Fixed the shimmer on loading placeholders, which had no visible highlight. |
+| 2026-12 | Generating a note now shows a skeleton of it in place of the disabled form. A dropped generate or save request no longer loses the shorthand or the draft. Fixed the shimmer on loading placeholders, which had no visible highlight. |
 | 2026-12 | Rehearsed the live pilot from invite to revocation. Fixed two problems it found: a sleeping Neon database failing the first request (#141) and Vertex AI rejecting every generation (#143). |
 | 2026-12 | First pilot deployment. The release image can now run its own migrations, and CI checks that (#139). |
 | 2026-12 | Fictional-data pilot: invite-only access, generation limits, operator CLI, and the Deploy Pilot workflow (#137). CI now builds the release container. |

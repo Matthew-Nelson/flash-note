@@ -92,3 +92,29 @@ describe('minimum skeleton time', () => {
     expect(screen.queryByText('Reports pain 5/10.')).not.toBeInTheDocument();
   });
 });
+
+describe('original session notes across the change from skeleton to draft', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([true, false])('keeps the panel as the reader left it (open: %s)', async (open) => {
+    vi.mocked(generateNoteAction).mockResolvedValue(NOTE);
+    await submit();
+    if (open) fireEvent.click(screen.getByText('Original session notes'));
+    await advance(MIN_SKELETON_MS);
+
+    expect(review()).toBeInTheDocument();
+    const shorthand = screen.getByText('Pt knee pain 5/10');
+    if (open) expect(shorthand).toBeVisible();
+    else expect(shorthand).not.toBeVisible();
+
+    fireEvent.click(screen.getByText('Original session notes'));
+    await advance(1);
+    if (open) expect(shorthand).not.toBeVisible();
+    else expect(shorthand).toBeVisible();
+  });
+});

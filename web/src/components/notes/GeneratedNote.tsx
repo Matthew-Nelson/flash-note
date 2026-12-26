@@ -24,6 +24,9 @@ interface GeneratedNoteProps {
   patient?: NotePatient | null;
   visitDate?: string;
   shorthand?: string;
+  /** Held by the form so the panel stays open when the draft replaces the skeleton. */
+  shorthandOpen?: boolean;
+  onShorthandOpenChange?: (open: boolean) => void;
   note: GenerateNoteResponse;
   /** Receives every section with the reviewer's edits applied. */
   onSave: (content: NoteSectionData[]) => void;
@@ -475,7 +478,17 @@ function buildFullNoteText(
     .join('\n\n');
 }
 
-export function GeneratedNote({ title, patient, note, onSave, isSaving, shorthand, visitDate }: GeneratedNoteProps) {
+export function GeneratedNote({
+  title,
+  patient,
+  note,
+  onSave,
+  isSaving,
+  shorthand,
+  shorthandOpen,
+  onShorthandOpenChange,
+  visitDate,
+}: GeneratedNoteProps) {
   const [editingSections, setEditingSections] = useState<Record<string, string>>({});
   const [editedNote, setEditedNote] = useState<Partial<Record<string, string>>>({});
 
@@ -596,7 +609,7 @@ export function GeneratedNote({ title, patient, note, onSave, isSaving, shorthan
       {patient && <PatientContextPreview patient={patient} className="mb-4" />}
 
       {shorthand && (
-        <OriginalSessionNotes shorthand={shorthand} />
+        <OriginalSessionNotes shorthand={shorthand} open={shorthandOpen} onOpenChange={onShorthandOpenChange} />
       )}
 
       {/* SOAP sections + suggestions panel */}

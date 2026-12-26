@@ -8,6 +8,8 @@ import type { GenerateNoteResponse } from '@/actions/notes';
 import { GeneratedNote } from './GeneratedNote';
 import { GeneratingNote, MIN_SKELETON_MS } from './GeneratingNote';
 import { Alert, Button, ConfirmDialog } from '@/components/ui';
+import { reportActionFailure } from '@/lib/telemetry';
+import type { ActionResult } from '@/lib/types/actions';
 import type { NoteSection, NoteType, NoteTemplateWithSections, NotePatient } from '@/lib/types';
 import { generateNoteSchema } from '@/lib/schemas/notes';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
@@ -33,7 +35,21 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
   ai_unavailable: 'The AI service is temporarily unavailable. Please try again later.',
   ai_error: 'Something went wrong generating your note. Please try again.',
   internal_error: 'Something went wrong. Please try again.',
+  request_failed:
+    'The request didn’t go through. Your session notes are still here. Try again, or copy them and refresh the page if it keeps failing.',
 };
+
+/**
+ * A Server Action call rejects when no usable response arrives: the connection
+ * dropped, or a deploy replaced the action. Uncaught, that reaches the route's
+ * error boundary, which unmounts the form and loses unsaved work.
+ */
+function toRequestFailure(code: 'request_failed' | 'save_unconfirmed') {
+  return (error: unknown): Extract<ActionResult, { success: false }> => {
+    reportActionFailure(error);
+    return { success: false, error: code };
+  };
+}
 
 const NOTE_TYPE_LABELS: Record<NoteType, string> = {
   daily_note: 'Daily Note',
@@ -140,6 +156,7 @@ export function NoteGenerationForm({
   // Separate from isPending, which stays true until the request settles: PHI
   // cleanup has to take the shorthand off screen while one is still in flight.
   const [isGenerating, setIsGenerating] = useState(false);
+  const [shorthandOpen, setShorthandOpen] = useState(false);
   const [isSaving, startSaving] = useTransition();
   const router = useRouter();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -199,6 +216,7 @@ export function NoteGenerationForm({
     setVisitDate('');
     setGeneratedNote(null);
     setIsGenerating(false);
+    setShorthandOpen(false);
     setErrorCode(null);
     setSaveErrorCode(null);
     setFieldErrors(null);
@@ -262,7 +280,7 @@ export function NoteGenerationForm({
     const generation = ++generationRef.current;
     const startedAt = performance.now();
     startTransition(async () => {
-      const result = await generateNoteAction(formData);
+      const result = await generateNoteAction(formData).catch(toRequestFailure('request_failed'));
       // Only a note waits out the minimum; an error is shown at once.
       const remaining = MIN_SKELETON_MS - (performance.now() - startedAt);
       if (result.success && remaining > 0) {
@@ -304,7 +322,7 @@ export function NoteGenerationForm({
       formData.set('modality', modality);
       if (duration.trim()) formData.set('durationMinutes', duration);
       formData.set('generationTimeMs', String(note.metadata.generationTimeMs));
-      const result = await saveNoteAction(formData);
+      const result = await saveNoteAction(formData).catch(toRequestFailure('save_unconfirmed'));
       if (generation !== generationRef.current) return;
       if (result.success) {
         router.push(`/dashboard/notes/${result.data.id}`);
@@ -409,6 +427,8 @@ export function NoteGenerationForm({
             patient={selectedPatient}
             visitDate={visitDate}
             shorthand={quickNotes.trim()}
+            shorthandOpen={shorthandOpen}
+            onShorthandOpenChange={setShorthandOpen}
             note={generatedNote}
             onSave={(content) => handleSave(generatedNote, content)}
             isSaving={isSaving}
@@ -424,7 +444,12 @@ export function NoteGenerationForm({
           </button>
         </div>
       ) : isGenerating ? (
-        <GeneratingNote patient={selectedPatient} shorthand={quickNotes.trim()} />
+        <GeneratingNote
+          patient={selectedPatient}
+          shorthand={quickNotes.trim()}
+          shorthandOpen={shorthandOpen}
+          onShorthandOpenChange={setShorthandOpen}
+        />
       ) : (
         <div className="rounded-fn-lg bg-fn-bg-card border border-fn-border">
           <form inert={!!picker} method="post" onSubmit={handleSubmit} noValidate>

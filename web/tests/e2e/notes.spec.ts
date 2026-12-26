@@ -123,6 +123,52 @@ test.describe('Note generation', () => {
     await expect(page.getByRole('main')).toContainText(/Notes This Month\s*1(?!\d)/);
   });
 
+  test('original session notes stay open when the draft replaces the skeleton', async ({ page }) => {
+    await signInNewUser(page, { label: 'open-shorthand' });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/dashboard/notes/new', async (route) => {
+      if (route.request().method() === 'POST') await held;
+      await route.continue();
+    });
+    const shorthand = 'Pt reports L knee pain after stairs';
+    await generateNote(page, shorthand);
+
+    await expect(page.getByRole('heading', { name: 'Writing your note…' })).toBeVisible();
+    await page.getByText('Original session notes').click();
+    await expect(page.getByText(shorthand, { exact: true })).toBeVisible();
+    release();
+
+    await expect(page.getByText(MOCK_SUBJECTIVE)).toBeVisible();
+    await expect(page.getByText(shorthand, { exact: true })).toBeVisible();
+  });
+
+  test('a dropped connection keeps the shorthand, then the draft', async ({ page }) => {
+    await signInNewUser(page, { label: 'dropped-connection' });
+    let offline = true;
+    await page.route('**/dashboard/notes/new', async (route) => {
+      if (offline && route.request().method() === 'POST') await route.abort('connectionfailed');
+      else await route.continue();
+    });
+    const shorthand = 'Pt reports L knee pain after stairs';
+    await generateNote(page, shorthand);
+    await expect(page.getByText(/^The request didn’t go through/)).toBeVisible();
+    await expect(page.getByLabel('Session Notes')).toHaveValue(shorthand);
+
+    offline = false;
+    await page.getByRole('button', { name: 'Generate Professional Note' }).click();
+    await expect(page.getByText(MOCK_SUBJECTIVE)).toBeVisible();
+
+    offline = true;
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page.getByText(/^We couldn’t confirm that your note was saved/)).toBeVisible();
+    await expect(page.getByText(MOCK_SUBJECTIVE)).toBeVisible();
+
+    offline = false;
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
+  });
+
   test('rejects empty session notes without generating', async ({ page }) => {
     await signInNewUser(page, { label: 'generate-empty' });
     await page.goto('/dashboard/notes/new');
