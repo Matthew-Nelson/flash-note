@@ -96,7 +96,6 @@ Work through [BUGS.md](./BUGS.md). The backlog was re-verified against the code 
 | Auto-generated note titles (the `title` field exists; nothing generates a title) | ❌ |
 | PDF export (patient, provider, date, SOAP sections) | ❌ |
 | Time-saved tracking on the dashboard (per note and cumulative) | ❌ |
-| Rate a generated note: a quick score and an optional comment, so testers can flag problems in the app. Treat the comment as PHI | ❌ |
 
 ### 4. Quality
 
@@ -142,7 +141,7 @@ The [launch checklist](./LAUNCH_CHECKLIST.md) records requirements for any futur
 
 ## Ideas (not scheduled)
 
-OAuth/social login, treatment-plan generation, a custom template builder UI, conversational or review modes, and Mermaid diagrams of the database schema and auth flow in the docs. Earlier research for these is in the [historical docs](#history).
+OAuth/social login, treatment-plan generation, a custom template builder UI, conversational or review modes, rating a generated note (a quick score and an optional comment, treated as PHI), and Mermaid diagrams of the database schema and auth flow in the docs. Earlier research for these is in the [historical docs](#history).
 
 API-as-a-service is not planned. Pursuing it would require extracting a standalone API server (see the ADR in CLAUDE.md).
 
