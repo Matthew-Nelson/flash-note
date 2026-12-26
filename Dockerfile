@@ -39,6 +39,9 @@ COPY --from=builder /app/web/public ./web/public
 # Migration files for Cloud Run migration job
 COPY --from=builder /app/web/src/server/db/migrate.mjs ./web/src/server/db/migrate.mjs
 COPY --from=builder /app/web/src/server/db/migrations ./web/src/server/db/migrations
+# The standalone output keeps pg under .pnpm, where the server's own links reach
+# it but a plain `import 'pg'` from migrate.mjs does not.
+RUN ln -s .pnpm/node_modules/pg node_modules/pg
 USER nextjs
 EXPOSE 3000
 ENV NEXT_MANUAL_SIG_HANDLE=true
