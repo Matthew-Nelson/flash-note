@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { GeminiProvider } from './gemini-provider';
 import {
   RateLimitError,
@@ -388,6 +388,10 @@ describe('GeminiProvider', () => {
   });
 
   describe('retry logic', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('requires a new reservation before retrying a model request', async () => {
       const denial = new Error('Pilot generation limit');
       const beforeAttempt = vi.fn()
@@ -435,6 +439,7 @@ describe('GeminiProvider', () => {
     });
 
     it('should respect retry-after header on 429', async () => {
+      vi.useFakeTimers();
       const headers = new Headers();
       headers.set('retry-after', '2');
 
@@ -458,8 +463,13 @@ describe('GeminiProvider', () => {
           }),
       });
 
-      const result = await provider.generatePTNote('test system prompt', 'test user prompt', requestConfig);
+      const generation = provider.generatePTNote('test system prompt', 'test user prompt', requestConfig);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
 
+      const result = await generation;
+      expect(mockFetch).toHaveBeenCalledTimes(2);
       expect(result.note.subjective).toBe(validPTNoteResponse.subjective);
       const warnCall = mockLogger.warn.mock.calls.find(
         (call: unknown[]) => typeof call[0] === 'object' && call[0] !== null && 'source' in (call[0] as Record<string, unknown>) && (call[0] as Record<string, unknown>).source === 'llm_service',

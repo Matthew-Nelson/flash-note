@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 
 import { getSession } from '@/server/lib/get-session';
-import { findBuiltinTemplates, findPatientById } from '@/server/dal';
+import { findPatientById } from '@/server/dal';
 import { TopBar } from '@/components/TopBar';
 import { NoteGenerationForm } from '@/components/notes';
 import { auditService } from '@/server/services/audit';
@@ -16,9 +16,7 @@ interface Props {
 /**
  * /dashboard/notes/new — Server Component.
  *
- * Preloads:
- *   - Builtin note templates (for the template selector / future UI)
- *   - Selected patient when `?patientId=...` query param provided (Rule 5)
+ * Preloads the selected patient when `?patientId=...` is provided (Rule 5).
  *
  * PHI context flows: Server Component loads patient -> NoteGenerationForm
  * receives `selectedPatient` + `initialPatientId` -> generation FormData
@@ -30,7 +28,6 @@ export default async function NewNotePage({ searchParams }: Props) {
   if (!session) redirect('/login?reason=session_expired');
 
   const sp = await searchParams;
-  const templates = await findBuiltinTemplates();
   // An invalid or repeated ?patientId= is ignored rather than 404ing: the
   // param only preselects a patient, and the page works without one.
   const patientId = patientIdSchema.safeParse(sp.patientId);
@@ -53,7 +50,6 @@ export default async function NewNotePage({ searchParams }: Props) {
       <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 w-full max-w-6xl mx-auto">
         <NoteGenerationForm
           key={selectedPatient?.id ?? 'unlinked'}
-          templates={templates}
           selectedPatient={selectedPatient && {
             id: selectedPatient.id,
             firstName: selectedPatient.firstName,

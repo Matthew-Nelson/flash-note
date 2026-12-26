@@ -1,6 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import { resolve } from 'path';
 
+const serverTests = 'src/server/**/*.test.{ts,tsx}';
+const excluded = ['tests/e2e/**', '.next/', 'node_modules/'];
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -8,9 +11,21 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}'],
-    exclude: ['tests/e2e/**', '.next/', 'node_modules/'],
+    projects: [
+      {
+        extends: true,
+        test: { name: 'server', environment: 'node', include: [serverTests], exclude: excluded },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'app',
+          environment: 'jsdom',
+          include: ['src/**/*.test.{ts,tsx}'],
+          exclude: [...excluded, serverTests],
+        },
+      },
+    ],
     setupFiles: ['src/test/setup.ts'],
     // Isolation by default: per-file clearAllMocks kept mockResolvedValue
     // implementations alive across tests, so one test's arrangement could

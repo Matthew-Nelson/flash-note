@@ -10,7 +10,7 @@ import { GeneratingNote, MIN_SKELETON_MS } from './GeneratingNote';
 import { Alert, Button, ConfirmDialog } from '@/components/ui';
 import { reportActionFailure } from '@/lib/telemetry';
 import type { ActionResult } from '@/lib/types/actions';
-import type { NoteSection, NoteType, NoteTemplateWithSections, NotePatient } from '@/lib/types';
+import type { NoteSection, NoteType, NotePatient } from '@/lib/types';
 import { generateNoteSchema } from '@/lib/schemas/notes';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import { loadNotePatient, searchNotePatients } from '@/actions/patients';
@@ -106,8 +106,6 @@ function StepIndicator({ activeStep }: { activeStep: 1 | 2 }) {
 }
 
 export interface NoteGenerationFormProps {
-  /** Builtin + user templates preloaded by the /notes/new server component. */
-  templates?: NoteTemplateWithSections[];
   /** When /notes/new?patientId=... is visited, the server component preloads
    * the patient and passes it here so the context panel renders immediately. */
   selectedPatient?: NotePatient | null;
@@ -128,7 +126,6 @@ async function searchPatients(query: string, signal: AbortSignal) {
 const subscribeToHydration = () => () => {};
 
 export function NoteGenerationForm({
-  templates: _templates,
   selectedPatient: initialPatient,
   initialPatientId = null,
 }: NoteGenerationFormProps = {}) {
