@@ -65,7 +65,7 @@ Records:
 ### Before inviting a physical therapist
 
 - [ ] Reduce unsupported statements in generated notes ([BUGS.md](./BUGS.md)), or tell testers what to look for.
-- [ ] Add an operator command to extend access. A grant cannot be extended today, and it ends seven days after signup.
+- [x] The operator CLI can extend access by seven days (`extend`).
 - [ ] Avoid deploying while a tester is working. An open tab keeps the old version, a submit from it may fail, and refreshing loses unsaved shorthand.
 - [ ] Add a pre-deploy check that sends the app's real prompt to Vertex AI. The mocked tests did not catch #143.
 - [ ] Verify a sending domain in Resend and update `PILOT_EMAIL_FROM_ADDRESS`. Until then, mail reaches only the Resend account's own address.
@@ -103,9 +103,10 @@ NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server sc
 NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts revoke "$PILOT_OPERATOR_ID" "$PILOT_INVITEE_EMAIL"
 NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts disable "$PILOT_OPERATOR_ID" "$PILOT_USER_ID"
 NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts enable "$PILOT_OPERATOR_ID" "$PILOT_USER_ID"
+NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts extend "$PILOT_OPERATOR_ID" "$PILOT_USER_ID"
 ```
 
-`revoke` cancels unredeemed invites for an email address. Use `disable` once the invite has been redeemed. Use `recruiter` in place of `pt` for a recruiter account. Migration 007 assigns existing pilot grants the recruiter allowance. Use a named pilot account for operator smoke tests so its attempts count toward the shared allowance.
+`revoke` cancels unredeemed invites for an email address. Use `disable` once the invite has been redeemed. `extend` adds seven days from today or the current end date, whichever is later. It does not re-enable a disabled account or reset its generation attempts. Use `recruiter` in place of `pt` for a recruiter account. Migration 007 assigns existing pilot grants the recruiter allowance. Use a named pilot account for operator smoke tests so its attempts count toward the shared allowance.
 
 The same CLI accepts `status`, `pause <operator-id>`, `resume <operator-id>`, and `reset <operator-id>`. Review the current-cycle count alongside actual Vertex AI usage before resetting. Reservations consume an allowance even if delivery to Vertex AI is uncertain. Reset starts a fresh cycle for all accounts and preserves the previous attempt history and pause state. A pause blocks new reservations. Requests that already hold a reservation may finish.
 

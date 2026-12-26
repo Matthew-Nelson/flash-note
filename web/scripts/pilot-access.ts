@@ -6,7 +6,7 @@ const operatorId = z.guid();
 const command = z.union([
   z.tuple([z.literal('issue'), operatorId, z.enum(['pt', 'recruiter']), z.email().max(255), z.string().min(1)]),
   z.tuple([z.literal('revoke'), operatorId, z.email().max(255)]),
-  z.tuple([z.enum(['disable', 'enable']), operatorId, z.guid()]),
+  z.tuple([z.enum(['disable', 'enable', 'extend']), operatorId, z.guid()]),
   z.tuple([z.enum(['pause', 'resume', 'reset']), operatorId]),
   z.tuple([z.literal('status')]),
 ]).safeParse(process.argv.slice(2));
@@ -15,7 +15,7 @@ async function main() {
   if (!command.success) {
     console.error('Usage: pilot-access issue <operator-id> <pt|recruiter> <email> <new-private-file>');
     console.error('       pilot-access revoke <operator-id> <invited-email>');
-    console.error('       pilot-access <disable|enable> <operator-id> <user-id>');
+    console.error('       pilot-access <disable|enable|extend> <operator-id> <user-id>');
     console.error('       pilot-access <pause|resume|reset> <operator-id>');
     console.error('       pilot-access status');
     process.exitCode = 1;
@@ -24,7 +24,7 @@ async function main() {
 
   const { db } = await import('../src/server/db');
   try {
-    const { issuePilotInvite, revokePilotInvites, setPilotAccessDisabled } = await import('../src/server/dal/pilot-access');
+    const { extendPilotAccess, issuePilotInvite, revokePilotInvites, setPilotAccessDisabled } = await import('../src/server/dal/pilot-access');
     const [action] = command.data;
     if (action === 'issue') {
       const [, actor, role, email, output] = command.data;
@@ -58,6 +58,16 @@ async function main() {
         return;
       }
       console.log(result === 'changed' ? 'Pilot access updated.' : `Pilot access was already ${action}d.`);
+    } else if (action === 'extend') {
+      const [, actor, target] = command.data;
+      const grant = await extendPilotAccess(actor, target);
+      if (!grant) {
+        console.error('No pilot access exists for that user ID. Nothing was changed.');
+        process.exitCode = 1;
+        return;
+      }
+      console.log(`Pilot access now ends ${grant.expiresAt.toISOString()}.`);
+      if (grant.disabled) console.log('This account is still disabled. Use enable to restore sign-in.');
     } else {
       const { getPilotGenerationStatus, updatePilotGeneration } = await import('../src/server/dal/pilot-generation');
       if (action !== 'status') {
