@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { generateNoteAction, saveNoteAction } from '@/actions/notes';
 import type { GenerateNoteResponse } from '@/actions/notes';
 import { GeneratedNote } from './GeneratedNote';
+import { GeneratingNote } from './GeneratingNote';
 import { Alert, Button, ConfirmDialog } from '@/components/ui';
 import type { NoteSection, NoteType, NoteTemplateWithSections, NotePatient } from '@/lib/types';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
@@ -135,6 +136,9 @@ export function NoteGenerationForm({
   const [saveErrorCode, setSaveErrorCode] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [isPending, startTransition] = useTransition();
+  // Separate from isPending, which stays true until the request settles: PHI
+  // cleanup has to take the shorthand off screen while one is still in flight.
+  const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, startSaving] = useTransition();
   const router = useRouter();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -193,6 +197,7 @@ export function NoteGenerationForm({
     setDuration('');
     setVisitDate('');
     setGeneratedNote(null);
+    setIsGenerating(false);
     setErrorCode(null);
     setSaveErrorCode(null);
     setFieldErrors(null);
@@ -232,6 +237,7 @@ export function NoteGenerationForm({
     if (!validVisitDate || picker || (selectedPatient?.context && patientContext.trim())) return;
     setErrorCode(null);
     setFieldErrors(null);
+    setIsGenerating(true);
     const generation = ++generationRef.current;
     startTransition(async () => {
       const formData = new FormData();
@@ -244,6 +250,7 @@ export function NoteGenerationForm({
       if (patientId) formData.set('patientId', patientId);
       const result = await generateNoteAction(formData);
       if (generation !== generationRef.current) return;
+      setIsGenerating(false);
       if (result.success) {
         setGeneratedNote(result.data);
       } else {
@@ -305,7 +312,7 @@ export function NoteGenerationForm({
 
   return (
     <div>
-      <StepIndicator activeStep={generatedNote ? 2 : 1} />
+      <StepIndicator activeStep={generatedNote || isGenerating ? 2 : 1} />
 
       {/* Error display — above form per spec */}
       <div ref={errorRef} tabIndex={-1} className="scroll-mt-24" aria-live="assertive">
@@ -328,7 +335,7 @@ export function NoteGenerationForm({
         {isSaving ? 'Saving note…' : ''}
       </div>
 
-      {generatedNote && selectedPatient && (
+      {(generatedNote || isGenerating) && selectedPatient && (
         <PatientContextPreview patient={selectedPatient} className="mb-4" />
       )}
       <div aria-live="polite">
@@ -398,6 +405,8 @@ export function NoteGenerationForm({
             Discard and edit session notes
           </button>
         </div>
+      ) : isGenerating ? (
+        <GeneratingNote shorthand={quickNotes.trim()} />
       ) : (
         <div className="rounded-fn-lg bg-fn-bg-card border border-fn-border">
           <form inert={!!picker} method="post" onSubmit={handleSubmit} noValidate>
@@ -614,21 +623,10 @@ export function NoteGenerationForm({
               <Button
                 type="submit"
                 disabled={!validVisitDate || isPending || !!picker || !!(selectedPatient?.context && patientContext.trim())}
-                loading={isPending}
-                aria-busy={isPending}
                 className="w-full md:w-auto"
               >
-                {isPending ? 'Generating...' : 'Generate Professional Note'}
+                Generate Professional Note
               </Button>
-            </div>
-
-            {/* Loading status */}
-            <div aria-live="polite" className="empty:hidden pb-4 px-4">
-              {isPending && (
-                <p className="text-fn-sm text-fn-text-secondary text-center">
-                  Generating your professional note... (this may take up to 30 seconds)
-                </p>
-              )}
             </div>
           </form>
         </div>

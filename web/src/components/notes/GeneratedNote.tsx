@@ -6,6 +6,7 @@ import type { GenerateNoteResponse } from '@/actions/notes';
 import { Button } from '@/components/ui';
 import { NOTE_SECTION_MAX_LENGTH } from '@/lib/schemas/notes';
 import type { NoteSection as NoteSectionData } from '@/lib/types';
+import { OriginalSessionNotes } from './OriginalSessionNotes';
 
 type BillingData = NonNullable<GenerateNoteResponse['billing']>;
 type BillingCharge = NonNullable<BillingData['charges']>[number];
@@ -585,12 +586,7 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
       </div>
 
       {shorthand && (
-        <details className="mb-4 rounded-fn-base border border-fn-border bg-fn-primary-50 print:hidden">
-          <summary className="cursor-pointer px-4 py-3 font-semibold text-fn-primary text-sm">
-            Original session notes
-          </summary>
-          <p className="whitespace-pre-wrap break-words px-4 pb-4 leading-relaxed">{shorthand}</p>
-        </details>
+        <OriginalSessionNotes shorthand={shorthand} />
       )}
 
       {/* SOAP sections + suggestions panel */}

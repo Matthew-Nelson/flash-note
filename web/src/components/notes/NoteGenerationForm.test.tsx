@@ -159,7 +159,7 @@ describe('NoteGenerationForm', () => {
     );
   });
 
-  it('shows loading state (pending) during submission — button is disabled', async () => {
+  it('replaces the form with the note skeleton while generating', async () => {
     let resolveAction!: (v: unknown) => void;
     mockGenerateNoteAction.mockReturnValue(
       new Promise((resolve) => {
@@ -173,13 +173,51 @@ describe('NoteGenerationForm', () => {
     await user.type(screen.getByRole('textbox', { name: /Session Notes/i }), 'Some notes');
     await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Generating/ })).toBeDisabled();
+    expect(await screen.findByRole('heading', { name: 'Writing your note…' })).toHaveFocus();
+    expect(screen.getByText('Some notes')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Generate Professional Note' })).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolveAction(buildSuccessResponse());
+      await Promise.resolve();
     });
 
-    expect(screen.getByText(/this may take up to 30 seconds/)).toBeInTheDocument();
+    expect(screen.getByTestId('generated-note')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Writing your note…' })).not.toBeInTheDocument();
+  });
 
-    resolveAction(buildSuccessResponse());
+  it('brings the form back with every entry intact when generation fails', async () => {
+    let resolveAction!: (v: unknown) => void;
+    mockGenerateNoteAction.mockReturnValue(
+      new Promise((resolve) => {
+        resolveAction = resolve;
+      })
+    );
+    const user = userEvent.setup();
+
+    render(<NoteGenerationForm />);
+
+    await user.selectOptions(screen.getByLabelText('Note Type'), 'progress_note');
+    await user.selectOptions(screen.getByLabelText('Modality'), 'telehealth');
+    await user.type(screen.getByLabelText(/Duration/), '45');
+    await user.type(screen.getByLabelText(/Session Notes/), 'Some notes');
+    await user.type(screen.getByLabelText(/Additional Context/), 'Post-op');
+    await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
+    await screen.findByRole('heading', { name: 'Writing your note…' });
+
+    await act(async () => {
+      resolveAction({ success: false, error: 'ai_timeout' });
+      await Promise.resolve();
+    });
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(NOTE_ERROR_MESSAGES['ai_timeout']);
+    expect(alert.parentElement).toHaveFocus();
+    expect(screen.getByLabelText('Note Type')).toHaveValue('progress_note');
+    expect(screen.getByLabelText('Modality')).toHaveValue('telehealth');
+    expect(screen.getByLabelText(/Duration/)).toHaveValue(45);
+    expect(screen.getByLabelText(/Session Notes/)).toHaveValue('Some notes');
+    expect(screen.getByLabelText(/Additional Context/)).toHaveValue('Post-op');
   });
 
   it('a regenerated note replaces the discarded one (stale note prevention)', async () => {
@@ -325,7 +363,7 @@ describe('NoteGenerationForm', () => {
     await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
 
     await waitFor(() => {
-      expect(textarea).toHaveAttribute('aria-describedby', 'quickNotes-error');
+      expect(screen.getByRole('textbox', { name: /Session Notes/i })).toHaveAttribute('aria-describedby', 'quickNotes-error');
     });
   });
 
@@ -438,10 +476,13 @@ describe('NoteGenerationForm', () => {
       expect(mockGenerateNoteAction).toHaveBeenCalledOnce();
     });
 
+    expect(screen.getByText('Some clinical notes')).toBeInTheDocument();
+
     // Logout while the LLM call is still in flight
     act(() => {
       window.dispatchEvent(new CustomEvent('flashnote:logout'));
     });
+    expect(screen.queryByText('Some clinical notes')).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Session Notes/i })).toHaveValue('');
 
     await act(async () => {
@@ -496,12 +537,9 @@ describe('NoteGenerationForm', () => {
 
     await user.type(screen.getByRole('textbox', { name: /Session Notes/i }), 'Some clinical notes');
     const submit = screen.getByRole('button', { name: 'Generate Professional Note' });
-    await user.click(submit);
-    await waitFor(() => {
-      expect(mockGenerateNoteAction).toHaveBeenCalledTimes(1);
-    });
-    // Submit the form again (Enter) while the first request is pending
+    // Submit twice before the skeleton replaces the form
     act(() => {
+      submit.closest('form')!.requestSubmit();
       submit.closest('form')!.requestSubmit();
     });
     await waitFor(() => {

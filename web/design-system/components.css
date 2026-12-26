@@ -173,6 +173,13 @@
    LOADING STATES
    ============================================ */
 
+/* The highlight fn-shimmer moves; without it the animation has nothing to show.
+   At 200% wide, the keyframes travel exactly one tile, so the loop is seamless. */
+.animate-fn-shimmer {
+  background-image: linear-gradient(90deg, transparent, var(--fn-slate-200), transparent);
+  background-size: 200% 100%;
+}
+
 .loading-spinner {
   width: 60px;
   height: 60px;
