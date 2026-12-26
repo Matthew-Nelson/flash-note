@@ -144,6 +144,12 @@ export class ClaudeProvider extends BaseLLMProvider {
         signal: controller.signal,
       });
 
+      if (!response.ok) {
+        // A proxy can answer 429/5xx with HTML. The status decides the error type.
+        const errorBody = ClaudeResponseSchema.safeParse(await response.json().catch(() => null));
+        throw this.handleHttpError(response.status, response.headers, errorBody.data ?? {});
+      }
+
       const rawJson: unknown = await response.json();
       clearTimeout(timeoutId);
 
@@ -152,10 +158,6 @@ export class ClaudeProvider extends BaseLLMProvider {
         throw new ParseError(this.name, 'Unexpected Claude API response structure');
       }
       const data = parseResult.data;
-
-      if (!response.ok) {
-        throw this.handleHttpError(response.status, response.headers, data);
-      }
 
       if (data.error) {
         throw this.handleApiError(data.error);

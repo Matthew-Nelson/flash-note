@@ -158,6 +158,22 @@ FlashNote - AI-powered documentation for physical therapists
 }
 
 /**
+ * Tell the pilot operator that an invite was redeemed. Identifies the tester
+ * by role and user ID only, never by email address.
+ */
+export async function sendPilotInviteRedeemedEmail(role: 'pt' | 'recruiter', userId: string): Promise<void> {
+  if (!config.PILOT_ALERT_EMAIL) return;
+
+  const text = `A ${role} pilot invite was redeemed.\n\nUser ID: ${userId}\n\nIf you did not expect this, disable the account with the operator CLI.`;
+  await sendEmail(
+    config.PILOT_ALERT_EMAIL,
+    'FlashNote pilot invite redeemed',
+    `<p>${text.replaceAll('\n\n', '</p><p>')}</p>`,
+    text,
+  );
+}
+
+/**
  * Internal: send email via Resend, or log to console in dev mode.
  */
 async function sendEmail(

@@ -187,6 +187,19 @@ describe('GeminiProvider', () => {
       );
     });
 
+    it.each([
+      [429, 'rate_limited', 0],
+      [503, 'provider_error', undefined],
+    ])('should classify a %i with an HTML body by its status', async (status, code, retryAfterMs) => {
+      mockFetch.mockImplementation(() => Promise.resolve(
+        new Response('<html>busy</html>', { status, headers: { 'retry-after': '0' } }),
+      ));
+
+      await expect(
+        provider.generatePTNote('test system prompt', 'test user prompt', requestConfig),
+      ).rejects.toMatchObject({ code, retryAfterMs });
+    });
+
     it('should throw AuthenticationError for 401 response', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
@@ -860,6 +873,42 @@ describe('GeminiProvider', () => {
 
       // Token fetched once, API called twice = 3 total fetch calls
       expect(mockFetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('should give up on a token request that hangs', async () => {
+      const adcProvider = new GeminiProvider({
+        model: 'gemini-2.5-flash',
+        apiUrl: 'https://us-central1-aiplatform.googleapis.com/v1',
+        useADC: true,
+        retryConfig: { ...FAST_RETRY_CONFIG, maxRetries: 0 },
+      });
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(
+        AbortSignal.abort(Object.assign(new Error('timed out'), { name: 'TimeoutError' })),
+      );
+      mockFetch.mockImplementation((_url: string, init?: RequestInit) =>
+        init?.signal?.aborted ? Promise.reject(init.signal.reason as Error) : Promise.resolve(new Response('{}')),
+      );
+
+      await expect(
+        adcProvider.generatePTNote('test system prompt', 'test user prompt', requestConfig),
+      ).rejects.toBeInstanceOf(TimeoutError);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('should report a token network failure as a NetworkError without using an attempt', async () => {
+      const adcProvider = new GeminiProvider({
+        model: 'gemini-2.5-flash',
+        apiUrl: 'https://us-central1-aiplatform.googleapis.com/v1',
+        useADC: true,
+        retryConfig: { ...FAST_RETRY_CONFIG, maxRetries: 0 },
+      });
+      const beforeAttempt = vi.fn();
+      mockFetch.mockRejectedValue(new TypeError('fetch failed'));
+
+      await expect(
+        adcProvider.generatePTNote('test system prompt', 'test user prompt', { ...requestConfig, beforeAttempt }),
+      ).rejects.toBeInstanceOf(NetworkError);
+      expect(beforeAttempt).not.toHaveBeenCalled();
     });
 
     it('should throw AuthenticationError when metadata server returns error', async () => {

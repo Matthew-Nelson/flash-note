@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TestDbHandle } from '@/test/db-harness';
 
-vi.mock('@/server/services/email', () => ({ sendVerificationEmail: vi.fn() }));
+vi.mock('@/server/services/email', () => ({ sendPilotInviteRedeemedEmail: vi.fn(), sendVerificationEmail: vi.fn() }));
 
 describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', () => {
   let database: TestDbHandle;
@@ -82,6 +82,33 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
     expect(await auth.login(email, 'IncorrectPassword1', {})).toEqual({ success: false, error: 'invalid_credentials' });
   });
 
+  it('extends an active grant from its end date and an ended one from today', async () => {
+    const invitee = 'extended-pilot@example.test';
+    const inviteCode = await pilot.issuePilotInvite(operatorId, invitee, 'pt');
+    const signup = await auth.register(invitee, password, { inviteCode });
+    if (!signup.success) throw new Error('Expected registration to succeed');
+    const { id } = signup.user;
+    const daysLeft = async () => {
+      const { rows: [row] } = await database.pool.query<{ days: number }>(
+        'SELECT ROUND(EXTRACT(EPOCH FROM expires_at - NOW()) / 86400)::int AS days FROM pilot_access WHERE user_id = $1', [id],
+      );
+      return row?.days;
+    };
+
+    expect(await pilot.extendPilotAccess(operatorId, id)).toMatchObject({ disabled: false });
+    expect(await daysLeft()).toBe(14);
+
+    await database.pool.query("UPDATE pilot_access SET expires_at = NOW() - INTERVAL '3 days' WHERE user_id = $1", [id]);
+    expect(await auth.login(invitee, password, {})).toEqual({ success: false, error: 'pilot_access_ended' });
+    await pilot.extendPilotAccess(operatorId, id);
+    expect(await daysLeft()).toBe(7);
+    expect((await auth.login(invitee, password, {})).success).toBe(true);
+
+    await pilot.setPilotAccessDisabled(operatorId, id, true);
+    expect(await pilot.extendPilotAccess(operatorId, id)).toMatchObject({ disabled: true });
+    expect(await auth.login(invitee, password, {})).toEqual({ success: false, error: 'pilot_access_ended' });
+  });
+
   it('revokes an unredeemed invite without touching a redeemed one', async () => {
     const invitee = 'revoked-pilot@example.test';
     const inviteCode = await pilot.issuePilotInvite(operatorId, invitee, 'pt');
@@ -142,7 +169,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
       ], { encoding: 'utf8' });
     }
 
-    for (const action of ['disable', 'enable']) {
+    for (const action of ['disable', 'enable', 'extend']) {
       const unknown = run(action, operatorId, randomUUID());
       expect(unknown.status).toBe(1);
       expect(unknown.stderr).toContain('No pilot access exists for that user ID');
