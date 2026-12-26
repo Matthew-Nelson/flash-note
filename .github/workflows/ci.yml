@@ -54,6 +54,16 @@ jobs:
       - name: Build release container
         run: docker build --platform linux/amd64 --tag flashnote-ci .
 
+      # Same command as the Cloud Run migration job, on the pilot's Postgres version.
+      - name: Run migrations from the release container
+        run: |
+          docker run --detach --name migrate-db --env POSTGRES_PASSWORD=ci postgres:18-alpine
+          # Over TCP: the image's first-run setup server only listens on a socket.
+          timeout 60 sh -c 'until docker exec migrate-db pg_isready --host 127.0.0.1 --quiet; do sleep 1; done'
+          docker run --rm --network container:migrate-db \
+            --env DATABASE_URL=postgres://postgres:ci@127.0.0.1:5432/postgres \
+            flashnote-ci node web/src/server/db/migrate.mjs
+
       - name: Coverage summary
         if: always()
         run: |
