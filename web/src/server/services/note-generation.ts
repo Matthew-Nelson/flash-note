@@ -1,7 +1,8 @@
 import 'server-only';
 
 import { config, isProduction } from '@/server/db/config';
-import { PilotGenerationDenied, reservePilotAttempt } from '@/server/dal/pilot-generation';
+import { PilotGenerationControlMissing, PilotGenerationDenied, reservePilotAttempt } from '@/server/dal/pilot-generation';
+import { logger } from '@/server/lib/logger';
 import { getSystemPrompt } from '@/server/prompts/system';
 import { assembleUserPrompt } from '@/server/prompts/assemble';
 import { detectSuspiciousPatterns } from '@/server/lib/prompt-sanitization';
@@ -197,7 +198,14 @@ export async function generateNote(
         await reservePilotAttempt(userId);
       } catch (error) {
         if (error instanceof PilotGenerationDenied) throw error;
-        // Keep database diagnostics out of the request's generation log.
+        // Keep raw database diagnostics out of the logs. The code (SQLSTATE or
+        // a Node errno) is enough to tell a timeout from a refused connection.
+        logger.error({
+          source: 'service_note_generation',
+          errorType: error instanceof PilotGenerationControlMissing ? 'pilot_control_missing' : 'pilot_reservation_failed',
+          dbCode: error instanceof Error && 'code' in error ? error.code : undefined,
+          userId,
+        }, 'Pilot generation reservation failed');
         throw new Error('Pilot generation reservation failed');
       }
     };

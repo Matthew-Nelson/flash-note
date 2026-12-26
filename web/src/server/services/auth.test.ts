@@ -146,8 +146,9 @@ describe('auth service', () => {
         await expect(login('test@example.com', 'Password1', context)).resolves.toEqual({
           success: false, error: 'pilot_access_ended',
         });
-        expect(mockAuditLog).toHaveBeenCalledWith(expect.objectContaining({
-          action: 'LOGIN_FAILED', metadata: { reason: 'session_access_denied' },
+        expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          userId: 'test-user-id', action: 'LOGIN_FAILED',
+          metadata: { emailProvided: true, reason: 'session_access_denied' },
         }));
       } else {
         mockClientQuery.mockRejectedValueOnce(failure);
@@ -175,6 +176,9 @@ describe('auth service', () => {
       // recordFailedAttempt MUST be called even for non-existent user (timing equalization)
       expect(mockRecordFailedAttempt).toHaveBeenCalledWith(null, context);
       expect(mockRecordFailedAttempt).toHaveBeenCalledTimes(1);
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        userId: null, action: 'LOGIN_FAILED', metadata: { emailProvided: true },
+      }));
     });
 
     it('returns invalid_credentials on wrong password', async () => {
@@ -190,6 +194,11 @@ describe('auth service', () => {
       expect(result).toEqual({ success: false, error: 'invalid_credentials' });
       // recordFailedAttempt called with real user ID (not null) when user exists
       expect(mockRecordFailedAttempt).toHaveBeenCalledWith('test-user-id', context);
+      // H-4: the audit row identifies the account by ID and never carries the email
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith({
+        userId: 'test-user-id', action: 'LOGIN_FAILED', status: 'FAILURE',
+        metadata: { emailProvided: true }, ...context,
+      });
     });
 
     it('returns invalid_credentials for locked account (no lockout reveal)', async () => {
@@ -218,6 +227,10 @@ describe('auth service', () => {
       const result = await login('test@example.com', 'password123', context);
 
       expect(result).toEqual({ success: false, error: 'invalid_credentials' });
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        userId: 'test-user-id', action: 'LOGIN_FAILED',
+        metadata: { emailProvided: true, reason: 'lockout_check_failed' },
+      }));
       // Fail-secure: no session may be created when lockout state is unknown
       expect(mockGetPoolClient).not.toHaveBeenCalled();
       expect(mockResetFailedAttempts).not.toHaveBeenCalled();
@@ -254,7 +267,7 @@ describe('auth service', () => {
 
       expect(result).toEqual({ success: false, error: 'invalid_credentials' });
       // Verify LOGIN_FAILED audit fired with reason: account_locked
-      expect(mockAuditLog).toHaveBeenCalledWith(
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           userId: 'test-user-id',
           action: 'LOGIN_FAILED',

@@ -56,7 +56,8 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
     expect(signup.success).toBe(true);
     if (!signup.success) throw new Error('Expected registration to succeed');
     const { id } = signup.user;
-    expect(await sessions.findSessionByTokenHash(hash(signup.token))).toBeNull();
+    // Unverified accounts keep a session so the app can send them to email verification.
+    expect(await sessions.findSessionByTokenHash(hash(signup.token))).toMatchObject({ user_id: id, email_verified: false });
     await expect(generation.reservePilotAttempt(id)).rejects.toMatchObject({ code: 'pilot_access_required' });
     const { rows: [grant] } = await database.pool.query<{ seven_days: boolean }>(
       `SELECT p.expires_at = i.used_at + INTERVAL '7 days' AS seven_days
@@ -79,6 +80,25 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
     expect(await sessions.findSessionByTokenHash(hash(login.token))).toBeNull();
     expect(await auth.login(email, password, {})).toEqual({ success: false, error: 'pilot_access_ended' });
     expect(await auth.login(email, 'IncorrectPassword1', {})).toEqual({ success: false, error: 'invalid_credentials' });
+  });
+
+  it('revokes an unredeemed invite without touching a redeemed one', async () => {
+    const invitee = 'revoked-pilot@example.test';
+    const inviteCode = await pilot.issuePilotInvite(operatorId, invitee, 'pt');
+    expect(await pilot.revokePilotInvites(operatorId, 'Revoked-Pilot@example.test')).toBe(1);
+    expect(await auth.register(invitee, password, { inviteCode })).toEqual({
+      success: false, error: 'invalid_invite_code',
+    });
+    expect(await pilot.revokePilotInvites(operatorId, invitee)).toBe(0);
+    const { rows: audits } = await database.pool.query(
+      `SELECT a.user_id FROM audit_logs a JOIN invite_codes i ON i.id::text = a.metadata->>'codeId'
+       WHERE a.action = 'INVITE_CODE_REVOKED' AND i.code = $1`, [inviteCode],
+    );
+    expect(audits).toEqual([{ user_id: operatorId }]);
+
+    const redeemable = await pilot.issuePilotInvite(operatorId, invitee, 'pt');
+    expect((await auth.register(invitee, password, { inviteCode: redeemable })).success).toBe(true);
+    expect(await pilot.revokePilotInvites(operatorId, invitee)).toBe(0);
   });
 
   it('reports failed invite issuance and lets the operator retry the same output path', async () => {

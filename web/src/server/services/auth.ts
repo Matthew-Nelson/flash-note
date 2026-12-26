@@ -61,6 +61,7 @@ interface RegisterContext extends SessionContext {
  * - Fail-secure: lockout check errors → deny access
  * - Fail-soft: lockout reset errors → allow login (user has valid credentials)
  * - Same error for invalid credentials and locked account (no lockout reveal)
+ * - Every failure returned from here writes exactly one LOGIN_FAILED audit row
  */
 export async function login(
   email: string,
@@ -68,6 +69,14 @@ export async function login(
   context: SessionContext
 ): Promise<LoginResult> {
   const user = await findUserByEmail(email);
+  const auditFailure = (reason?: string) => auditService.log({
+    userId: user?.id ?? null,
+    action: AuditAction.LOGIN_FAILED,
+    status: 'FAILURE',
+    metadata: { emailProvided: true, ...(reason && { reason }) }, // H-4: never log the email
+    ipAddress: context.ipAddress,
+    userAgent: context.userAgent,
+  });
 
   // Timing-safe: always compare, even when user doesn't exist
   const hashToCompare = user?.passwordHash ?? DUMMY_HASH;
@@ -83,6 +92,7 @@ export async function login(
     } catch (error) {
       logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_record_failed', audit: true }, 'Lockout service error during failed attempt recording');
     }
+    await auditFailure();
     return { success: false, error: 'invalid_credentials' };
   }
 
@@ -93,21 +103,12 @@ export async function login(
   } catch (error) {
     // Fail-secure: can't check lockout → deny access
     logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_check_failed', audit: true }, 'Lockout service error during status check');
+    await auditFailure('lockout_check_failed');
     return { success: false, error: 'invalid_credentials' };
   }
 
   if (lockoutStatus.isLocked) {
-    // HIPAA: Log the authentication attempt for the locked account audit trail.
-    // When a locked account submits the correct password, the normal
-    // recordFailedAttempt path is bypassed. Audit this event separately.
-    await auditService.log({
-      userId: user.id,
-      action: AuditAction.LOGIN_FAILED,
-      status: 'FAILURE',
-      metadata: { reason: 'account_locked', emailProvided: true },
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-    });
+    await auditFailure('account_locked');
     // Don't reveal that the password was correct
     return { success: false, error: 'invalid_credentials' };
   }
@@ -125,14 +126,7 @@ export async function login(
     session = await createSession(user.id, context);
   } catch (error) {
     if (!(error instanceof SessionAccessDeniedError)) throw error;
-    await auditService.log({
-      userId: user.id,
-      action: AuditAction.LOGIN_FAILED,
-      status: 'FAILURE',
-      metadata: { reason: 'session_access_denied' },
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-    });
+    await auditFailure('session_access_denied');
     return { success: false, error: 'pilot_access_ended' };
   }
 

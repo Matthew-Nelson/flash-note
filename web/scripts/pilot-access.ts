@@ -5,6 +5,7 @@ import { z } from 'zod';
 const operatorId = z.guid();
 const command = z.union([
   z.tuple([z.literal('issue'), operatorId, z.enum(['pt', 'recruiter']), z.email().max(255), z.string().min(1)]),
+  z.tuple([z.literal('revoke'), operatorId, z.email().max(255)]),
   z.tuple([z.enum(['disable', 'enable']), operatorId, z.guid()]),
   z.tuple([z.enum(['pause', 'resume', 'reset']), operatorId]),
   z.tuple([z.literal('status')]),
@@ -13,6 +14,7 @@ const command = z.union([
 async function main() {
   if (!command.success) {
     console.error('Usage: pilot-access issue <operator-id> <pt|recruiter> <email> <new-private-file>');
+    console.error('       pilot-access revoke <operator-id> <invited-email>');
     console.error('       pilot-access <disable|enable> <operator-id> <user-id>');
     console.error('       pilot-access <pause|resume|reset> <operator-id>');
     console.error('       pilot-access status');
@@ -22,7 +24,7 @@ async function main() {
 
   const { db } = await import('../src/server/db');
   try {
-    const { issuePilotInvite, setPilotAccessDisabled } = await import('../src/server/dal/pilot-access');
+    const { issuePilotInvite, revokePilotInvites, setPilotAccessDisabled } = await import('../src/server/dal/pilot-access');
     const [action] = command.data;
     if (action === 'issue') {
       const [, actor, role, email, output] = command.data;
@@ -38,6 +40,9 @@ async function main() {
         });
       }
       console.log('Pilot invite written to the private output file.');
+    } else if (action === 'revoke') {
+      const [, actor, email] = command.data;
+      console.log(`Unredeemed pilot invites revoked: ${await revokePilotInvites(actor, email)}`);
     } else if (action === 'disable' || action === 'enable') {
       const [, actor, target] = command.data;
       const changed = await setPilotAccessDisabled(actor, target, action === 'disable');

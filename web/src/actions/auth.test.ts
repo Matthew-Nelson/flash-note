@@ -190,23 +190,12 @@ describe('auth actions', () => {
       );
     });
 
-    it('fires LOGIN_FAILED audit with emailProvided, not email (H-4)', async () => {
+    it('leaves the LOGIN_FAILED audit to the login service so a failure is recorded once', async () => {
       mockLogin.mockResolvedValueOnce({ success: false, error: 'invalid_credentials' });
 
       await loginAction(toFormData({ email: 'a@b.com', password: 'wrong' }));
 
-      expect(mockAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'LOGIN_FAILED',
-          metadata: { emailProvided: true },
-        })
-      );
-      // Verify no email in audit metadata
-      const auditCall = mockAuditLog.mock.calls.find(
-        (c: unknown[]) => (c[0] as Record<string, unknown>).action === 'LOGIN_FAILED'
-      );
-      expect(auditCall).toBeDefined();
-      expect((auditCall![0] as Record<string, unknown>).metadata).not.toHaveProperty('email');
+      expect(mockAuditLog).not.toHaveBeenCalled();
     });
   });
 

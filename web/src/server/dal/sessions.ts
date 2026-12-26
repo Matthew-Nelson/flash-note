@@ -82,7 +82,9 @@ export async function createSession(
 
 /**
  * Find a session by its token hash, joined with user data.
- * Returns null if session is expired or user is soft-deleted.
+ * Returns null if the session is expired, the user is soft-deleted, or the
+ * user's pilot grant is disabled or expired. In pilot mode a user without a
+ * grant also gets null. Unverified users get a row: callers check email_verified.
  */
 export async function findSessionByTokenHash(
   tokenHash: string
@@ -108,7 +110,7 @@ export async function findSessionByTokenHash(
        AND s.expires_at > NOW()
        AND NOT u.is_deleted
        AND (CASE WHEN p.user_id IS NULL THEN NOT $2::boolean
-                 ELSE p.disabled_at IS NULL AND p.expires_at > NOW() AND u.email_verified END)`,
+                 ELSE p.disabled_at IS NULL AND p.expires_at > NOW() END)`,
     [tokenHash, config.PILOT_MODE]
   );
 

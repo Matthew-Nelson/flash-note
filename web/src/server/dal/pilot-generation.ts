@@ -10,6 +10,12 @@ export class PilotGenerationDenied extends Error {
   }
 }
 
+export class PilotGenerationControlMissing extends Error {
+  constructor() {
+    super('Pilot generation control is missing');
+  }
+}
+
 export async function reservePilotAttempt(userId: string): Promise<void> {
   const client = await getPoolClient();
   try {
@@ -19,7 +25,7 @@ export async function reservePilotAttempt(userId: string): Promise<void> {
     const { rows: [control] } = await client.query<{ cycle: number; paused: boolean }>(
       'SELECT cycle, paused FROM pilot_generation_control WHERE singleton FOR UPDATE',
     );
-    if (!control) throw new Error('Pilot generation control is missing');
+    if (!control) throw new PilotGenerationControlMissing();
     if (control.paused) throw new PilotGenerationDenied('pilot_generation_paused');
 
     const { rows: [grant] } = await client.query<{ tester_role: 'pt' | 'recruiter' }>(
@@ -56,7 +62,7 @@ export async function getPilotGenerationStatus() {
      FROM pilot_generation_control c LEFT JOIN pilot_generation_attempts a ON a.cycle = c.cycle
      WHERE c.singleton GROUP BY c.cycle, c.paused`,
   );
-  if (!status) throw new Error('Pilot generation control is missing');
+  if (!status) throw new PilotGenerationControlMissing();
   return status;
 }
 
@@ -71,7 +77,7 @@ export async function updatePilotGeneration(operatorId: string, action: 'pause' 
        WHERE singleton RETURNING cycle, paused`,
       [action],
     );
-    if (!control) throw new Error('Pilot generation control is missing');
+    if (!control) throw new PilotGenerationControlMissing();
     await auditService.logWithClient(client, {
       userId: operatorId,
       action: AuditAction.PILOT_GENERATION_CHANGED,

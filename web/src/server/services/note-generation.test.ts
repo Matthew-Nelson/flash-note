@@ -9,6 +9,11 @@ const mockGetSystemPrompt = vi.hoisted(() => vi.fn());
 const mockAssembleUserPrompt = vi.hoisted(() => vi.fn());
 const mockGetConfiguredProvider = vi.hoisted(() => vi.fn());
 const mockReservePilotAttempt = vi.hoisted(() => vi.fn());
+const mockLoggerError = vi.hoisted(() => vi.fn());
+
+vi.mock('@/server/lib/logger', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: mockLoggerError, debug: vi.fn() },
+}));
 
 vi.mock('@/server/dal/pilot-generation', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/server/dal/pilot-generation')>(),
@@ -499,9 +504,13 @@ describe('generateNote (environment-dependent configuration)', () => {
     expect(mockReservePilotAttempt).toHaveBeenCalledWith('pilot-id');
   });
 
-  it('blocks the provider request if the pilot reservation fails', async () => {
+  it.each([
+    ['a statement timeout', () => Object.assign(new Error('database diagnostic'), { code: '57014' }), 'pilot_reservation_failed', '57014'],
+    ['a connection failure without a code', () => new Error('database diagnostic'), 'pilot_reservation_failed', undefined],
+    ['a missing control row', (mod: typeof import('@/server/dal/pilot-generation')) => new mod.PilotGenerationControlMissing(), 'pilot_control_missing', undefined],
+  ])('blocks the provider request and logs a safe cause after %s', async (_name, makeError, errorType, dbCode) => {
     const mod = await importWithConfig({ PILOT_MODE: true });
-    mockReservePilotAttempt.mockRejectedValueOnce(new Error('database diagnostic'));
+    mockReservePilotAttempt.mockRejectedValueOnce(makeError(await import('@/server/dal/pilot-generation')));
     const outbound = vi.fn();
     mockProvider.generatePTNote.mockImplementationOnce(async (_system: string, _user: string, request: LLMRequestConfig) => {
       await request.beforeAttempt?.();
@@ -509,6 +518,10 @@ describe('generateNote (environment-dependent configuration)', () => {
     });
     await expect(mod.generateNote(buildInput(), 'pilot-id')).rejects.toThrow('Pilot generation reservation failed');
     expect(outbound).not.toHaveBeenCalled();
+    expect(mockLoggerError).toHaveBeenCalledExactlyOnceWith(
+      { source: 'service_note_generation', errorType, dbCode, userId: 'pilot-id' },
+      'Pilot generation reservation failed',
+    );
   });
 
   it('loads and calls the real provider in production when USE_MOCK_AI is disabled', async () => {

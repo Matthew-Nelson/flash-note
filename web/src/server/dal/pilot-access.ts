@@ -52,6 +52,41 @@ export async function issuePilotInvite(operatorId: string, email: string, role: 
   }
 }
 
+/**
+ * Operator-only. Revoke every unredeemed pilot invite for an email address.
+ * The update waits on the row lock registration holds, then rechecks used_by,
+ * so an invite redeemed in the meantime is left alone.
+ */
+export async function revokePilotInvites(operatorId: string, email: string): Promise<number> {
+  const client = await getPoolClient();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ id: string }>(
+      `UPDATE invite_codes i SET is_active = FALSE
+       FROM pilot_access p
+       WHERE p.invite_code_id = i.id AND p.invited_email = lower($1)
+         AND i.used_by IS NULL AND i.is_active
+       RETURNING i.id`,
+      [email.trim()],
+    );
+    for (const { id } of rows) {
+      await auditService.logWithClient(client, {
+        userId: operatorId,
+        action: AuditAction.INVITE_CODE_REVOKED,
+        status: 'SUCCESS',
+        metadata: { codeId: id, pilot: true },
+      });
+    }
+    await client.query('COMMIT');
+    return rows.length;
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 /** Operator-only. Serialize access changes with session creation on the grant row. */
 export async function setPilotAccessDisabled(operatorId: string, userId: string, disabled: boolean): Promise<boolean> {
   const client = await getPoolClient();

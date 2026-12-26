@@ -5,7 +5,7 @@ vi.mock('@/server/db/config', () => ({ config: { PILOT_MODE: false }, MAX_SESSIO
 vi.mock('@/server/services/audit', () => ({ auditService: { logWithClient: vi.fn() } }));
 
 import { auditService } from '@/server/services/audit';
-import { issuePilotInvite, redeemPilotAccess, setPilotAccessDisabled } from './pilot-access';
+import { issuePilotInvite, redeemPilotAccess, revokePilotInvites, setPilotAccessDisabled } from './pilot-access';
 
 describe('pilot access operator transactions', () => {
   it('rolls back issuance if the audit log cannot be written', async () => {
@@ -61,6 +61,34 @@ describe('pilot access operator transactions', () => {
     expect(await setPilotAccessDisabled('operator-id', 'pilot-id', true)).toBe(false);
     expect(auditService.logWithClient).not.toHaveBeenCalled();
     expect(mockClientQuery).toHaveBeenCalledTimes(3);
+  });
+
+  it('audits each revoked invite before committing', async () => {
+    const client = setupMockClient();
+    mockClientQuery.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 'invite-1' }, { id: 'invite-2' }] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    expect(await revokePilotInvites('operator-id', ' pilot@example.test ')).toBe(2);
+    expect(mockClientQuery).toHaveBeenCalledWith(expect.stringContaining('UPDATE invite_codes'), ['pilot@example.test']);
+    for (const codeId of ['invite-1', 'invite-2']) {
+      expect(auditService.logWithClient).toHaveBeenCalledWith(client, expect.objectContaining({
+        userId: 'operator-id', action: 'INVITE_CODE_REVOKED', metadata: { codeId, pilot: true },
+      }));
+    }
+    expect(mockClientQuery).toHaveBeenCalledWith('COMMIT');
+  });
+
+  it('rolls back revocation if the audit log cannot be written', async () => {
+    setupMockClient();
+    mockClientQuery.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 'invite-1' }] })
+      .mockResolvedValueOnce({ rows: [] });
+    vi.mocked(auditService.logWithClient).mockRejectedValueOnce(new Error('audit unavailable'));
+
+    await expect(revokePilotInvites('operator-id', 'pilot@example.test')).rejects.toThrow('audit unavailable');
+    expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
+    expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
   });
 
   it('fails registration if a locked pilot invite could not activate access', async () => {
