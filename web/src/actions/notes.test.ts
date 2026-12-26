@@ -701,6 +701,26 @@ describe('generateNoteAction', () => {
   });
 });
 
+describe('generateNoteAction — unsupported numbers', () => {
+  it('returns the issues, and audits and logs only their count', async () => {
+    mockGetSession.mockResolvedValue(createSession());
+    mockGetRequestContext.mockResolvedValue({ ipAddress: '127.0.0.1', userAgent: 'TestAgent/1.0' });
+    mockCheckRateLimit.mockResolvedValue({ success: true, limit: 30, remaining: 29, reset: 0 });
+    mockCheckSubscriptionAccess.mockResolvedValue({ allowed: true });
+    mockFindTemplateWithUserStyle.mockResolvedValue(soapTemplate);
+    const issue = { kind: 'rom_degrees' as const, value: '137', text: '137°', sectionTitle: 'Objective' };
+    mockGenerateNote.mockResolvedValue(createGenerateResult({ hallucinationIssues: [issue] }));
+
+    const result = await generateNoteAction(makeFormData());
+
+    expect(result).toMatchObject({ success: true, data: { hallucinationIssues: [issue] } });
+    expect(mockAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({ metadata: expect.objectContaining({ hallucinationCount: 1 }) }),
+    );
+    expect(JSON.stringify([mockAuditLog.mock.calls, mockLogger.info.mock.calls, mockLogger.warn.mock.calls, mockLogger.error.mock.calls])).not.toContain('137');
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Task 3: saveNoteAction
 // ---------------------------------------------------------------------------

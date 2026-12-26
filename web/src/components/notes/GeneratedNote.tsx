@@ -6,6 +6,7 @@ import type { GenerateNoteResponse } from '@/actions/notes';
 import { Button } from '@/components/ui';
 import { NOTE_SECTION_MAX_LENGTH } from '@/lib/schemas/notes';
 import type { NotePatient, NoteSection as NoteSectionData } from '@/lib/types';
+import { HallucinationFlag } from './HallucinationFlag';
 import { OriginalSessionNotes } from './OriginalSessionNotes';
 import { PatientContextPreview } from './PatientContextPreview';
 
@@ -17,6 +18,8 @@ type GoalItem = NonNullable<GoalsData['shortTerm']>[number];
 
 /** Gap between one section starting to fade in and the next. */
 const SECTION_FADE_STAGGER_MS = 75;
+
+const NUMBER_CHECK_HEADING_ID = 'number-check-heading';
 
 interface GeneratedNoteProps {
   /** Names the draft: note type, and the patient when one is linked. */
@@ -469,6 +472,14 @@ function GoalsSection({ goals }: { goals: GoalsData }) {
   );
 }
 
+/** Whether a flagged number is still written in the section, and not as the end of a longer one. */
+function containsNumber(content: string, text: string): boolean {
+  for (let i = content.indexOf(text); i !== -1; i = content.indexOf(text, i + 1)) {
+    if (!/\d\.?$/.test(content.slice(0, i))) return true;
+  }
+  return false;
+}
+
 function buildFullNoteText(
   sections: NoteSectionData[],
   edits: Partial<Record<string, string>> = {},
@@ -524,6 +535,16 @@ export function GeneratedNote({
     return editedNote[sectionId] ?? original;
   }
 
+  // A warning goes once the clinician saves the section without that number.
+  // Edits still being typed don't count, so the list holds still until then.
+  const openIssues = note.hallucinationIssues.filter((issue) =>
+    note.content.some(
+      (s) =>
+        s.title === issue.sectionTitle &&
+        containsNumber(getDisplayContent(s.sectionId, s.content), issue.text),
+    ),
+  );
+
   const hasSuggestions =
     (note.alerts && note.alerts.length > 0) ||
     (note.uncertainAreas && note.uncertainAreas.length > 0) ||
@@ -553,6 +574,8 @@ export function GeneratedNote({
       <h2
         ref={headingRef}
         tabIndex={-1}
+        // Focus lands here on mount, when a live region would not be announced yet
+        aria-describedby={openIssues.length > 0 ? NUMBER_CHECK_HEADING_ID : undefined}
         className="text-fn-2xl font-semibold tracking-fn-tight break-words scroll-mt-36 mb-2 outline-none print:hidden"
       >
         {title}
@@ -611,6 +634,8 @@ export function GeneratedNote({
       {shorthand && (
         <OriginalSessionNotes shorthand={shorthand} open={shorthandOpen} onOpenChange={onShorthandOpenChange} />
       )}
+
+      <HallucinationFlag issues={openIssues} headingId={NUMBER_CHECK_HEADING_ID} />
 
       {/* SOAP sections + suggestions panel */}
       <div className="flex gap-6">

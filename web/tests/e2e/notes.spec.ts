@@ -123,6 +123,28 @@ test.describe('Note generation', () => {
     await expect(page.getByRole('main')).toContainText(/Notes This Month\s*1(?!\d)/);
   });
 
+  test('lists numbers missing from the input until they are edited out, and does not save the list', async ({ page }) => {
+    await signInNewUser(page, { label: 'number-check' });
+    await page.goto('/dashboard/notes/new');
+    // The mock note also has flexion 60° (supported by the context), 80%, 15°, 15 min and 20 min.
+    await fill(page.getByLabel('Session Notes'), 'LBP 4/10 rest, 6/10 standing. R hip abd 4/5. STM + ther ex');
+    await fill(page.getByLabel('Additional Context'), 'Baseline lumbar flexion 60');
+    await page.getByRole('button', { name: 'Generate Professional Note' }).click();
+
+    const items = page.getByRole('group', { name: /^Check \d+ numbers? before saving$/ }).getByRole('listitem');
+    await expect(items).toHaveText(['Subjective: 80%', 'Objective: 15°, 15 min, 20 min']);
+
+    await page.getByRole('button', { name: 'Edit Objective section' }).click();
+    await fill(page.getByLabel('Edit Objective section content'), 'Lumbar extension 15°.');
+    await page.getByRole('button', { name: 'Save Objective section' }).click();
+    await expect(items).toHaveText(['Subjective: 80%', 'Objective: 15°']);
+
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
+    await expect(page.getByText('Lumbar extension 15°.', { exact: true })).toBeVisible();
+    await expect(page.getByText(/before saving/)).toHaveCount(0);
+  });
+
   test('original session notes stay open when the draft replaces the skeleton', async ({ page }) => {
     await signInNewUser(page, { label: 'open-shorthand' });
     let release!: () => void;

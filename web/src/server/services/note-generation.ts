@@ -8,14 +8,13 @@ import { assembleUserPrompt } from '@/server/prompts/assemble';
 import { detectSuspiciousPatterns } from '@/server/lib/prompt-sanitization';
 import { countBillingUnits } from './note-generation/billing-units';
 import { detectHallucinations } from './note-generation/hallucination-detector';
-import type { HallucinationIssue } from './note-generation/hallucination-detector';
 import {
   getConfiguredProvider,
   type LLMRequestConfig,
   type BillingSummary,
   type GoalsTracking,
 } from '@/server/services/llm';
-import type { NoteSection, NoteTemplateWithSections, NoteType } from '@/lib/types';
+import type { HallucinationIssue, NoteSection, NoteTemplateWithSections, NoteType } from '@/lib/types';
 
 /**
  * Security metadata for audit purposes (MEDIUM-005).
@@ -114,13 +113,23 @@ function mapResponseToSections(
 }
 
 /**
+ * Check the note against everything the clinician supplied to the model. The
+ * background context counts, so a baseline recorded there is not flagged.
+ */
+function findUnsupportedNumbers(
+  input: GenerateNoteInput,
+  sections: NoteSection[],
+): HallucinationIssue[] {
+  return detectHallucinations(`${input.quickNotes}\n${input.patientContext ?? ''}`, sections);
+}
+
+/**
  * Generate a mock SOAP note for development/testing.
  * Returns a realistic fixture response without calling any LLM API.
  */
-function generateMockNote(
-  template: NoteTemplateWithSections,
-  quickNotesLength: number,
-): GeneratedNoteResult {
+function generateMockNote(input: GenerateNoteInput): GeneratedNoteResult {
+  const { template } = input;
+  const quickNotesLength = input.quickNotes.length;
   const mockSections: Record<string, string> = {
     Subjective:
       'Patient reports pain level of 4/10 at rest, increasing to 6/10 with prolonged standing. States compliance with home exercise program at 80%.',
@@ -150,7 +159,7 @@ function generateMockNote(
         { cptCode: '97110', description: 'Therapeutic Exercise' },
       ],
     },
-    hallucinationIssues: [],
+    hallucinationIssues: findUnsupportedNumbers(input, content),
     metadata: {
       model: `mock-${config.LLM_PROVIDER}`,
       inputTokens: Math.ceil(quickNotesLength / 4),
@@ -220,7 +229,7 @@ export async function generateNote(
   // Mock AI for development/testing (production guard above prevents misuse)
   if (config.USE_MOCK_AI) {
     await beforeAttempt?.();
-    return { ...generateMockNote(input.template, input.quickNotes.length), securityMetadata };
+    return { ...generateMockNote(input), securityMetadata };
   }
 
   const startTime = Date.now();
@@ -253,10 +262,7 @@ export async function generateNote(
     plan: result.note.plan,
   });
 
-  const hallucinationIssues = detectHallucinations(
-    input.quickNotes,
-    sections.map((s) => ({ title: s.title, content: s.content })),
-  );
+  const hallucinationIssues = findUnsupportedNumbers(input, sections);
 
   const { billing, alerts: billingAlerts } = countBillingUnits(result.note.billing, input.quickNotes);
   const alerts = [...(result.note.alerts ?? []), ...billingAlerts];

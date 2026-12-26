@@ -45,7 +45,7 @@ import { incrementUsage } from '@/server/dal/usage';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
 import { sanitizeFieldErrors } from '@/server/lib/validation';
-import type { ClinicalNote, NoteSection, QueryScope } from '@/lib/types';
+import type { ClinicalNote, HallucinationIssue, NoteSection, QueryScope } from '@/lib/types';
 
 export interface GenerateNoteResponse {
   /** The template the note was generated from; saveNoteAction needs it. */
@@ -56,6 +56,8 @@ export interface GenerateNoteResponse {
   goals?: GoalsTracking;
   alerts?: string[];
   uncertainAreas?: string[];
+  /** Numbers in the note that are not in the input. Contains note content (PHI). */
+  hallucinationIssues: HallucinationIssue[];
   metadata: {
     generationTimeMs: number;
     modality?: 'in_person' | 'telehealth';
@@ -215,6 +217,7 @@ export async function generateNoteAction(
         goals: result.goals,
         alerts: result.alerts,
         uncertainAreas: result.uncertainAreas,
+        hallucinationIssues: result.hallucinationIssues,
         metadata: {
           generationTimeMs: result.metadata.generationTimeMs,
           modality,

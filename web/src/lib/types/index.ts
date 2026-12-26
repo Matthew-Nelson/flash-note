@@ -53,6 +53,26 @@ export interface NoteSection {
   content: string;
 }
 
+export type HallucinationKind =
+  | 'rom_degrees'
+  | 'mmt_grade'
+  | 'billing_minutes'
+  | 'goal_percent';
+
+/**
+ * A number in a generated note that is not in what the clinician entered.
+ * `text` and `value` are note content: never log, audit or persist them.
+ */
+export interface HallucinationIssue {
+  kind: HallucinationKind;
+  /** The number compared with the input, e.g. "120", "4+". */
+  value: string;
+  /** The number as the note writes it, e.g. "120°", "4+/5", "15 min". */
+  text: string;
+  /** Title of the section it appears in (snapshot from the template). */
+  sectionTitle: string;
+}
+
 export interface NoteTemplate {
   id: string;
   userId: string | null;

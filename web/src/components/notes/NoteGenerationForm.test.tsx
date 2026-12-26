@@ -80,6 +80,7 @@ function buildSuccessResponse(subjective?: string) {
     data: {
       templateId: SOAP_TEMPLATE_ID,
       content: soapContent(subjective),
+      hallucinationIssues: [],
       metadata: { generationTimeMs: 1000 },
     },
   };
@@ -743,6 +744,7 @@ describe('NoteGenerationForm', () => {
       data: {
         templateId: SOAP_TEMPLATE_ID,
         content: soapContent(),
+        hallucinationIssues: [],
         metadata: { generationTimeMs: 100 },
       },
     });

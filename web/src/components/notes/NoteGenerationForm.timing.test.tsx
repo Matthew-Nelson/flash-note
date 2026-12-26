@@ -22,6 +22,7 @@ const NOTE = {
     content: [
       { sectionId: '00000000-0000-0000-0000-000000000011', title: 'Subjective', content: 'Reports pain 5/10.' },
     ],
+    hallucinationIssues: [],
     metadata: { generationTimeMs: 1 },
   },
 };
