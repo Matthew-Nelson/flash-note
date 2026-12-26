@@ -83,12 +83,12 @@ Records:
 
 **Live walkthrough (works today).** Use your own `pt` account and share your screen.
 
-1. A day before, run `status`. Check that generation is not paused and that attempts remain, and check that your own access has not ended (`extend` if it has).
+1. A day before, run `status`. It shows whether generation is paused and how many of the shared 100 attempts all accounts have used this cycle. It does not show your own use, which stops at 50, or when your access ends. Check both with the [per-account query](#per-account-usage). `extend` adds time, not attempts.
 2. Save one or two fictional notes in advance, so there is something to show if generation fails.
 3. A few minutes before, open the app. The first request after an idle period is slow.
 4. Suggested path: patient page → paste shorthand → generate → point out the alerts, billing, and what the note leaves out → save → version history.
 
-**Their own account.** Seed the demo cases first (see [above](#before-recruiter-demos)). Until then a recruiter starts with an empty account. Then follow the onboarding steps below with the `recruiter` role, which allows 5 generation attempts.
+**Their own account.** Seed the demo cases first (see [above](#before-recruiter-demos)). Until then a recruiter starts with an empty account. Then follow the onboarding steps below with the `recruiter` role, which allows 5 attempts per cycle. Retries count, so that can be fewer than 5 notes.
 
 ### Onboard a physical therapist
 
@@ -97,10 +97,10 @@ Records:
 3. Send them the signup link and the code yourself, with these ground rules:
    - Fictional patients only. Never enter anything about a real one.
    - Check every number and unit against your shorthand. The note is a draft.
-   - Access lasts 7 days from signup and covers up to 50 generations. It can be extended.
+   - Access lasts 7 days from signup and can be extended. It allows 50 attempts at generating a note. Automatic retries count as attempts, so expect somewhat fewer than 50 notes.
    - Report anything the note got wrong, left out, or added, along with the shorthand.
 4. When they sign up you get an alert with their user ID. Keep it: `extend`, `disable`, and `enable` need it. If you did not expect the alert, run `disable`.
-5. During the week, run `status` to watch usage. All accounts share 100 attempts per cycle. Do not deploy while they are working.
+5. During the week, run `status` to watch the shared total: all accounts together get 100 attempts per cycle, so a tester can be stopped before reaching 50. Use the [per-account query](#per-account-usage) to see one tester's use. Do not deploy while they are working.
 6. At the end, run `extend` or let the access expire. Use `disable` to end it early. Delete the invite file.
 
 ### Operator reference
@@ -135,6 +135,22 @@ NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server sc
 `revoke` cancels unredeemed invites for an email address. Use `disable` once the invite has been redeemed. `extend` adds seven days from today or the current end date, whichever is later. It does not re-enable a disabled account or reset its generation attempts. Use `recruiter` in place of `pt` for a recruiter account. Migration 007 assigns existing pilot grants the recruiter allowance. Use a named pilot account for operator smoke tests so its attempts count toward the shared allowance.
 
 The same CLI accepts `status`, `pause <operator-id>`, `resume <operator-id>`, and `reset <operator-id>`. Review the current-cycle count alongside actual Vertex AI usage before resetting. Reservations consume an allowance even if delivery to Vertex AI is uncertain. Reset starts a fresh cycle for all accounts and preserves the previous attempt history and pause state. A pause blocks new reservations. Requests that already hold a reservation may finish.
+
+#### Per-account usage
+
+No CLI command shows one account's attempts or end date. With a read-only connection to the pilot database, run:
+
+```sql
+SELECT p.user_id, p.tester_role, p.expires_at, p.disabled_at IS NOT NULL AS disabled,
+       COUNT(a.id) AS attempts_this_cycle
+FROM pilot_access p
+CROSS JOIN pilot_generation_control c
+LEFT JOIN pilot_generation_attempts a ON a.user_id = p.user_id AND a.cycle = c.cycle
+WHERE p.user_id IS NOT NULL
+GROUP BY p.user_id, p.tester_role, p.expires_at, p.disabled_at;
+```
+
+The limits are 50 attempts for `pt` and 5 for `recruiter`. Each attempt is counted before it is sent to Vertex AI, including automatic retries and attempts that fail. `reset` is the only way to give an account more, and it resets every account.
 
 ## Infrastructure (Terraform in `infra/`)
 
