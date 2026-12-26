@@ -65,18 +65,11 @@ if (isProduction && config.USE_MOCK_AI) {
  * Build provider-specific request config from environment.
  */
 function getRequestConfig(): LLMRequestConfig {
-  if (config.LLM_PROVIDER === 'gemini') {
-    return {
-      maxTokens: config.GEMINI_MAX_TOKENS,
-      temperature: config.GEMINI_TEMPERATURE,
-      timeoutMs: config.GEMINI_TIMEOUT_MS,
-      thinkingLevel: config.GEMINI_THINKING_LEVEL,
-    };
-  }
   return {
-    maxTokens: config.ANTHROPIC_MAX_TOKENS,
-    temperature: config.ANTHROPIC_TEMPERATURE,
-    timeoutMs: config.ANTHROPIC_TIMEOUT_MS,
+    maxTokens: config.GEMINI_MAX_TOKENS,
+    temperature: config.GEMINI_TEMPERATURE,
+    timeoutMs: config.GEMINI_TIMEOUT_MS,
+    thinkingLevel: config.GEMINI_THINKING_LEVEL,
   };
 }
 
@@ -246,8 +239,6 @@ export async function generateNote(
     geminiModel: config.GEMINI_MODEL,
     geminiApiUrl: config.GEMINI_API_URL,
     geminiUseADC: config.GEMINI_USE_ADC,
-    claudeApiKey: config.ANTHROPIC_API_KEY,
-    claudeModel: config.ANTHROPIC_MODEL,
   });
 
   const requestConfig = getRequestConfig();

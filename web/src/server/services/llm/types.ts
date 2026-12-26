@@ -3,12 +3,12 @@ import 'server-only';
 /**
  * Unified LLM types for provider-agnostic LLM abstraction layer.
  *
- * These types normalize the response formats from different LLM providers
- * (Gemini, Claude) into a consistent interface.
+ * These types normalize an LLM provider's response format into a consistent
+ * interface.
  */
 
 // Provider types
-export type LLMProviderType = 'gemini' | 'claude';
+export type LLMProviderType = 'gemini';
 
 // Token usage tracking
 export interface LLMUsage {
@@ -38,7 +38,7 @@ export interface LLMRetryConfig {
 // Error codes for LLM operations
 export type LLMErrorCode =
   | 'rate_limited' // 429 - retryable
-  | 'overloaded' // 529/503 - retryable
+  | 'overloaded' // 503 - retryable
   | 'auth_error' // 401 - not retryable
   | 'invalid_request' // 400 - not retryable
   | 'content_blocked' // Safety filter - not retryable

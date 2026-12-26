@@ -3,7 +3,7 @@ import 'server-only';
 /**
  * LLM Provider interface and base class with retry logic.
  *
- * Provides a unified interface for LLM providers (Gemini, Claude) with
+ * Provides a unified interface for LLM providers with
  * built-in retry handling for transient errors.
  */
 
@@ -34,7 +34,7 @@ export interface LLMProvider {
   /**
    * Generate a structured PT note from system and user prompts.
    *
-   * Uses JSON mode (Gemini) or tool use (Claude) to ensure structured output.
+   * Uses JSON mode to ensure structured output.
    * System prompt is sent via the provider's dedicated system instruction field
    * for stronger isolation from user content.
    */

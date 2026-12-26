@@ -44,7 +44,7 @@ describe('LLM Error Classes', () => {
       const error = new LLMError(
         'network_error',
         'Wrapped error',
-        'claude',
+        'gemini',
         true,
         undefined,
         cause,
@@ -85,7 +85,7 @@ describe('LLM Error Classes', () => {
         const error = new LLMError(
           'network_error',
           'Network error',
-          'claude',
+          'gemini',
           true,
           undefined,
           cause,
@@ -115,7 +115,7 @@ describe('LLM Error Classes', () => {
     });
 
     it('should work without retryAfterMs', () => {
-      const error = new RateLimitError('claude');
+      const error = new RateLimitError('gemini');
 
       expect(error.retryAfterMs).toBeUndefined();
       expect(error.message).toContain('Rate limit exceeded');
@@ -132,12 +132,12 @@ describe('LLM Error Classes', () => {
 
   describe('OverloadedError', () => {
     it('should create with correct properties', () => {
-      const error = new OverloadedError('claude', 10000);
+      const error = new OverloadedError('gemini', 10000);
 
       expect(error).toBeInstanceOf(LLMError);
       expect(error.name).toBe('OverloadedError');
       expect(error.code).toBe('overloaded');
-      expect(error.provider).toBe('claude');
+      expect(error.provider).toBe('gemini');
       expect(error.retryable).toBe(true);
       expect(error.retryAfterMs).toBe(10000);
       expect(error.message).toContain('temporarily overloaded');
@@ -151,7 +151,7 @@ describe('LLM Error Classes', () => {
 
     it('should support cause', () => {
       const cause = new Error('Original');
-      const error = new OverloadedError('claude', undefined, cause);
+      const error = new OverloadedError('gemini', undefined, cause);
 
       expect(error.cause).toBe(cause);
     });
@@ -173,7 +173,7 @@ describe('LLM Error Classes', () => {
 
     it('should support cause', () => {
       const cause = new Error('Original');
-      const error = new AuthenticationError('claude', cause);
+      const error = new AuthenticationError('gemini', cause);
 
       expect(error.cause).toBe(cause);
     });
@@ -181,12 +181,12 @@ describe('LLM Error Classes', () => {
 
   describe('InvalidRequestError', () => {
     it('should create with details', () => {
-      const error = new InvalidRequestError('claude', 'missing required field');
+      const error = new InvalidRequestError('gemini', 'missing required field');
 
       expect(error).toBeInstanceOf(LLMError);
       expect(error.name).toBe('InvalidRequestError');
       expect(error.code).toBe('invalid_request');
-      expect(error.provider).toBe('claude');
+      expect(error.provider).toBe('gemini');
       expect(error.retryable).toBe(false);
       expect(error.message).toContain('Invalid request');
       expect(error.message).toContain('missing required field');
@@ -201,7 +201,7 @@ describe('LLM Error Classes', () => {
 
     it('should support cause', () => {
       const cause = new Error('Original');
-      const error = new InvalidRequestError('claude', 'details', cause);
+      const error = new InvalidRequestError('gemini', 'details', cause);
 
       expect(error.cause).toBe(cause);
     });
@@ -222,7 +222,7 @@ describe('LLM Error Classes', () => {
 
     it('should support cause', () => {
       const cause = new Error('Original');
-      const error = new ContentBlockedError('claude', cause);
+      const error = new ContentBlockedError('gemini', cause);
 
       expect(error.cause).toBe(cause);
     });
@@ -230,12 +230,12 @@ describe('LLM Error Classes', () => {
 
   describe('OutputTruncatedError', () => {
     it('should create with correct properties', () => {
-      const error = new OutputTruncatedError('claude');
+      const error = new OutputTruncatedError('gemini');
 
       expect(error).toBeInstanceOf(LLMError);
       expect(error.name).toBe('OutputTruncatedError');
       expect(error.code).toBe('output_truncated');
-      expect(error.provider).toBe('claude');
+      expect(error.provider).toBe('gemini');
       expect(error.retryable).toBe(false);
       expect(error.message).toContain('truncated');
       expect(error.message).toContain('token limit');
@@ -254,13 +254,6 @@ describe('LLM Error Classes', () => {
       expect(error.provider).toBe('gemini');
       expect(error.message).toContain('gemini');
     });
-
-    it('should work for claude provider', () => {
-      const error = new OutputTruncatedError('claude');
-
-      expect(error.provider).toBe('claude');
-      expect(error.message).toContain('claude');
-    });
   });
 
   describe('TimeoutError', () => {
@@ -278,7 +271,7 @@ describe('LLM Error Classes', () => {
 
     it('should support cause', () => {
       const cause = new Error('AbortError');
-      const error = new TimeoutError('claude', 60000, cause);
+      const error = new TimeoutError('gemini', 60000, cause);
 
       expect(error.cause).toBe(cause);
     });
@@ -286,12 +279,12 @@ describe('LLM Error Classes', () => {
 
   describe('NetworkError', () => {
     it('should create with correct properties', () => {
-      const error = new NetworkError('claude');
+      const error = new NetworkError('gemini');
 
       expect(error).toBeInstanceOf(LLMError);
       expect(error.name).toBe('NetworkError');
       expect(error.code).toBe('network_error');
-      expect(error.provider).toBe('claude');
+      expect(error.provider).toBe('gemini');
       expect(error.retryable).toBe(true);
       expect(error.message).toContain('Network error');
     });
@@ -309,13 +302,6 @@ describe('LLM Error Classes', () => {
       expect(error.provider).toBe('gemini');
       expect(error.message).toContain('gemini');
     });
-
-    it('should work for claude provider', () => {
-      const error = new NetworkError('claude');
-
-      expect(error.provider).toBe('claude');
-      expect(error.message).toContain('claude');
-    });
   });
 
   describe('ProviderError', () => {
@@ -332,7 +318,7 @@ describe('LLM Error Classes', () => {
     });
 
     it('should work without status code', () => {
-      const error = new ProviderError('claude');
+      const error = new ProviderError('gemini');
 
       expect(error.message).toContain('server error');
       expect(error.message).not.toContain('(');
@@ -348,12 +334,12 @@ describe('LLM Error Classes', () => {
 
   describe('ParseError', () => {
     it('should create with details', () => {
-      const error = new ParseError('claude', 'Invalid JSON at position 42');
+      const error = new ParseError('gemini', 'Invalid JSON at position 42');
 
       expect(error).toBeInstanceOf(LLMError);
       expect(error.name).toBe('ParseError');
       expect(error.code).toBe('parse_error');
-      expect(error.provider).toBe('claude');
+      expect(error.provider).toBe('gemini');
       expect(error.retryable).toBe(false);
       expect(error.message).toContain('Failed to parse');
       expect(error.message).toContain('Invalid JSON at position 42');
@@ -368,7 +354,7 @@ describe('LLM Error Classes', () => {
 
     it('should support cause', () => {
       const cause = new SyntaxError('Unexpected token');
-      const error = new ParseError('claude', 'parsing failed', cause);
+      const error = new ParseError('gemini', 'parsing failed', cause);
 
       expect(error.cause).toBe(cause);
     });
@@ -379,15 +365,15 @@ describe('LLM Error Classes', () => {
       const errors = [
         new LLMError('rate_limited', 'test', 'gemini', true),
         new RateLimitError('gemini'),
-        new OverloadedError('claude'),
+        new OverloadedError('gemini'),
         new AuthenticationError('gemini'),
-        new InvalidRequestError('claude'),
+        new InvalidRequestError('gemini'),
         new ContentBlockedError('gemini'),
-        new OutputTruncatedError('claude'),
+        new OutputTruncatedError('gemini'),
         new TimeoutError('gemini', 30000),
-        new NetworkError('claude'),
+        new NetworkError('gemini'),
         new ProviderError('gemini'),
-        new ParseError('claude'),
+        new ParseError('gemini'),
       ];
 
       errors.forEach((error) => {
@@ -398,15 +384,15 @@ describe('LLM Error Classes', () => {
 
     it('should all have proper name property', () => {
       expect(new RateLimitError('gemini').name).toBe('RateLimitError');
-      expect(new OverloadedError('claude').name).toBe('OverloadedError');
+      expect(new OverloadedError('gemini').name).toBe('OverloadedError');
       expect(new AuthenticationError('gemini').name).toBe('AuthenticationError');
-      expect(new InvalidRequestError('claude').name).toBe('InvalidRequestError');
+      expect(new InvalidRequestError('gemini').name).toBe('InvalidRequestError');
       expect(new ContentBlockedError('gemini').name).toBe('ContentBlockedError');
-      expect(new OutputTruncatedError('claude').name).toBe('OutputTruncatedError');
+      expect(new OutputTruncatedError('gemini').name).toBe('OutputTruncatedError');
       expect(new TimeoutError('gemini', 30000).name).toBe('TimeoutError');
-      expect(new NetworkError('claude').name).toBe('NetworkError');
+      expect(new NetworkError('gemini').name).toBe('NetworkError');
       expect(new ProviderError('gemini').name).toBe('ProviderError');
-      expect(new ParseError('claude').name).toBe('ParseError');
+      expect(new ParseError('gemini').name).toBe('ParseError');
     });
   });
 });

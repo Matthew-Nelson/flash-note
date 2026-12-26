@@ -411,7 +411,7 @@ describe('LLM Schemas', () => {
       expect(schema).not.toHaveProperty('$ref');
     });
 
-    // This schema is sent verbatim to Gemini and Claude, so any drift changes
+    // This schema is sent verbatim to Gemini, so any drift changes
     // LLM behavior. Update the fixture only after reviewing the diff, never to
     // make a library upgrade pass. The Zod 4 migration's only semantic change
     // was a MAX_SAFE_INTEGER `maximum` on the four .int() fields.
