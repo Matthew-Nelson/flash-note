@@ -11,6 +11,7 @@ import type { ClinicalNoteWithPatient, NoteVersionWithSection } from '@/lib/type
 
 import { EditableNoteSection } from './EditableNoteSection';
 import { mapNoteError } from './error-messages';
+import { OriginalSessionNotes } from './OriginalSessionNotes';
 
 interface ClientNoteDetailProps {
   note: ClinicalNoteWithPatient;
@@ -95,6 +96,17 @@ export function ClientNoteDetail({ note, versions }: ClientNoteDetailProps) {
         <Alert variant="error" className="mb-4">
           {mapNoteError(archiveError)}
         </Alert>
+      )}
+
+      {/* Saving requires shorthand, but the column only forbids NULL. */}
+      {note.quickNotes.trim() && (
+        // Sized to the note text below, which is smaller than on the draft screen.
+        <div className="text-fn-base">
+          <OriginalSessionNotes
+            shorthand={note.quickNotes}
+            hint="The shorthand typed for this visit. Not part of the note below."
+          />
+        </div>
       )}
 
       <section aria-labelledby="note-sections-heading">

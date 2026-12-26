@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
 import { createMockSession } from '@/test/factories/session-factory';
 import type { ClinicalNoteWithPatient, NoteVersionWithSection } from '@/lib/types';
 
@@ -9,6 +10,8 @@ vi.mock('next/navigation', () => ({
   redirect: vi.fn((): never => {
     throw new Error('NEXT_REDIRECT');
   }),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/dashboard/notes/abc',
 }));
 
 import { redirect } from 'next/navigation';
@@ -39,11 +42,7 @@ vi.mock('@/server/types', () => ({
 vi.mock('@/components/TopBar', () => ({
   TopBar: ({ title }: { title: string }) => <header data-testid="top-bar">{title}</header>,
 }));
-vi.mock('@/components/notes/ClientNoteDetail', () => ({
-  ClientNoteDetail: ({ note }: { note: ClinicalNoteWithPatient }) => (
-    <div data-testid="client-note-detail" data-note-id={note.id} />
-  ),
-}));
+vi.mock('@/actions/notes', () => ({ archiveNoteAction: vi.fn(), updateNoteSectionsAction: vi.fn() }));
 
 import NoteDetailPage from './page';
 
@@ -114,6 +113,15 @@ describe('NoteDetailPage', () => {
       { type: 'user', userId: 'user-1' },
       NOTE_ID,
     );
+  });
+
+  it('shows the shorthand stored on the note it loaded', async () => {
+    mockGetSession.mockResolvedValue(createMockSession({ userId: 'user-1' }));
+    const quickNotes = 'R ankle 6/10 stairs\nDF <b>4°</b>';
+    mockFindClinicalNoteById.mockResolvedValue({ ...createMockNote(), quickNotes });
+    const { container } = render(await NoteDetailPage({ params: Promise.resolve({ id: NOTE_ID }) }));
+    expect(screen.getByText('Original session notes')).toBeVisible();
+    expect(container.querySelector('details > p')?.textContent).toBe(quickNotes);
   });
 
   it('calls findVersionsByNoteId (Rule 5)', async () => {

@@ -82,6 +82,42 @@ describe('ClientNoteDetail', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Objective' })).toBeInTheDocument();
   });
 
+  describe('original shorthand', () => {
+    const shorthand = 'R ankle 6/10 <b>stairs</b>\n  DF < 5° & <script>alert(1)</script>\n\nP: 2x/wk';
+
+    it('starts collapsed above the note, then shows exactly what was typed as plain text', async () => {
+      const user = userEvent.setup();
+      const { container } = render(<ClientNoteDetail note={createNote({ quickNotes: shorthand })} versions={[]} />);
+      const summary = screen.getByText('Original session notes');
+      const source = container.querySelector('details > p');
+
+      expect(source).not.toBeVisible();
+      expect(screen.getByText('The shorthand typed for this visit. Not part of the note below.')).toBeVisible();
+      expect(
+        summary.compareDocumentPosition(screen.getByRole('heading', { name: 'Subjective' })),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+      await user.click(summary);
+      expect(source).toBeVisible();
+      expect(source?.textContent).toBe(shorthand);
+      expect(source).toHaveClass('whitespace-pre-wrap');
+      expect(source?.children).toHaveLength(0);
+    });
+
+    it('stays open when a section save refreshes the note', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<ClientNoteDetail note={createNote({ quickNotes: 'Pt reports pain' })} versions={[]} />);
+      await user.click(screen.getByText('Original session notes'));
+      rerender(<ClientNoteDetail note={createNote({ quickNotes: 'Pt reports pain', updatedAt: new Date(0) })} versions={[]} />);
+      expect(screen.getByText('Pt reports pain')).toBeVisible();
+    });
+
+    it.each(['', ' \n '])('leaves the panel out when the stored shorthand is blank (%j)', (quickNotes) => {
+      render(<ClientNoteDetail note={createNote({ quickNotes })} versions={[]} />);
+      expect(screen.queryByText('Original session notes')).not.toBeInTheDocument();
+    });
+  });
+
   it('opens archive confirm dialog when Archive button clicked', async () => {
     const user = userEvent.setup();
     render(<ClientNoteDetail note={createNote()} versions={[]} />);
