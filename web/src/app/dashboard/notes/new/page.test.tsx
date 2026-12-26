@@ -15,7 +15,6 @@ vi.mock('@/server/lib/get-session', () => ({
   getSession: (): Promise<SessionData | null> => mockGetSession(),
 }));
 
-// Plan 04-03: page preloads templates + optional patient via DAL (Rule 5)
 const mockFindBuiltinTemplates = vi.fn<
   () => Promise<NoteTemplateWithSections[]>
 >();
@@ -99,10 +98,11 @@ describe('NewNotePage', () => {
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content');
   });
 
-  it('calls findBuiltinTemplates (Rule 5 — DAL for templates)', async () => {
+  it('renders the editor without fetching built-in templates', async () => {
     mockGetSession.mockResolvedValue(createMockSession());
-    await NewNotePage({ searchParams: makeSearchParams() });
-    expect(mockFindBuiltinTemplates).toHaveBeenCalled();
+    render(await NewNotePage({ searchParams: makeSearchParams() }));
+    expect(screen.getByTestId('note-generation-form')).toBeInTheDocument();
+    expect(mockFindBuiltinTemplates).not.toHaveBeenCalled();
   });
 
   it('does NOT call findPatientById when patientId is not in searchParams', async () => {
