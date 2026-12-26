@@ -24,9 +24,9 @@ const REFERRAL_CONTEXT =
   'Fictional demo patient. Referred for R lateral ankle sprain, grade II. X-ray neg for fx.';
 
 const BASELINE_CONTEXT = `${REFERRAL_CONTEXT}
-At IE: pain 6/10 on stairs. Gait antalgic. Mild swelling R lateral ankle. DF AROM R 4°, L 12°. Eversion MMT R 4-/5, L 5/5. SLS eyes open R 8 s, L 30 s. LEFS 44/80.
-STG (4 wks): R SLS 20 s; stairs w/ pain 2/10 or less.
-LTG (8 wks): LEFS 70/80; run 2 miles w/ pain 2/10 or less.`;
+At IE: stairs pain 6/10. Limping, mild swelling. DF R 4°, L 12°. Eversion R 4-/5. SLS R 8 sec, L 30 sec.
+STG (4 wks): R SLS 20 sec; stairs pain 2/10 or less.
+LTG (8 wks): run 2 miles w/ pain 2/10 or less.`;
 
 // No date of birth: the shorthand states an age, which a fixed date would outgrow.
 export const DEMO_PATIENT = {
@@ -49,42 +49,39 @@ export const DEMO_VISITS: DemoVisit[] = [
     daysBeforeSignup: 32,
     noteType: 'initial_eval',
     patientContext: REFERRAL_CONTEXT,
-    quickNotes: `34 yo recreational runner, rolled R ankle on trail run 10 days ago. PLOF I, ran 3x/wk. Now can't run, stairs hurt. Pain 6/10 stairs, 2/10 rest. Wants to get back to running.
-Amb w/o AD, antalgic, ↓ stance time R. Mild swelling R lat ankle. TTP R ATFL. DF AROM R 4°, L 12°. Eversion MMT R 4-/5, L 5/5. SLS eyes open R 8 s, L 30 s. Ant drawer R + w/ mild laxity, firm end feel. LEFS 44/80.
-Ther ex 15 min: ankle AROM DF/PF 2x15, isometric eversion 10x5 s, VC to avoid hip rotation. MT 10 min: talocrural jt mobs gr II. HEP issued: same ther ex, pt demo'd correctly. Pain 2/10 at rest after tx.
-A: R lat ankle sprain gr II w/ ↓ DF, eversion weakness and balance deficit limiting stairs and running. Good prognosis.
-STG 4 wks: R SLS 20 s, stairs w/ pain 2/10 or less. LTG 8 wks: LEFS 70/80, run 2 miles w/ pain 2/10 or less.
-POC 2x/wk x8 wks: ther ex, manual, balance training.`,
+    quickNotes: `34 yo runner, rolled R ankle 10 days ago. Can't run, stairs hurt 6/10. Wants to run again.
+Limping, mild swelling. DF R 4°, L 12°. Eversion R 4-/5. SLS R 8 sec, L 30 sec.
+TE 15 min: ankle AROM, isometrics. MT 10 min: ankle jt mobs gr II. HEP given.
+A: gr II R lat ankle sprain. Stiff, weak, poor balance. Good prognosis.
+P: 2x/wk x8 wks. STG 4 wks: R SLS 20 sec, stairs 2/10 or less. LTG 8 wks: run 2 miles, 2/10 or less.`,
     content: soapContent(
-      'Patient is a 34-year-old recreational runner who rolled the right ankle on a trail run 10 days ago. X-ray was negative for fracture. Prior level of function was independent, running 3 times per week. Patient now cannot run and has pain on stairs. Pain is 6/10 on stairs and 2/10 at rest. Patient wants to get back to running.',
-      `Patient ambulates without an assistive device with an antalgic gait and decreased stance time on the right. Mild swelling at the right lateral ankle. Tenderness to palpation at the right anterior talofibular ligament. Ankle dorsiflexion AROM: right 4°, left 12°. Ankle eversion strength: right 4-/5, left 5/5. Single-leg stance with eyes open: right 8 seconds, left 30 seconds. Right anterior drawer test is positive with mild laxity and a firm end feel. LEFS score is 44/80.
+      'Patient is a 34-year-old runner who rolled the right ankle 10 days ago. X-ray was negative for fracture. Patient cannot run and has 6/10 pain on stairs. Patient wants to return to running.',
+      `Patient walks with a limp. Mild swelling is present. Ankle dorsiflexion: right 4°, left 12°. Right ankle eversion strength: 4-/5. Single-leg stance: right 8 seconds, left 30 seconds.
 
-Therapeutic exercise (15 min): ankle dorsiflexion and plantarflexion AROM 2x15 and isometric eversion 10x5 seconds, with verbal cues to avoid hip rotation. Manual therapy (10 min): grade II talocrural joint mobilizations. Home exercise program issued with the same exercises; patient demonstrated them correctly. Pain was 2/10 at rest after treatment.`,
-      'Grade II right lateral ankle sprain with decreased dorsiflexion, eversion weakness and a balance deficit, limiting stairs and running. Good prognosis. Right single-leg stance is 8 seconds, compared with 30 seconds on the left.',
-      `- Physical therapy 2 times per week for 8 weeks with therapeutic exercise, manual therapy and balance training
+Therapeutic exercise (15 min): ankle AROM and isometric exercises. Manual therapy (10 min): grade II ankle joint mobilizations. Home exercise program provided.`,
+      'Grade II right lateral ankle sprain with stiffness, weakness and poor balance. Good prognosis.',
+      `- Physical therapy 2 times per week for 8 weeks
 - Short-term goals (4 weeks): right single-leg stance to 20 seconds; stairs with pain of 2/10 or less
-- Long-term goals (8 weeks): LEFS score of 70/80; run 2 miles with pain of 2/10 or less`,
+- Long-term goal (8 weeks): run 2 miles with pain of 2/10 or less`,
     ),
   },
   {
     daysBeforeSignup: 4,
     noteType: 'progress_note',
     patientContext: BASELINE_CONTEXT,
-    quickNotes: `Visit 8, 4 wks since IE. Stairs 1/10. Jogged 5 min on treadmill, pain 3/10, sore that evening, fine next AM. HEP 5 days/wk. No giving way.
-Gait no longer antalgic. No swelling. DF AROM R 10°, L 12°. Eversion MMT R 4+/5, L 5/5. SLS eyes open R 22 s, L 30 s. LEFS 61/80.
-Ther ex 20 min: SL heel raises R 3x10, resisted eversion green band 3x12. NMR 15 min: SLS on foam 3x30 s w/ SBA, 6 in step-downs 2x10 w/ mirror + VC for medial knee drift, corrected by 2nd set. MT 8 min: talocrural jt mobs gr III for DF. Pain 1/10 after tx.
-A: Good gains in DF, eversion strength and balance. Both STGs met. LTGs progressing, not met: LEFS 61, running limited to 5 min by pain. Needs skilled PT to progress impact loading safely and correct step-down mechanics before return to running.
-P: 2x/wk x4 wks. Add double-leg hops next visit if step-downs stay pain-free. Start walk-jog intervals once hops are pain-free. Recheck LEFS in 4 wks.`,
+    quickNotes: `Visit 8. Stairs 1/10. Jogged 5 min, 3/10 pain, fine next day.
+No limp or swelling. DF R 10°. Eversion R 4+/5. SLS R 22 sec.
+TE 20 min: heel raises 3x10, band eversion 3x12. NMR 15 min: SLS on foam, step-downs. MT 8 min: ankle jt mobs.
+A: STGs met. Pain still limits running. Needs PT to progress impact + fix step-down form.
+P: 2x/wk x4 wks. Add hops, then walk-jog.`,
     content: soapContent(
-      'Patient seen for visit 8, 4 weeks since initial evaluation. Pain on stairs is 1/10, compared with 6/10 at initial evaluation. Patient jogged for 5 minutes on a treadmill with pain of 3/10, was sore that evening and felt fine the next morning. Patient does the home exercise program 5 days per week and reports no giving way.',
-      `Gait is no longer antalgic. No swelling, compared with mild right lateral ankle swelling at initial evaluation. Right ankle dorsiflexion AROM is 10°, compared with 4° at initial evaluation; left is 12°. Right ankle eversion strength is 4+/5, compared with 4-/5 at initial evaluation; left is 5/5. Right single-leg stance with eyes open is 22 seconds, compared with 8 seconds at initial evaluation; left is 30 seconds. LEFS score is 61/80, compared with 44/80 at initial evaluation.
+      'Patient seen for visit 8. Pain on stairs is 1/10, compared with 6/10 at initial evaluation. Patient jogged for 5 minutes with 3/10 pain and felt fine the next day.',
+      `No limp or swelling; both were present at initial evaluation. Right ankle dorsiflexion is 10°, compared with 4° at initial evaluation. Right ankle eversion strength is 4+/5, compared with 4-/5 at initial evaluation. Right single-leg stance is 22 seconds, compared with 8 seconds at initial evaluation.
 
-Therapeutic exercise (20 min): right single-leg heel raises 3x10 and resisted eversion with a green band 3x12. Neuromuscular re-education (15 min): single-leg stance on foam 3x30 seconds with standby assistance, and 6-inch step-downs 2x10 with a mirror and verbal cues for medial knee drift, which the patient corrected by the second set. Manual therapy (8 min): grade III talocrural joint mobilizations for dorsiflexion. Pain was 1/10 after treatment.`,
-      'Good gains in dorsiflexion, eversion strength and balance. Both short-term goals are met: right single-leg stance is 22 seconds (goal 20 seconds) and pain on stairs is 1/10 (goal 2/10 or less). Long-term goals are progressing but not met: LEFS score is 61/80 (goal 70/80), and running is limited to 5 minutes by pain (goal 2 miles with pain of 2/10 or less). Patient needs skilled physical therapy to progress impact loading safely and correct step-down mechanics before returning to running.',
+Therapeutic exercise (20 min): heel raises 3x10 and band-resisted eversion 3x12. Neuromuscular re-education (15 min): single-leg stance on foam and step-downs. Manual therapy (8 min): ankle joint mobilizations.`,
+      'Both short-term goals are met: right single-leg stance is 22 seconds (goal 20 seconds) and pain on stairs is 1/10 (goal 2/10 or less). Pain still limits running, and the long-term goal of running 2 miles is not yet met. Patient needs skilled physical therapy to progress impact and correct step-down form.',
       `- Physical therapy 2 times per week for 4 weeks
-- Add double-leg hops next visit if step-downs stay pain-free
-- Start walk-jog intervals once hops are pain-free
-- Recheck LEFS in 4 weeks`,
+- Add hops, then progress to walk-jog`,
     ),
   },
 ];
