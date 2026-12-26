@@ -1,13 +1,13 @@
 # FlashNote Roadmap
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 
 This is the single source of truth for the status of technical work. Two other files track specific things:
 
 - [BUGS.md](./BUGS.md) lists open and suspected bugs.
 - [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) lists the gates for broader release.
 
-FlashNote is a portfolio project. The next deployment milestone is an invite-only evaluation with one or two physical therapists and time-limited recruiter demos, using fictional cases. Public registration, payments, and use with real patient data are deferred.
+FlashNote is a portfolio project. The current milestone is an invite-only evaluation with one or two physical therapists and time-limited recruiter demos, using fictional cases. Public registration, payments, and use with real patient data are deferred.
 
 ---
 
@@ -18,7 +18,7 @@ What is built in this branch:
 - **Auth.** Email/password signup with invite-code gating, email verification, password reset, opaque-token cookie sessions (24h idle, 7-day absolute), progressive lockout, and Upstash rate limiting.
 - **Note generation.** Gemini via the existing provider; production config enforces Vertex AI with ADC, and a Claude provider exists for dev only. Template-driven prompts with explicit Gemini safety settings. A hallucinated-number detector. Patient context injected into generation. SOAP cards with inline editing and per-section copy.
 - **PHI storage.** Patients (create, edit, archive, persistent context). Clinical notes with append-only versions. Note templates. Per-user style preferences. Notes list with literal text search over note content (#118). A generated note is reviewed in place of the form and saved, then opens on its own page.
-- **Pilot mode.** Email-bound invites, seven-day grants with revocation, per-user and shared generation limits with an operator pause, an operator CLI, and a manual Cloud Run deploy workflow. Not deployed. Fictional cases are not seeded yet.
+- **Pilot mode.** Email-bound invites, seven-day grants with revocation, per-user and shared generation limits with an operator pause, an operator CLI, and a manual Cloud Run deploy workflow. Deployed to Cloud Run and Neon on 2026-12-26. The end-to-end rehearsal is in progress ([checklist](./LAUNCH_CHECKLIST.md#fictional-data-pilot)) and no testers have been invited. Fictional cases are not seeded yet.
 - **Billing.** Stripe checkout, customer portal, and webhooks with idempotency and retry-safe rollback. Trial expiry enforced.
 - **Logging.** Pino with the GCP config, PHI redaction paths, and a client telemetry endpoint (`/api/telemetry`). Sentry has been removed.
 - **UI.** Sidebar dashboard layout and redesigned auth and marketing pages. Polish pass done: 44px touch targets, print stylesheet, reduced motion, 375px layouts.
@@ -140,6 +140,7 @@ API-as-a-service is not planned. Pursuing it would require extracting a standalo
 
 | When | Work |
 |---|---|
+| 2026-12 | First pilot deployment. The release image can now run its own migrations, and CI checks that (#139). |
 | 2026-12 | Fictional-data pilot: invite-only access, generation limits, operator CLI, and the Deploy Pilot workflow (#137). CI now builds the release container. |
 | 2026-12 | Redesigned the clinical workspace. Added Recent Work, in-editor patient linking and creation, a separate visit date, and navigation warnings for unsaved edits. |
 | 2026-11 | Generate → save loop: a generated note is reviewed in place of the form, saved, and opened on its own page; patients link to a new note for them. |

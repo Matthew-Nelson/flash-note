@@ -6,11 +6,74 @@ Business formation, insurance, tax, and marketing tasks are not tracked in this 
 
 ## Fictional-data pilot
 
-- [ ] Set up the GitHub `pilot` environment with a required reviewer and a main-only deployment rule. Configure the `PILOT_*` variables used by [Deploy Pilot](../.github/workflows/deploy-pilot.yml). Restrict Google Workload Identity Federation to this repository and the pilot environment.
-- [ ] Provision the pilot Artifact Registry repository, migration and runtime identities, and Secret Manager values. Use a direct Neon URL for the migration identity and a pooled Neon URL for the runtime identity. Require certificate verification on both connections.
-- [ ] Verify payment paths are disabled and generation limits are enforced in the pilot. Set `PILOT_DEPLOY_ENABLED=true` only after approving the deployment cost. On dispatch, the workflow checks both CI runs for the release commit before building or uploading an image. A docs-only commit at the tip of `main` has neither run, so dispatch the CI and E2E workflows on `main` first.
-- [ ] Rehearse invite, email verification, sign-in, generation, save, and revocation using fictional cases. Check that email verification links use the Cloud Run service URL.
-- [ ] Send a request to the deployed pilot with a made-up `X-Forwarded-For` value and confirm the audit log records your real address. `TRUSTED_PROXY_COUNT=0` rests on reported Cloud Run behaviour that Google does not document.
+### Setup and first deploy
+
+- [x] GitHub `pilot` environment requires a reviewer and deploys only from `main`. The `PILOT_*` variables used by [Deploy Pilot](../.github/workflows/deploy-pilot.yml) are set.
+- [x] Google Workload Identity Federation accepts only a manual Deploy Pilot run from `main` of this repository, in the `pilot` environment (2026-12-26).
+- [x] Artifact Registry repository, migration and runtime identities, and Secret Manager values work in a deploy.
+- [x] Cloud Resource Manager API is enabled on the pilot project. The deploy step uses it to look up the project number.
+- [x] The migration job reads the direct Neon URL secret and the service reads the pooled one (2026-12-26).
+- [ ] Confirm both URLs verify certificates (`sslmode=verify-full`). This needs someone to look at the secret values.
+- [x] Cloud Run serves the release commit (`DEPLOY_VERSION`) on 100% of traffic, using the same image as the migration job (2026-12-26).
+- [x] All seven migrations are applied, and `/api/health` reports the database connected with the 30s statement timeout (2026-12-26).
+
+On dispatch, the workflow checks both CI runs for the release commit before building or uploading an image. A docs-only commit at the tip of `main` has neither run, so dispatch the CI and E2E workflows on `main` first.
+
+### Access checks on the live pilot
+
+- [x] A request with a made-up `X-Forwarded-For` value is recorded in the audit log under the real address (2026-12-26). `TRUSTED_PROXY_COUNT=0` rests on Cloud Run behaviour that Google does not document, so repeat this if the hosting path changes.
+- [x] The sixth failed login for one email in 15 minutes is refused, even with a different made-up `X-Forwarded-For` value each time (2026-12-26).
+- [x] Dashboard pages without a session, and the patients page with made-up session cookies, redirect to login (2026-12-26).
+- [x] The Stripe webhook and cleanup routes return 404 in pilot mode (2026-12-26).
+
+### Rehearsal with a fictional case
+
+Setup:
+
+- [x] Operator account created and a `pt` invite issued (2026-12-26). While the sender is `onboarding@resend.dev`, the invite must use the Resend account's own email address.
+
+Keep the rehearsal to three live generation attempts, including retries. Rely on the integration tests for running out of attempts.
+
+Signup and sign-in:
+
+- [ ] Signup is refused with no code, with a wrong code, and with the real code but a different email.
+- [ ] Signup works with the invited email, and the same code is refused a second time.
+- [ ] Before verifying, the dashboard redirects to the verification page.
+- [ ] The verification email arrives, its link uses the Cloud Run service URL, and it works.
+- [ ] Sign out, sign back in, and complete a password reset.
+
+Notes:
+
+- [ ] The first sign-in after the database has been idle works. On 2026-12-26 it failed: Neon took 1.6s to wake and the app stopped waiting at 2s.
+- [ ] Generate a note from fictional shorthand. This is the first run of the app's full prompt on the US Vertex AI endpoint.
+- [ ] Edit and save it, then reopen it and check its version history.
+- [ ] The CLI `status` command counts the attempt.
+- [ ] `pause` blocks generation with a clear message while saved notes stay readable, and `resume` restores it.
+
+Ending access:
+
+- [ ] `disable` ends the open session, and the next sign-in shows the access-ended message. `enable` allows a fresh sign-in.
+- [ ] `revoke` on a second, unused invite makes its code stop working.
+
+Records:
+
+- [ ] The audit log has a row for signup, sign-in, generation, save, disable, and revoke.
+- [ ] Cloud Logging contains no note text, patient name, or email address from the rehearsal.
+
+### Before inviting a physical therapist
+
+- [ ] Verify a sending domain in Resend and update `PILOT_EMAIL_FROM_ADDRESS`. Until then, mail reaches only the Resend account's own address.
+- [ ] Decide whether to email the operator when an invite is redeemed. Redemptions are audited, but nothing sends an alert.
+- [ ] Make the operator CLI fail when an ID or email matches nothing ([BUGS.md](./BUGS.md)).
+- [x] Google Cloud budgets exist for the pilot project: $2 total, $1 for Cloud Run, and $1 for Vertex AI, with alerts at 50%, 80%, and 100% (2026-12-26). They send alerts and do not stop spending; the generation limits and the operator `pause` do that.
+- [ ] Remove the leftover `example.com` test account and its records, or accept keeping it. It has no pilot grant, so it cannot sign in.
+
+### Before recruiter demos
+
+- [ ] Seed the fictional initial visit and follow-up.
+- [ ] A recruiter account stops at five generation attempts, and its seeded cases stay readable.
+
+### Operator reference
 
 Before deploying, set a server-side statement timeout on the Neon login role used by the pilot runtime. When connected directly as that role to the pilot database, run `ALTER ROLE CURRENT_USER IN DATABASE neondb SET statement_timeout = '30s';`. Confirm `SHOW statement_timeout;` returns `30s` through the pooled URL once its existing server connections have expired. A shared login role also gets this setting on new direct connections to the same database.
 
@@ -42,7 +105,7 @@ The same CLI accepts `status`, `pause <operator-id>`, `resume <operator-id>`, an
 
 ## Infrastructure (Terraform in `infra/`)
 
-The Terraform is written. Nothing in the repo shows it has been applied (both tfvars files still contain placeholders), and the app has not been deployed.
+The Terraform is written. Nothing in the repo shows it has been applied (both tfvars files still contain placeholders), and this stack has not been deployed. The pilot uses its own workflow and project.
 
 - [ ] Replace `OWNER_PLACEHOLDER` / `OWNER_ID_PLACEHOLDER` in `infra/staging.tfvars` and `infra/production.tfvars`
 - [ ] Replace the `gemini-2.5-flash` pins (recorded as retired by Google in December 2026) in `infra/cloudrun-service.tf` and `.github/workflows/deploy.yml` (staging and production). They override the app default of `gemini-3.5-flash-lite`. Move `GEMINI_API_URL` to the US endpoint used by `.github/workflows/deploy-pilot.yml` at the same time.

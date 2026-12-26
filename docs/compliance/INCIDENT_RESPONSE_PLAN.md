@@ -7,7 +7,7 @@
 
 **Regulatory Basis:** HIPAA Security Rule (45 CFR §§ 164.308, 164.312), HIPAA Breach Notification Rule (45 CFR §§ 164.400–414), HITECH Act § 13402
 
-> **Status:** FlashNote is not deployed and holds no real PHI; it is not for clinical use (see `README.md`). This plan describes the procedures that apply once it is.
+> **Status:** FlashNote runs only as an invite-only pilot with fictional cases and holds no real PHI; it is not for clinical use (see `README.md`). This plan describes the procedures that apply once it holds real patient data.
 
 ---
 
