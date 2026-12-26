@@ -34,12 +34,13 @@ vi.mock('@/server/services/billing', () => ({
   SubscriptionExistsError,
 }));
 
-vi.mock('@/server/db/config', () => ({
-  config: {
-    STRIPE_PRICE_MONTHLY: 'price_monthly_test',
-    STRIPE_PRICE_ANNUAL: 'price_annual_test',
-  },
+const mockConfig = vi.hoisted(() => ({
+  PILOT_MODE: false,
+  STRIPE_PRICE_MONTHLY: 'price_monthly_test',
+  STRIPE_PRICE_ANNUAL: 'price_annual_test',
 }));
+
+vi.mock('@/server/db/config', () => ({ config: mockConfig }));
 
 vi.mock('@/server/lib/rate-limit', () => ({
   checkRateLimit: mockCheckRateLimit,
@@ -67,6 +68,20 @@ function makeFormData(overrides: Record<string, string> = {}): FormData {
 // ---------------------------------------------------------------------------
 
 describe('createCheckoutAction', () => {
+  it('blocks both Stripe actions in pilot mode even with valid Stripe prices', async () => {
+    mockConfig.PILOT_MODE = true;
+    try {
+      const formData = new FormData();
+      formData.set('priceId', 'price_monthly_test');
+      expect(await createCheckoutAction(formData)).toEqual({ success: false, error: 'billing_disabled' });
+      expect(await createPortalAction()).toEqual({ success: false, error: 'billing_disabled' });
+      expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+      expect(mockCreatePortalSession).not.toHaveBeenCalled();
+    } finally {
+      mockConfig.PILOT_MODE = false;
+    }
+  });
+
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     mockCheckRateLimit.mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: 0 });

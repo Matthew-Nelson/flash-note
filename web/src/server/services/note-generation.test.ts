@@ -1,12 +1,19 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { generateNote, type GenerateNoteInput } from './note-generation';
 import type { NoteTemplateWithSections } from '@/lib/types';
+import type { LLMRequestConfig } from '@/server/services/llm';
 
 // Mock dependencies
 const mockDetectSuspiciousPatterns = vi.hoisted(() => vi.fn());
 const mockGetSystemPrompt = vi.hoisted(() => vi.fn());
 const mockAssembleUserPrompt = vi.hoisted(() => vi.fn());
 const mockGetConfiguredProvider = vi.hoisted(() => vi.fn());
+const mockReservePilotAttempt = vi.hoisted(() => vi.fn());
+
+vi.mock('@/server/dal/pilot-generation', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/server/dal/pilot-generation')>(),
+  reservePilotAttempt: mockReservePilotAttempt,
+}));
 
 vi.mock('@/server/lib/prompt-sanitization', () => ({
   detectSuspiciousPatterns: mockDetectSuspiciousPatterns,
@@ -429,6 +436,7 @@ describe('generateNote (non-SOAP template sections)', () => {
 
 describe('generateNote (environment-dependent configuration)', () => {
   const baseConfig = {
+    PILOT_MODE: false,
     USE_MOCK_AI: false,
     LLM_PROVIDER: 'gemini',
     GEMINI_API_KEY: 'test-key',
@@ -479,6 +487,28 @@ describe('generateNote (environment-dependent configuration)', () => {
     await expect(importWithConfig({ USE_MOCK_AI: true }, true)).rejects.toThrow(
       'SECURITY ERROR: USE_MOCK_AI cannot be enabled in production',
     );
+  });
+
+  it('requires a user and reserves a slot before returning a mock pilot note', async () => {
+    const mod = await importWithConfig({ PILOT_MODE: true, USE_MOCK_AI: true });
+    await expect(mod.generateNote(buildInput())).rejects.toMatchObject({ code: 'pilot_access_required' });
+    expect(mockReservePilotAttempt).not.toHaveBeenCalled();
+    await expect(mod.generateNote(buildInput(), 'pilot-id')).resolves.toMatchObject({
+      metadata: { model: 'mock-gemini' },
+    });
+    expect(mockReservePilotAttempt).toHaveBeenCalledWith('pilot-id');
+  });
+
+  it('blocks the provider request if the pilot reservation fails', async () => {
+    const mod = await importWithConfig({ PILOT_MODE: true });
+    mockReservePilotAttempt.mockRejectedValueOnce(new Error('database diagnostic'));
+    const outbound = vi.fn();
+    mockProvider.generatePTNote.mockImplementationOnce(async (_system: string, _user: string, request: LLMRequestConfig) => {
+      await request.beforeAttempt?.();
+      outbound();
+    });
+    await expect(mod.generateNote(buildInput(), 'pilot-id')).rejects.toThrow('Pilot generation reservation failed');
+    expect(outbound).not.toHaveBeenCalled();
   });
 
   it('loads and calls the real provider in production when USE_MOCK_AI is disabled', async () => {

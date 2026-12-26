@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // Mock config before importing sessions (config.ts calls process.exit without DATABASE_URL)
 vi.mock('@/server/db/config', () => ({
+  config: { PILOT_MODE: false },
   MAX_SESSIONS_PER_USER: 5,
   SESSION_IDLE_TTL_MS: 24 * 60 * 60 * 1000,
 }));
@@ -197,7 +198,7 @@ describe('Session DAL', () => {
       expect(result).toEqual(mockRow);
       expect(mockDbQuery).toHaveBeenCalledWith(
         expect.stringContaining('FROM sessions s'),
-        ['some-hash']
+        ['some-hash', false]
       );
     });
 
@@ -377,7 +378,7 @@ describe('Session DAL', () => {
       // Both queries must be scoped to the user, or another user's sessions could be counted or evicted
       const [countSql, countParams] = mockClientQuery.mock.calls[0] as [string, unknown[]];
       expect(countSql).toContain('WHERE user_id = $1');
-      expect(countParams).toEqual(['user-123']);
+      expect(countParams).toEqual(['user-123', false]);
 
       // Verify delete query deletes 1 session (5 - 5 + 1)
       const deleteCall = mockClientQuery.mock.calls[1];

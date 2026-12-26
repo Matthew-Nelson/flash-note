@@ -1,0 +1,71 @@
+import { describe, expect, it, vi } from 'vitest';
+import { mockClientQuery, mockDbQuery, setupMockClient } from '@/test/dal-helpers';
+
+vi.mock('@/server/db/config', () => ({ config: { PILOT_MODE: false }, MAX_SESSIONS_PER_USER: 5, SESSION_IDLE_TTL_MS: 1000 }));
+vi.mock('@/server/services/audit', () => ({ auditService: { logWithClient: vi.fn() } }));
+
+import { auditService } from '@/server/services/audit';
+import { issuePilotInvite, redeemPilotAccess, setPilotAccessDisabled } from './pilot-access';
+
+describe('pilot access operator transactions', () => {
+  it('rolls back issuance if the audit log cannot be written', async () => {
+    setupMockClient();
+    mockDbQuery.mockResolvedValueOnce({ rows: [] });
+    mockClientQuery.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ invite_code_id: 'invite-id' }] })
+      .mockResolvedValueOnce({ rows: [] });
+    vi.mocked(auditService.logWithClient).mockRejectedValueOnce(new Error('audit unavailable'));
+
+    await expect(issuePilotInvite('operator-id', 'pilot@example.test', 'pt')).rejects.toThrow('audit unavailable');
+    expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
+    expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
+  });
+
+  it('returns the issued code only after committing the audit and invite', async () => {
+    const client = setupMockClient();
+    mockDbQuery.mockResolvedValueOnce({ rows: [] });
+    mockClientQuery.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ invite_code_id: 'invite-id' }] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const code = await issuePilotInvite('operator-id', 'pilot@example.test', 'pt');
+    expect(mockClientQuery).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO pilot_access'), [
+      code, 'operator-id', 'pilot@example.test', 'pt',
+    ]);
+    expect(auditService.logWithClient).toHaveBeenCalledWith(client, expect.objectContaining({
+      metadata: { codeId: 'invite-id', pilot: true, role: 'pt' },
+    }));
+    expect(mockClientQuery).toHaveBeenCalledWith('COMMIT');
+  });
+
+  it.each([true, false])('sets disabled to %s and commits the audit atomically', async (disabled) => {
+    const client = setupMockClient();
+    mockClientQuery.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [], rowCount: 1 });
+    mockClientQuery.mockResolvedValue({ rows: [] });
+
+    expect(await setPilotAccessDisabled('operator-id', 'pilot-id', disabled)).toBe(true);
+    expect(auditService.logWithClient).toHaveBeenCalledWith(client, expect.objectContaining({
+      action: disabled ? 'PILOT_ACCESS_DISABLED' : 'PILOT_ACCESS_ENABLED',
+    }));
+    expect(mockClientQuery.mock.calls.some(([sql]) => String(sql).startsWith('DELETE FROM sessions'))).toBe(disabled);
+    expect(mockClientQuery).toHaveBeenCalledWith('COMMIT');
+  });
+
+  it('skips revocation and audit when a request does not change access', async () => {
+    setupMockClient();
+    mockClientQuery.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+      .mockResolvedValueOnce({ rows: [] });
+
+    expect(await setPilotAccessDisabled('operator-id', 'pilot-id', true)).toBe(false);
+    expect(auditService.logWithClient).not.toHaveBeenCalled();
+    expect(mockClientQuery).toHaveBeenCalledTimes(3);
+  });
+
+  it('fails registration if a locked pilot invite could not activate access', async () => {
+    const client = setupMockClient();
+    mockClientQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    await expect(redeemPilotAccess(client as never, 'invite-id', 'pilot-id')).rejects.toThrow('could not be activated');
+  });
+});

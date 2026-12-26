@@ -23,6 +23,7 @@ import {
 // Config mock — must come before service imports.
 // BCRYPT_ROUNDS: 1 (deviation from production 12) for test speed.
 vi.mock('@/server/db/config', () => ({
+  config: { PILOT_MODE: false },
   BCRYPT_ROUNDS: 1,
   LEGAL_DOCUMENT_VERSIONS: { baa: '0.1', terms_of_service: '0.1', privacy_policy: '0.1' },
   EMAIL_VERIFICATION_TOKEN_EXPIRY_HOURS: 24,

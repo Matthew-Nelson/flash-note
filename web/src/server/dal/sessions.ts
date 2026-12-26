@@ -6,11 +6,13 @@ import type pg from 'pg';
 
 import type { SessionWithUserRow } from '@/lib/types/database';
 import { db, getPoolClient } from '@/server/db';
-import { MAX_SESSIONS_PER_USER, SESSION_IDLE_TTL_MS } from '@/server/db/config';
+import { config, MAX_SESSIONS_PER_USER, SESSION_IDLE_TTL_MS } from '@/server/db/config';
 import { sanitizeIpAddress } from '@/server/lib/request-utils';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
 import type { SessionContext } from '@/server/types';
+
+export class SessionAccessDeniedError extends Error {}
 
 /**
  * Create a new session for a user.
@@ -101,10 +103,13 @@ export async function findSessionByTokenHash(
        u.organization_id
      FROM sessions s
      JOIN users u ON s.user_id = u.id
+     LEFT JOIN pilot_access p ON p.user_id = u.id
      WHERE s.token_hash = $1
        AND s.expires_at > NOW()
-       AND NOT u.is_deleted`,
-    [tokenHash]
+       AND NOT u.is_deleted
+       AND (CASE WHEN p.user_id IS NULL THEN NOT $2::boolean
+                 ELSE p.disabled_at IS NULL AND p.expires_at > NOW() AND u.email_verified END)`,
+    [tokenHash, config.PILOT_MODE]
   );
 
   return result.rows.length > 0 ? result.rows[0] : null;
@@ -152,10 +157,17 @@ export async function enforceSessionLimit(
   context: SessionContext = {},
   client: pg.PoolClient
 ): Promise<void> {
-  const countResult = await client.query<{ count: string }>(
-    'SELECT COUNT(*) as count FROM sessions WHERE user_id = $1',
-    [userId]
+  // Take the grant lock before writing sessions, in the same order as disablement.
+  const countResult = await client.query<{ count: string; pilot_access_denied: boolean }>(
+    `SELECT (SELECT COUNT(*) FROM sessions WHERE user_id = $1) AS count,
+       COALESCE((SELECT disabled_at IS NOT NULL OR expires_at <= clock_timestamp()
+         FROM pilot_access WHERE user_id = $1 FOR UPDATE), $2::boolean) AS pilot_access_denied`,
+    [userId, config.PILOT_MODE]
   );
+
+  if (countResult.rows[0]?.pilot_access_denied) {
+    throw new SessionAccessDeniedError('Pilot access is disabled or expired');
+  }
 
   const sessionCount = parseInt(countResult.rows[0]?.count ?? '0', 10);
 

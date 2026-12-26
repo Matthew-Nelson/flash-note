@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 // Mock config before importing (config.ts calls process.exit without DATABASE_URL)
 vi.mock('@/server/db/config', () => ({
+  config: { PILOT_MODE: false },
   BCRYPT_ROUNDS: 12,
   LEGAL_DOCUMENT_VERSIONS: { baa: '0.1', terms_of_service: '0.1', privacy_policy: '0.1' },
   EMAIL_VERIFICATION_TOKEN_EXPIRY_HOURS: 24,
@@ -131,6 +132,28 @@ describe('auth service', () => {
         emailVerificationRequired: false,
       });
       expect(mockClient.release).toHaveBeenCalled();
+    });
+
+    it.each([true, false])('handles session denial=%s without issuing a token', async (denied) => {
+      const failure = new Error('Database unavailable');
+      mockDbQuery.mockResolvedValueOnce({ rows: [createMockUserRow()] });
+      vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never);
+      mockGetAccountLockoutStatus.mockResolvedValueOnce({ isLocked: false });
+      setupMockClient();
+      mockClientQuery.mockResolvedValueOnce({ rows: [] });
+      if (denied) {
+        mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '0', pilot_access_denied: true }] });
+        await expect(login('test@example.com', 'Password1', context)).resolves.toEqual({
+          success: false, error: 'invalid_credentials',
+        });
+        expect(mockAuditLog).toHaveBeenCalledWith(expect.objectContaining({
+          action: 'LOGIN_FAILED', metadata: { reason: 'session_access_denied' },
+        }));
+      } else {
+        mockClientQuery.mockRejectedValueOnce(failure);
+        await expect(login('test@example.com', 'Password1', context)).rejects.toBe(failure);
+      }
+      expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
     });
 
     it('uses DUMMY_HASH when user does not exist (timing safety)', async () => {
@@ -591,7 +614,7 @@ describe('auth service', () => {
       );
     });
 
-    it('registers with beta invite code, marks code as used, fires INVITE_CODE_REDEEMED audit', async () => {
+    it.each([null, 'new@example.com'])('redeems a beta invite bound to %s and audits redemption', async (invitedEmail) => {
       mockDbQuery.mockResolvedValueOnce({ rows: [] }); // findUserByEmail
 
       const mockClient = setupMockClient();
@@ -600,6 +623,7 @@ describe('auth service', () => {
         id: 'code-1',
         code: 'ABCD1234',
         type: 'beta' as const,
+        invited_email: invitedEmail,
         organization_id: null,
         created_by: 'admin-user',
         used_by: null,
@@ -616,7 +640,9 @@ describe('auth service', () => {
         .mockResolvedValueOnce({ rows: [{ id: 'la-1' }] })    // legal acceptance 1
         .mockResolvedValueOnce({ rows: [{ id: 'la-2' }] })    // legal acceptance 2
         .mockResolvedValueOnce({ rows: [{ id: 'la-3' }] })    // legal acceptance 3
-        .mockResolvedValueOnce({ rows: [] })                   // markCodeAsUsed
+        .mockResolvedValueOnce({ rows: [] });                   // markCodeAsUsed
+      if (invitedEmail) mockClientQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+      mockClientQuery
         .mockResolvedValueOnce({ rows: [{ count: '0' }] })    // session count
         .mockResolvedValueOnce({ rows: [{ id: 'session-1' }] }) // session insert
         .mockResolvedValueOnce({ rows: [] });                  // COMMIT
@@ -634,6 +660,11 @@ describe('auth service', () => {
 
       // Verify markCodeAsUsed was called (7th client query = UPDATE invite_codes)
       expect(mockClientQuery.mock.calls[6][0]).toContain('UPDATE invite_codes');
+      if (invitedEmail) {
+        expect(mockClientQuery).toHaveBeenCalledWith(expect.stringContaining('UPDATE pilot_access'), [
+          'code-1', userRow.id,
+        ]);
+      }
 
       // Verify INVITE_CODE_REDEEMED audit was logged via logWithClient
       expect(mockAuditLogWithClient).toHaveBeenCalledWith(

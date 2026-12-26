@@ -28,6 +28,8 @@ import {
   createVersionForSection,
 } from '@/server/dal';
 import { getPoolClient } from '@/server/db';
+import { config } from '@/server/db/config';
+import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
 import { getSession } from '@/server/lib/get-session';
 import { logger } from '@/server/lib/logger';
 import { getRequestContext } from '@/server/lib/request-context';
@@ -94,7 +96,7 @@ export async function generateNoteAction(
   const context = await getRequestContext();
 
   // 4. Subscription check
-  const subscriptionResult = await checkSubscriptionAccess(session);
+  const subscriptionResult = config.PILOT_MODE ? { allowed: true } as const : await checkSubscriptionAccess(session);
   if (!subscriptionResult.allowed) {
     // HIPAA: log ACCESS_DENIED for subscription gate failures
     await auditService.log({
@@ -163,7 +165,7 @@ export async function generateNoteAction(
       noteType,
       template: loadedTemplate,
       patientContext: contextSnapshot,
-    });
+    }, session.userId);
 
     // 8. Usage tracking (errors swallowed internally)
     await incrementUsage(
@@ -225,12 +227,14 @@ export async function generateNoteAction(
     const errorCode = mapLLMErrorCode(error);
 
     // Log with structured context (no PHI — never log quickNotes, patientContext, or raw error messages)
-    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_generate_note', errorType: errorCode, userId: session.userId, noteType, isLLMError: error instanceof LLMError }, 'Note generation failed');
+    if (!(error instanceof PilotGenerationDenied)) {
+      logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_generate_note', errorType: errorCode, userId: session.userId, noteType, isLLMError: error instanceof LLMError }, 'Note generation failed');
+    }
 
     // Audit failure (errors swallowed internally by auditService.log)
     await auditService.log({
       userId: session.userId,
-      action: AuditAction.NOTE_GENERATED,
+      action: error instanceof PilotGenerationDenied ? AuditAction.ACCESS_DENIED : AuditAction.NOTE_GENERATED,
       status: 'FAILURE',
       metadata: { noteType, errorCode },
       ipAddress: context.ipAddress,
@@ -246,6 +250,7 @@ export async function generateNoteAction(
  * SECURITY: Never expose raw error messages (Rule 7).
  */
 function mapLLMErrorCode(error: unknown): string {
+  if (error instanceof PilotGenerationDenied) return error.code;
   if (error instanceof RateLimitError) return 'ai_rate_limited';
   if (error instanceof ContentBlockedError) return 'ai_content_blocked';
   if (error instanceof TimeoutError) return 'ai_timeout';

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { config, isProduction } from '@/server/db/config';
+import { PilotGenerationDenied, reservePilotAttempt } from '@/server/dal/pilot-generation';
 import { getSystemPrompt } from '@/server/prompts/system';
 import { assembleUserPrompt } from '@/server/prompts/assemble';
 import { detectSuspiciousPatterns } from '@/server/lib/prompt-sanitization';
@@ -186,7 +187,21 @@ export interface GenerateNoteInput {
  */
 export async function generateNote(
   input: GenerateNoteInput,
+  userId?: string,
 ): Promise<GeneratedNoteResult> {
+  let beforeAttempt: LLMRequestConfig['beforeAttempt'];
+  if (config.PILOT_MODE) {
+    if (!userId) throw new PilotGenerationDenied('pilot_access_required');
+    beforeAttempt = async () => {
+      try {
+        await reservePilotAttempt(userId);
+      } catch (error) {
+        if (error instanceof PilotGenerationDenied) throw error;
+        // Keep database diagnostics out of the request's generation log.
+        throw new Error('Pilot generation reservation failed');
+      }
+    };
+  }
   // SECURITY (MEDIUM-005): Detect suspicious patterns for monitoring
   // This is detection-only; we do NOT block requests based on this
   const quickNotesDetection = detectSuspiciousPatterns(input.quickNotes);
@@ -201,6 +216,7 @@ export async function generateNote(
 
   // Mock AI for development/testing (production guard above prevents misuse)
   if (config.USE_MOCK_AI) {
+    await beforeAttempt?.();
     return { ...generateMockNote(input.template, input.quickNotes.length), securityMetadata };
   }
 
@@ -225,6 +241,7 @@ export async function generateNote(
   });
 
   const requestConfig = getRequestConfig();
+  if (beforeAttempt) requestConfig.beforeAttempt = beforeAttempt;
   const result = await provider.generatePTNote(systemPrompt, userPrompt, requestConfig);
   const generationTimeMs = Date.now() - startTime;
 

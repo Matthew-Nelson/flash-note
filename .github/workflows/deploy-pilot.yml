@@ -1,0 +1,89 @@
+name: Deploy Pilot
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-pilot
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pilot
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    env:
+      PROJECT: ${{ vars.PILOT_GCP_PROJECT }}
+      REGION: ${{ vars.PILOT_GCP_REGION }}
+      SERVICE: flashnote-pilot
+      RUNTIME_ACCOUNT: ${{ vars.PILOT_RUNTIME_ACCOUNT }}
+      MIGRATION_ACCOUNT: ${{ vars.PILOT_MIGRATION_ACCOUNT }}
+      EMAIL_FROM_ADDRESS: ${{ vars.PILOT_EMAIL_FROM_ADDRESS }}
+    steps:
+      - name: Verify release checks for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PILOT_DEPLOY_ENABLED: ${{ vars.PILOT_DEPLOY_ENABLED }}
+        run: |
+          [[ "$PILOT_DEPLOY_ENABLED" == true ]] || { echo "Pilot deployment is disabled"; exit 1; }
+          for workflow in ci.yml e2e.yml; do
+            run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --branch main --commit "$GITHUB_SHA" \
+              --workflow "$workflow" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [[ -n "$run_id" ]] || { echo "Missing successful $workflow run for $GITHUB_SHA"; exit 1; }
+          done
+          : "${PROJECT:?}" "${REGION:?}" "${RUNTIME_ACCOUNT:?}" "${MIGRATION_ACCOUNT:?}" "${EMAIL_FROM_ADDRESS:?}"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.PILOT_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PILOT_DEPLOY_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push the release image
+        id: image
+        run: |
+          registry="$REGION-docker.pkg.dev"
+          image="$registry/$PROJECT/flashnote/flashnote"
+          gcloud auth configure-docker "$registry" --quiet
+          docker buildx build --platform linux/amd64 --push \
+            --tag "$image:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/flashnote-image.json" .
+          digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[a-f0-9]{64}$"))' "$RUNNER_TEMP/flashnote-image.json")
+          echo "reference=$image@$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Run migrations over the direct Neon connection
+        env:
+          IMAGE: ${{ steps.image.outputs.reference }}
+        run: |
+          gcloud run jobs deploy "$SERVICE-migrate" --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE" --service-account "$MIGRATION_ACCOUNT" \
+            --command node --args web/src/server/db/migrate.mjs --max-retries 0 --task-timeout 300s \
+            --set-secrets DATABASE_URL=neon-direct-url:latest --quiet
+          gcloud run jobs execute "$SERVICE-migrate" --project "$PROJECT" --region "$REGION" --wait
+
+      - name: Deploy and check Cloud Run
+        env:
+          IMAGE: ${{ steps.image.outputs.reference }}
+        run: |
+          project_number=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
+          [[ "$project_number" =~ ^[0-9]+$ ]]
+          web_url="https://$SERVICE-$project_number.$REGION.run.app"
+          gemini_url="https://aiplatform.us.rep.googleapis.com/v1/projects/$PROJECT/locations/us/publishers/google"
+          gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE" --service-account "$RUNTIME_ACCOUNT" \
+            --ingress all --allow-unauthenticated --cpu-throttling --min-instances 0 --max-instances 1 --memory 1Gi \
+            --set-env-vars "WEB_URL=$web_url,DEPLOY_VERSION=$GITHUB_SHA,TRUSTED_PROXY_COUNT=1,REGISTRATION_MODE=invite,PILOT_MODE=true,GEMINI_USE_ADC=true,GEMINI_API_URL=$gemini_url,EMAIL_FROM_ADDRESS=$EMAIL_FROM_ADDRESS" \
+            --set-secrets "DATABASE_URL=neon-pooled-url:latest,UPSTASH_REDIS_REST_URL=upstash-redis-rest-url:latest,UPSTASH_REDIS_REST_TOKEN=upstash-redis-rest-token:latest,RESEND_API_KEY=resend-api-key:latest" \
+            --quiet
+          curl --fail --silent --show-error --max-time 30 "$web_url/api/health"

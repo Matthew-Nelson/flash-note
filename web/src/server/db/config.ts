@@ -47,6 +47,7 @@ const baseSchema = z.object({
 
   // Registration mode — controls who can sign up
   REGISTRATION_MODE: z.enum(['open', 'closed', 'invite']).default('open'),
+  PILOT_MODE: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
 
   // Number of trusted reverse proxy hops appended to x-forwarded-for.
   // Cloud Run: 1 (the GFE/load balancer appends real IP at position n-1).
@@ -57,7 +58,7 @@ const baseSchema = z.object({
   LLM_PROVIDER: z.enum(['gemini', 'claude']).default('gemini'),
   GEMINI_API_KEY: z.string().min(1).optional(),
   GEMINI_API_URL: z.string().url().default('https://generativelanguage.googleapis.com/v1beta'),
-  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   GEMINI_MAX_TOKENS: z.coerce.number().default(4000),
   GEMINI_TEMPERATURE: z.coerce.number().default(0.2),
   GEMINI_TIMEOUT_MS: z.coerce.number().default(30000),
@@ -71,7 +72,7 @@ const baseSchema = z.object({
   ANTHROPIC_TIMEOUT_MS: z.coerce.number().default(30000),
   USE_MOCK_AI: envBoolean,
 
-  // Stripe billing — optional in dev/test, required in production
+  // Stripe billing — required in production outside the fictional-data pilot
   STRIPE_SECRET_KEY: z.string().min(1).optional(),
   STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
   STRIPE_PRICE_MONTHLY: z.string().startsWith('price_').optional(),
@@ -81,6 +82,13 @@ const baseSchema = z.object({
 });
 
 const envSchema = baseSchema.superRefine((data, ctx) => {
+  if (data.PILOT_MODE && (data.REGISTRATION_MODE !== 'invite' || data.LLM_PROVIDER !== 'gemini')) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'PILOT_MODE requires REGISTRATION_MODE=invite and LLM_PROVIDER=gemini',
+      path: ['PILOT_MODE'],
+    });
+  }
   // Block USE_MOCK_AI in production
   if (data.USE_MOCK_AI && data.NODE_ENV === 'production') {
     ctx.addIssue({
@@ -109,8 +117,7 @@ const envSchema = baseSchema.superRefine((data, ctx) => {
       path: ['LLM_PROVIDER'],
     });
   }
-  // Require Stripe keys in production
-  if (data.NODE_ENV === 'production') {
+  if (data.NODE_ENV === 'production' && !data.PILOT_MODE) {
     if (!data.STRIPE_SECRET_KEY) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

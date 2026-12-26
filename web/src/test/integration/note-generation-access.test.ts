@@ -31,6 +31,8 @@ const mockCheckRateLimit = vi.hoisted(() => vi.fn());
 
 // --- Mocks ---
 
+vi.mock('@/server/db/config', () => ({ config: { PILOT_MODE: false } }));
+
 vi.mock('@/server/lib/get-session', () => ({
   getSession: mockGetSession,
 }));

@@ -4,9 +4,10 @@ import bcrypt from 'bcryptjs';
 
 import { getPoolClient } from '@/server/db';
 import { logger } from '@/server/lib/logger';
-import { BCRYPT_ROUNDS, LEGAL_DOCUMENT_VERSIONS } from '@/server/db/config';
+import { BCRYPT_ROUNDS, config, LEGAL_DOCUMENT_VERSIONS } from '@/server/db/config';
 import { findUserByEmail, createUserWithClient, updatePassword, resetLockout, updateUserOrganization, markEmailVerified } from '@/server/dal/users';
-import { createSession, deleteSessionsByUserId } from '@/server/dal/sessions';
+import { createSession, deleteSessionsByUserId, SessionAccessDeniedError } from '@/server/dal/sessions';
+import { redeemPilotAccess } from '@/server/dal/pilot-access';
 import { recordLegalAcceptances } from '@/server/dal/legal-acceptances';
 import { findByCodeForUpdate, markCodeAsUsed, validateCodeRedeemable } from '@/server/dal/invite-codes';
 import { findOrganizationByIdForUpdate } from '@/server/dal/organizations';
@@ -119,7 +120,21 @@ export async function login(
   }
 
   // Create session
-  const session = await createSession(user.id, context);
+  let session;
+  try {
+    session = await createSession(user.id, context);
+  } catch (error) {
+    if (!(error instanceof SessionAccessDeniedError)) throw error;
+    await auditService.log({
+      userId: user.id,
+      action: AuditAction.LOGIN_FAILED,
+      status: 'FAILURE',
+      metadata: { reason: 'session_access_denied' },
+      ipAddress: context.ipAddress,
+      userAgent: context.userAgent,
+    });
+    return { success: false, error: 'invalid_credentials' };
+  }
 
   logger.info(
     { source: 'service_auth', userId: user.id, emailVerified: user.emailVerified },
@@ -172,10 +187,24 @@ export async function register(
         return { success: false, error: 'invalid_invite_code' };
       }
       const invalidReason = validateCodeRedeemable(validatedCode);
-      if (invalidReason) {
+      const pilotReason = validatedCode.invitedEmail
+        ? (validatedCode.invitedEmail !== email.trim().toLowerCase() ? 'invite_email_mismatch' : null)
+        : (config.PILOT_MODE ? 'pilot_invite_required' : null);
+      if (invalidReason || pilotReason) {
         await client.query('ROLLBACK');
+        await auditService.log({
+          userId: null,
+          action: AuditAction.INVITE_CODE_VALIDATION_FAILED,
+          status: 'FAILURE',
+          metadata: { codeId: validatedCode.id, reason: invalidReason ?? pilotReason },
+          ipAddress: context.ipAddress,
+          userAgent: context.userAgent,
+        });
         return { success: false, error: 'invalid_invite_code' };
       }
+    } else if (config.PILOT_MODE) {
+      await client.query('ROLLBACK');
+      return { success: false, error: 'invalid_invite_code' };
     }
 
     user = await createUserWithClient(client, email, passwordHash);
@@ -216,6 +245,9 @@ export async function register(
     // Mark invite code as used
     if (validatedCode) {
       await markCodeAsUsed(client, validatedCode.id, user.id);
+      if (validatedCode.invitedEmail) {
+        await redeemPilotAccess(client, validatedCode.id, user.id);
+      }
       redeemedCodeId = validatedCode.id;
     }
 

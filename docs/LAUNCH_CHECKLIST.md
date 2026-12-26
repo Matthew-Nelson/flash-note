@@ -4,6 +4,25 @@ Engineering and operations gates for broader release, payments, and real patient
 
 Business formation, insurance, tax, and marketing tasks are not tracked in this repo.
 
+## Fictional-data pilot
+
+- [ ] Set up the GitHub `pilot` environment with a required reviewer and a main-only deployment rule. Configure the `PILOT_*` variables used by [Deploy Pilot](../.github/workflows/deploy-pilot.yml). Restrict Google Workload Identity Federation to this repository and the pilot environment.
+- [ ] Provision the pilot Artifact Registry repository, migration and runtime identities, and Secret Manager values. Use a direct Neon URL for the migration identity and a pooled Neon URL for the runtime identity. Require certificate verification on both connections.
+- [ ] Verify payment paths are disabled and generation limits are enforced in the pilot. Set `PILOT_DEPLOY_ENABLED=true` only after approving the deployment cost. On dispatch, the workflow checks both CI runs for the release commit before building or uploading an image.
+- [ ] Rehearse invite, email verification, sign-in, generation, save, and revocation using fictional cases. Check that email verification links use the Cloud Run service URL.
+
+An operator with database access can issue and manage pilot invites from `web` using the commands below. Supply `DATABASE_URL` through the operator process environment and use an existing user ID for the audit actor. The invite code is written to a new private file outside the repository. Both the unused invite and the redeemed account have separate seven-day windows. Re-enabling access preserves the original expiry and requires a fresh sign-in.
+
+```sh
+NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts issue "$PILOT_OPERATOR_ID" pt "$PILOT_INVITEE_EMAIL" "$PILOT_INVITE_FILE"
+NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts disable "$PILOT_OPERATOR_ID" "$PILOT_USER_ID"
+NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts enable "$PILOT_OPERATOR_ID" "$PILOT_USER_ID"
+```
+
+Use `recruiter` in place of `pt` for a recruiter account. Migration 007 assigns existing pilot grants the recruiter allowance. Use a named pilot account for operator smoke tests so its attempts count toward the shared allowance.
+
+The same CLI accepts `status`, `pause <operator-id>`, `resume <operator-id>`, and `reset <operator-id>`. Review the current-cycle count alongside actual Vertex AI usage before resetting. Reservations consume an allowance even if delivery to Vertex AI is uncertain. Reset starts a fresh cycle for all accounts and preserves the previous attempt history and pause state. A pause blocks new reservations. Requests that already hold a reservation may finish.
+
 ## Infrastructure (Terraform in `infra/`)
 
 The Terraform is written. Nothing in the repo shows it has been applied (both tfvars files still contain placeholders), and the app has not been deployed.

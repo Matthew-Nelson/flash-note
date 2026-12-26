@@ -85,6 +85,9 @@ export enum AuditAction {
   ORG_OWNERSHIP_TRANSFERRED = 'ORG_OWNERSHIP_TRANSFERRED',
   INVITE_CODE_GENERATED = 'INVITE_CODE_GENERATED',
   INVITE_CODE_REVOKED = 'INVITE_CODE_REVOKED',
+  PILOT_ACCESS_DISABLED = 'PILOT_ACCESS_DISABLED',
+  PILOT_ACCESS_ENABLED = 'PILOT_ACCESS_ENABLED',
+  PILOT_GENERATION_CHANGED = 'PILOT_GENERATION_CHANGED',
   // ------------------------------------------------------------------
   // Phase 4 (04-01) — PHI Storage audit actions.
   // Added per Research §5.4. Existing values above MUST NOT be removed

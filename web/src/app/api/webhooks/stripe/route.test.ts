@@ -1,3 +1,5 @@
+vi.mock('@/server/db/config', () => ({ config: { PILOT_MODE: false } }));
+
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 

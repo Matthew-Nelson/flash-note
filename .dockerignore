@@ -10,6 +10,7 @@
 .github/
 .claude/
 **/.env*
+**/gha-creds-*.json
 **/README.md
 CLAUDE.md
 CLAUDE_DRAFT.md
