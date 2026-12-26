@@ -1,4 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TestDbHandle } from '@/test/db-harness';
 
@@ -10,7 +14,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
   let pilot: typeof import('@/server/dal/pilot-access');
   let generation: typeof import('@/server/dal/pilot-generation');
   let sessions: typeof import('@/server/dal/sessions');
-  const operatorId = randomUUID();
+  let operatorId: string;
   const email = 'fictional-pilot@example.test';
   const password = 'FictionalPassword1';
   const hash = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -19,9 +23,19 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
     vi.stubEnv('PILOT_MODE', 'true');
     vi.stubEnv('REGISTRATION_MODE', 'invite');
     database = await (await import('@/test/db-harness')).setupTestDb();
-    await database.pool.query('INSERT INTO users (id, email, password_hash) VALUES ($1, $2, $3)', [
-      operatorId, 'operator@example.test', 'unused',
-    ]);
+    // Same fresh-database operator bootstrap documented in the launch checklist.
+    const { rows: [operator] } = await database.pool.query<{ id: string }>(
+      `WITH operator AS (
+         INSERT INTO users (email, password_hash)
+         VALUES ('pilot-operator@example.invalid', crypt(encode(gen_random_bytes(32), 'hex'), gen_salt('bf', 12)))
+         RETURNING id
+       )
+       INSERT INTO audit_logs (user_id, action, status)
+       SELECT id, 'PILOT_OPERATOR_BOOTSTRAPPED', 'SUCCESS' FROM operator
+       RETURNING user_id AS id`,
+    );
+    if (!operator) throw new Error('Expected operator bootstrap to return a user ID');
+    operatorId = operator.id;
     auth = await import('@/server/services/auth');
     pilot = await import('@/server/dal/pilot-access');
     generation = await import('@/server/dal/pilot-generation');
@@ -54,7 +68,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
 
     expect(await pilot.setPilotAccessDisabled(operatorId, id, true)).toBe(true);
     expect(await sessions.findSessionByTokenHash(hash(signup.token))).toBeNull();
-    expect(await auth.login(email, password, {})).toEqual({ success: false, error: 'invalid_credentials' });
+    expect(await auth.login(email, password, {})).toEqual({ success: false, error: 'pilot_access_ended' });
     const sessionsAfterDisable = await database.pool.query('SELECT id FROM sessions WHERE user_id = $1', [id]);
     expect(sessionsAfterDisable.rows).toEqual([]);
     expect(await pilot.setPilotAccessDisabled(operatorId, id, false)).toBe(true);
@@ -63,7 +77,38 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
     if (!login.success) throw new Error('Expected re-enabled account to be able to sign in');
     await database.pool.query("UPDATE pilot_access SET expires_at = NOW() - INTERVAL '1 second' WHERE user_id = $1", [id]);
     expect(await sessions.findSessionByTokenHash(hash(login.token))).toBeNull();
-    expect(await auth.login(email, password, {})).toEqual({ success: false, error: 'invalid_credentials' });
+    expect(await auth.login(email, password, {})).toEqual({ success: false, error: 'pilot_access_ended' });
+    expect(await auth.login(email, 'IncorrectPassword1', {})).toEqual({ success: false, error: 'invalid_credentials' });
+  });
+
+  it('reports failed invite issuance and lets the operator retry the same output path', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'flashnote-pilot-invite-'));
+    const output = join(directory, 'invite');
+    function issue(actor: string) {
+      return spawnSync('node_modules/.bin/tsx', [
+        '--conditions=react-server', 'scripts/pilot-access.ts', 'issue',
+        actor, 'pt', 'invite-tester@example.test', output,
+      ], { encoding: 'utf8' });
+    }
+    try {
+      const failed = issue(randomUUID());
+      expect(failed.status).toBe(1);
+      expect(failed.stderr).toContain('23503');
+      expect(failed.stderr).not.toContain('invite-tester@example.test');
+      await expect(stat(output)).rejects.toMatchObject({ code: 'ENOENT' });
+
+      const issued = issue(operatorId);
+      expect(issued.status).toBe(0);
+      expect((await stat(output)).mode & 0o777).toBe(0o600);
+      const saved = await readFile(output, 'utf8');
+      expect(saved.trim()).not.toBe('');
+      const duplicate = issue(operatorId);
+      expect(duplicate.status).toBe(1);
+      expect(duplicate.stderr).toContain('EEXIST');
+      expect(await readFile(output, 'utf8')).toBe(saved);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it('enforces both allowances during concurrent requests and preserves history across pause and reset', async () => {

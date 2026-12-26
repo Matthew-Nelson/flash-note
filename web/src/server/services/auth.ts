@@ -133,7 +133,7 @@ export async function login(
       ipAddress: context.ipAddress,
       userAgent: context.userAgent,
     });
-    return { success: false, error: 'invalid_credentials' };
+    return { success: false, error: 'pilot_access_ended' };
   }
 
   logger.info(

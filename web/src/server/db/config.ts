@@ -49,9 +49,9 @@ const baseSchema = z.object({
   REGISTRATION_MODE: z.enum(['open', 'closed', 'invite']).default('open'),
   PILOT_MODE: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
 
-  // Number of trusted reverse proxy hops appended to x-forwarded-for.
-  // Cloud Run: 1 (the GFE/load balancer appends real IP at position n-1).
-  // Set to 0 for local dev without a proxy (falls back to rightmost entry).
+  // Number of entries to skip after the client IP in x-forwarded-for.
+  // The Cloud Run pilot uses its direct run.app URL and explicitly sets 0.
+  // The default of 1 is for deployments with a separate Google load balancer.
   TRUSTED_PROXY_COUNT: z.coerce.number().int().min(0).max(10).default(1),
 
   // LLM provider configuration

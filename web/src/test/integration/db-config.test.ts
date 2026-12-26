@@ -17,7 +17,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Hoisted mock state — the config values that `buildPoolConfig` will see.
-const mockConfig = vi.hoisted(() => ({
+const mockConfig = vi.hoisted<{ current: { DATABASE_URL: string; PILOT_MODE?: boolean } }>(() => ({
   current: { DATABASE_URL: 'postgres://user:pass@localhost:5432/test' },
 }));
 
@@ -42,6 +42,16 @@ describe('DB pool TLS configuration (PHI-10 code-side)', () => {
   afterEach(() => {
     env.NODE_ENV = originalNodeEnv;
     vi.resetModules();
+  });
+
+  it('leaves the pilot Neon pool statement timeout to its database role', async () => {
+    env.NODE_ENV = 'production';
+    mockConfig.current = {
+      DATABASE_URL: 'postgres://user:pass@ep-pilot-pooler.example.aws.neon.tech/test?sslmode=verify-full',
+      PILOT_MODE: true,
+    };
+    const { buildPoolConfig } = await import('@/server/db');
+    expect(buildPoolConfig().statement_timeout).toBeUndefined();
   });
 
   it('enforces ssl.rejectUnauthorized=true in production when DATABASE_URL has no sslmode', async () => {

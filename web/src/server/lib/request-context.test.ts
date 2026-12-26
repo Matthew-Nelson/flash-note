@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock next/headers — must be declared before imports that trigger the mock factory
@@ -11,7 +13,7 @@ vi.mock('next/headers', () => ({
   ),
 }));
 
-// Mock config — start with Cloud Run default (TRUSTED_PROXY_COUNT=1)
+// Start with the load-balanced configuration (TRUSTED_PROXY_COUNT=1).
 const mockConfig = { TRUSTED_PROXY_COUNT: 1 };
 
 vi.mock('@/server/db/config', () => ({
@@ -25,7 +27,17 @@ describe('getRequestContext', () => {
     mockConfig.TRUSTED_PROXY_COUNT = 1;
   });
 
-  describe('x-forwarded-for extraction with TRUSTED_PROXY_COUNT=1 (Cloud Run default)', () => {
+  it('uses the Cloud Run peer address for the direct pilot service', async () => {
+    const workflow = readFileSync(resolve(process.cwd(), '../.github/workflows/deploy-pilot.yml'), 'utf8');
+    const count = workflow.match(/\bTRUSTED_PROXY_COUNT=(\d+),/)?.[1];
+    expect(count).toBeDefined();
+    mockConfig.TRUSTED_PROXY_COUNT = Number(count);
+    mockGet.mockImplementation((name) => name === 'x-forwarded-for' ? '192.0.2.12, 203.0.113.9' : null);
+
+    expect((await getRequestContext()).ipAddress).toBe('203.0.113.9');
+  });
+
+  describe('x-forwarded-for extraction with TRUSTED_PROXY_COUNT=1 (external load balancer)', () => {
     it('returns the second-to-last IP when header has two IPs (real + lb)', async () => {
       mockGet.mockImplementation((name) => {
         if (name === 'x-forwarded-for') return '1.2.3.4, 35.191.0.1';

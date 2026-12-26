@@ -2,6 +2,9 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mockDbQuery } from '@/test/dal-helpers';
 import { checkDbHealth } from './health';
 
+const mockConfig = vi.hoisted(() => ({ PILOT_MODE: false }));
+vi.mock('@/server/db/config', () => ({ config: mockConfig }));
+
 const mockLogger = vi.hoisted(() => ({
   info: vi.fn(),
   warn: vi.fn(),
@@ -14,7 +17,16 @@ vi.mock('@/server/lib/logger', () => ({ logger: mockLogger }));
 
 describe('checkDbHealth', () => {
   afterEach(() => {
+    mockConfig.PILOT_MODE = false;
     vi.useRealTimers();
+  });
+
+  it.each([true, false])('requires the pilot database statement timeout to be active (%s)', async (timeoutOk) => {
+    mockConfig.PILOT_MODE = true;
+    mockDbQuery.mockResolvedValueOnce({ rows: [{ timeout_ok: timeoutOk }] });
+
+    await expect(checkDbHealth()).resolves.toBe(timeoutOk);
+    expect(mockDbQuery).toHaveBeenCalledWith(expect.stringContaining('statement_timeout'));
   });
 
   it('returns true when the database answers SELECT 1', async () => {

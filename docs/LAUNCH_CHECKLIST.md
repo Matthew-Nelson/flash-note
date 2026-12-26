@@ -11,7 +11,22 @@ Business formation, insurance, tax, and marketing tasks are not tracked in this 
 - [ ] Verify payment paths are disabled and generation limits are enforced in the pilot. Set `PILOT_DEPLOY_ENABLED=true` only after approving the deployment cost. On dispatch, the workflow checks both CI runs for the release commit before building or uploading an image.
 - [ ] Rehearse invite, email verification, sign-in, generation, save, and revocation using fictional cases. Check that email verification links use the Cloud Run service URL.
 
-An operator with database access can issue and manage pilot invites from `web` using the commands below. Supply `DATABASE_URL` through the operator process environment and use an existing user ID for the audit actor. The invite code is written to a new private file outside the repository. Both the unused invite and the redeemed account have separate seven-day windows. Re-enabling access preserves the original expiry and requires a fresh sign-in.
+Before deploying, set a server-side statement timeout on the Neon login role used by the pilot runtime. When connected directly as that role to the pilot database, run `ALTER ROLE CURRENT_USER IN DATABASE neondb SET statement_timeout = '30s';`. Confirm `SHOW statement_timeout;` returns `30s` through the pooled URL once its existing server connections have expired. A shared login role also gets this setting on new direct connections to the same database.
+
+On a fresh, migrated pilot database, create a CLI audit actor with this one-time SQL procedure using an authorized direct connection. It creates a placeholder address and an unknown password. The CLI uses database credentials.
+
+```sql
+WITH operator AS (
+  INSERT INTO users (email, password_hash)
+  VALUES ('pilot-operator@example.invalid', crypt(encode(gen_random_bytes(32), 'hex'), gen_salt('bf', 12)))
+  RETURNING id
+)
+INSERT INTO audit_logs (user_id, action, status)
+SELECT id, 'PILOT_OPERATOR_BOOTSTRAPPED', 'SUCCESS' FROM operator
+RETURNING user_id AS id;
+```
+
+An operator with database access can issue and manage pilot invites from `web` using the commands below. Supply `DATABASE_URL` through the operator process environment and use the audit actor's existing user ID. The invite code is written to a new private file outside the repository. Both the unused invite and the redeemed account have separate seven-day windows. Re-enabling access preserves the original expiry and requires a fresh sign-in.
 
 ```sh
 NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts issue "$PILOT_OPERATOR_ID" pt "$PILOT_INVITEE_EMAIL" "$PILOT_INVITE_FILE"

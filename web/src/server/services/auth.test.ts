@@ -144,7 +144,7 @@ describe('auth service', () => {
       if (denied) {
         mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '0', pilot_access_denied: true }] });
         await expect(login('test@example.com', 'Password1', context)).resolves.toEqual({
-          success: false, error: 'invalid_credentials',
+          success: false, error: 'pilot_access_ended',
         });
         expect(mockAuditLog).toHaveBeenCalledWith(expect.objectContaining({
           action: 'LOGIN_FAILED', metadata: { reason: 'session_access_denied' },

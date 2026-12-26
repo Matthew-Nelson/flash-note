@@ -1,5 +1,5 @@
 /* eslint-disable no-console -- operator-facing CLI */
-import { open } from 'node:fs/promises';
+import { open, unlink } from 'node:fs/promises';
 import { z } from 'zod';
 
 const operatorId = z.guid();
@@ -27,11 +27,15 @@ async function main() {
     if (action === 'issue') {
       const [, actor, role, email, output] = command.data;
       const file = await open(output, 'wx', 0o600);
+      let inviteIssued = false;
       try {
         const code = await issuePilotInvite(actor, email, role);
+        inviteIssued = true;
         await file.writeFile(code + '\n');
       } finally {
-        await file.close();
+        await file.close().finally(async () => {
+          if (!inviteIssued) await unlink(output);
+        });
       }
       console.log('Pilot invite written to the private output file.');
     } else if (action === 'disable' || action === 'enable') {
@@ -51,7 +55,10 @@ async function main() {
   }
 }
 
-void main().catch(() => {
-  console.error('Pilot access command failed.');
+void main().catch((error: unknown) => {
+  const code = error instanceof Error && 'code' in error ? error.code : undefined;
+  const safeCode = typeof code === 'string' && /^(?:[0-9A-Z]{5}|E[A-Z0-9_]{1,30})$/.test(code) ? code : undefined;
+  const hint = safeCode === '23503' ? ' Verify the operator ID exists in this database.' : '';
+  console.error(`Pilot access command failed${safeCode ? ` (${safeCode})` : ''}.${hint}`);
   process.exitCode = 1;
 });

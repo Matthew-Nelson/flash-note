@@ -83,7 +83,8 @@ jobs:
           gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
             --image "$IMAGE" --service-account "$RUNTIME_ACCOUNT" \
             --ingress all --allow-unauthenticated --cpu-throttling --min-instances 0 --max-instances 1 --memory 1Gi \
-            --set-env-vars "WEB_URL=$web_url,DEPLOY_VERSION=$GITHUB_SHA,TRUSTED_PROXY_COUNT=1,REGISTRATION_MODE=invite,PILOT_MODE=true,GEMINI_USE_ADC=true,GEMINI_API_URL=$gemini_url,EMAIL_FROM_ADDRESS=$EMAIL_FROM_ADDRESS" \
+            --set-env-vars "WEB_URL=$web_url,DEPLOY_VERSION=$GITHUB_SHA,TRUSTED_PROXY_COUNT=0,REGISTRATION_MODE=invite,PILOT_MODE=true,GEMINI_USE_ADC=true,GEMINI_API_URL=$gemini_url,EMAIL_FROM_ADDRESS=$EMAIL_FROM_ADDRESS" \
             --set-secrets "DATABASE_URL=neon-pooled-url:latest,UPSTASH_REDIS_REST_URL=upstash-redis-rest-url:latest,UPSTASH_REDIS_REST_TOKEN=upstash-redis-rest-token:latest,RESEND_API_KEY=resend-api-key:latest" \
             --quiet
-          curl --fail --silent --show-error --max-time 30 "$web_url/api/health"
+          curl --fail --silent --show-error --max-time 30 "$web_url/api/health" |
+            jq -e '.status == "ok" and .db == "connected"'

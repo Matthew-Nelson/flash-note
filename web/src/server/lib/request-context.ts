@@ -18,8 +18,8 @@ import type { SessionContext } from '@/server/types';
  * take the IP at position (parts.length - 1 - TRUSTED_PROXY_COUNT), which is
  * the first IP that wasn't appended by a trusted proxy.
  *
- * If the computed index is out of bounds (fewer hops than expected, e.g., local
- * dev without a proxy chain), we fall back to the rightmost IP.
+ * When fewer entries arrive than expected, the index is clamped to the first
+ * available entry.
  */
 export async function getRequestContext(): Promise<SessionContext> {
   const headerStore = await headers();
@@ -31,7 +31,7 @@ export async function getRequestContext(): Promise<SessionContext> {
     const parts = forwarded.split(',').map((p) => p.trim()).filter(Boolean);
     const trustedProxyCount = config.TRUSTED_PROXY_COUNT;
     // Target: the IP just before the trusted proxy hops.
-    // Falls back to rightmost (safest available) if index goes negative.
+    // Clamp the index for requests with fewer entries than expected.
     const targetIndex = Math.max(0, parts.length - 1 - trustedProxyCount);
     rawIp = parts[targetIndex];
   } else {
