@@ -15,6 +15,7 @@ import { addMember, countBillableSeats } from '@/server/dal/organization-members
 import { getAccountLockoutStatus, recordFailedAttempt, resetFailedAttempts } from './lockout';
 import { createToken, validateAndConsumeToken } from './token';
 import { sendPilotInviteRedeemedEmail, sendVerificationEmail } from './email';
+import { seedRecruiterCases } from './recruiter-cases';
 import { auditService } from './audit';
 import { AuditAction } from '@/server/types';
 import type { User, SessionContext } from '@/server/types';
@@ -146,7 +147,7 @@ export async function login(
 /**
  * Register a new user account.
  *
- * Transaction: user + legal acceptances + invite code redemption + org join + session + audit logs (Rule 9).
+ * Transaction: user + legal acceptances + invite code redemption + recruiter demo cases + org join + session + audit logs (Rule 9).
  * Verification email is non-blocking (try-catch, user can resend).
  */
 export async function register(
@@ -242,6 +243,7 @@ export async function register(
       await markCodeAsUsed(client, validatedCode.id, user.id);
       if (validatedCode.invitedEmail) {
         pilotRole = await redeemPilotAccess(client, validatedCode.id, user.id);
+        if (pilotRole === 'recruiter') await seedRecruiterCases(client, user);
       }
       redeemedCodeId = validatedCode.id;
     }

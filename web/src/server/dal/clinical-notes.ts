@@ -116,6 +116,9 @@ export interface CreateClinicalNoteInput {
 /**
  * Insert a clinical_notes row. Always called inside the save-note transaction
  * (see Research §5.5) — callers must provide a PoolClient.
+ *
+ * clock_timestamp(), not the NOW() column default: NOW() is fixed for the whole
+ * transaction, so two notes created in one would tie in every newest-first list.
  */
 export async function createClinicalNote(
   client: pg.PoolClient,
@@ -125,8 +128,10 @@ export async function createClinicalNote(
   const result = await client.query<ClinicalNoteRow>(
     `INSERT INTO clinical_notes
        (user_id, organization_id, patient_id, template_id, note_type,
-        content, quick_notes, patient_context, modality, duration_minutes, generation_time_ms, visit_date)
-     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12)
+        content, quick_notes, patient_context, modality, duration_minutes, generation_time_ms, visit_date,
+        created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12,
+             clock_timestamp(), clock_timestamp())
      RETURNING ${CLINICAL_NOTE_COLUMNS}`,
     [
       scope.userId,
