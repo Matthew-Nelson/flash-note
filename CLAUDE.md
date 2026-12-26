@@ -94,7 +94,7 @@ These decisions are the result of deliberate analysis. Don't re-litigate them wi
 - Pino structured logger + `@google-cloud/pino-logging-gcp-config` (`web/src/server/lib/logger.ts`); `pino-pretty` in dev
 - Tailwind CSS for styling
 - Stripe for billing
-- Google Vertex AI for LLM (Gemini 2.5 Flash)
+- Google Vertex AI for LLM (Gemini 3.5 Flash-Lite)
 - Deployed to Google Cloud Run
 
 ## Project Structure
@@ -150,7 +150,7 @@ infra/                    # Terraform (Cloud Run, Cloud SQL, ALB, Secret Manager
 
 ## Database Schema
 
-17 tables. Migrations live in `web/src/server/db/migrations/` (`001_initial_schema.sql`, `002_phi_storage.sql`, `003_seed_soap_prompts.sql`, `004_clinical_note_clock.sql`, `005_visit_date.sql`).
+20 tables. Migrations live in `web/src/server/db/migrations/` (`001_initial_schema.sql`, `002_phi_storage.sql`, `003_seed_soap_prompts.sql`, `004_clinical_note_clock.sql`, `005_visit_date.sql`, `006_pilot_access.sql`, `007_pilot_generation.sql`).
 
 Accounts, auth, and billing:
 - `users` - User accounts, subscription info, org membership, email verification, lockout state
@@ -163,6 +163,11 @@ Accounts, auth, and billing:
 - `legal_acceptances` - Terms of Service / BAA consent tracking (per document version)
 - `invite_codes` - Personal or clinic-based invitation codes with expiry
 - `processed_webhook_events` - Stripe webhook deduplication (idempotency)
+
+Fictional-data pilot (`PILOT_MODE`):
+- `pilot_access` - Email-bound grant per pilot invite: tester role, 7-day expiry after redemption, disable flag
+- `pilot_generation_control` - Single row holding the current allowance cycle and the operator pause
+- `pilot_generation_attempts` - One row per reserved model attempt, counted against per-user and shared limits
 
 PHI and notes:
 - `patients` - Patient records and persistent clinical context (PHI)
@@ -585,7 +590,7 @@ Next.js runs on Google Cloud Run as a containerized Node.js process. This is NOT
 - **Rate limiting must be Redis-backed.** Use Upstash `@upstash/ratelimit`. In-memory rate limiters would only apply to the single instance that receives the request — ineffective when scaled to multiple instances.
 - **Proxy runs on Node.js runtime.** Next.js 16's `proxy.ts` runs on the Node.js runtime (not Edge). While Node.js modules like `pg` and `bcryptjs` are technically available, the proxy intentionally avoids DB queries — it only checks cookie existence for fast optimistic redirects. Full session validation (DB lookup, lockout check) happens in Server Components and Server Actions via the DAL.
 - **Plan for container restarts.** Cloud Run may restart containers for updates, scaling, or health checks. Don't store durable state in memory. The database is the source of truth for all persistent state.
-- **Trusted proxy count for rate limiting**: Cloud Run's load balancer appends the real client IP to `x-forwarded-for` but does NOT strip client-supplied values. The `TRUSTED_PROXY_COUNT` env var (code default: `1`) controls how many proxy hops to skip from the right when extracting the client IP. The deploy config sets it to `2` (global ALB + Cloud Run frontend; `infra/cloudrun-service.tf`, `.github/workflows/deploy.yml`). Set to `0` for local dev without a proxy. Do not take the leftmost IP — it is attacker-controlled.
+- **Trusted proxy count for rate limiting**: Cloud Run's load balancer appends the real client IP to `x-forwarded-for` but does NOT strip client-supplied values. The `TRUSTED_PROXY_COUNT` env var (code default: `1`) controls how many proxy hops to skip from the right when extracting the client IP. The pilot sets it to `0` because it uses the direct `run.app` URL (`.github/workflows/deploy-pilot.yml`). The unapplied load balancer config sets it to `2` (`infra/cloudrun-service.tf`, `.github/workflows/deploy.yml`); confirm that value against a live request before relying on it (`docs/LAUNCH_CHECKLIST.md`). Set to `0` for local dev without a proxy. Do not take the leftmost IP — it is attacker-controlled.
 
 ## Next.js Proxy Responsibilities
 

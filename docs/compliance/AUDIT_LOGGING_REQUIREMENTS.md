@@ -66,6 +66,7 @@ All audit actions are defined in the `AuditAction` enum in `web/src/server/types
 | Subscription / billing | `SUBSCRIPTION_CREATED`, `SUBSCRIPTION_CANCELLED`, `SUBSCRIPTION_RENEWED`, `PAYMENT_FAILED` |
 | Organizations | `ORG_CREATED`, `ORG_SUBSCRIPTION_CHANGED`, `ORG_MEMBER_JOINED`, `ORG_MEMBER_REMOVED`, `ORG_MEMBER_LEFT`, `ORG_MEMBER_ROLE_CHANGED`, `ORG_OWNERSHIP_TRANSFERRED` |
 | Invite codes | `INVITE_CODE_REDEEMED`, `INVITE_CODE_VALIDATED`, `INVITE_CODE_VALIDATION_FAILED`, `INVITE_CODE_GENERATED`, `INVITE_CODE_REVOKED` |
+| Pilot operations | `PILOT_ACCESS_DISABLED`, `PILOT_ACCESS_ENABLED`, `PILOT_GENERATION_CHANGED`. `PILOT_OPERATOR_BOOTSTRAPPED` is written by the one-time SQL in [LAUNCH_CHECKLIST.md](../LAUNCH_CHECKLIST.md#fictional-data-pilot), not by the app |
 | Security events | `CSRF_FAILED`, `WEBHOOK_PROCESSING_FAILED` |
 
 ### Defined but not emitted
@@ -74,9 +75,8 @@ These enum values have no reference of the form `AuditAction.<NAME>` in non-test
 
 - `AUTH_FAILED`, `CSRF_FAILED`, `LOGIN_BLOCKED_LOCKED`, `EMAIL_VERIFICATION_SENT`
 - `ORG_CREATED`, `ORG_SUBSCRIPTION_CHANGED`, `ORG_MEMBER_REMOVED`, `ORG_MEMBER_LEFT`, `ORG_MEMBER_ROLE_CHANGED`, `ORG_OWNERSHIP_TRANSFERRED`
-- `INVITE_CODE_GENERATED`, `INVITE_CODE_REVOKED`
 
-Of the `ORG_*` actions only `ORG_MEMBER_JOINED` is emitted (`web/src/server/services/auth.ts:258`).
+Of the `ORG_*` actions only `ORG_MEMBER_JOINED` is emitted (`web/src/server/services/auth.ts:284`).
 
 ### Audit write paths
 

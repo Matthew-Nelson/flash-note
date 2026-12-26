@@ -35,7 +35,7 @@ jobs:
           for workflow in ci.yml e2e.yml; do
             run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --branch main --commit "$GITHUB_SHA" \
               --workflow "$workflow" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-            [[ -n "$run_id" ]] || { echo "Missing successful $workflow run for $GITHUB_SHA"; exit 1; }
+            [[ -n "$run_id" ]] || { echo "Missing successful $workflow run for $GITHUB_SHA. Docs-only commits skip it: dispatch $workflow on main, then retry."; exit 1; }
           done
           : "${PROJECT:?}" "${REGION:?}" "${RUNTIME_ACCOUNT:?}" "${MIGRATION_ACCOUNT:?}" "${EMAIL_FROM_ADDRESS:?}"
 
