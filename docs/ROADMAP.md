@@ -2,10 +2,7 @@
 
 **Last updated:** 2026-12-26
 
-This is the single source of truth for the status of technical work. Two other files track specific things:
-
-- [BUGS.md](./BUGS.md) lists open and suspected bugs.
-- [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) lists the gates for broader release.
+[GitHub Issues](https://github.com/Matthew-Nelson/flash-note/issues) tracks actionable work. The [pilot milestone](https://github.com/Matthew-Nelson/flash-note/milestone/1) lists work required for the fictional-data evaluation. The [launch checklist](./LAUNCH_CHECKLIST.md) records operator procedures and release verification.
 
 FlashNote is a portfolio project. The current milestone is an invite-only evaluation with one or two physical therapists and time-limited recruiter demos, using fictional cases. Public registration, payments, and use with real patient data are deferred.
 
@@ -29,14 +26,11 @@ What is built in this branch:
 
 ## Next up
 
-The invite-only, fictional-data pilot is FlashNote's only planned deployment. Its subdomain is the address to share with invited physical therapists and portfolio reviewers. Prioritize a reliable invite, generate, and save flow at that address. Staging and production are optional placeholders outside the current roadmap. The feature checklist below remains the product backlog.
+The invite-only, fictional-data pilot is FlashNote's only planned deployment. Prioritize a reliable invite, generate, and save flow at the pilot address. The [pilot milestone](https://github.com/Matthew-Nelson/flash-note/milestone/1) tracks remaining engineering work, and the [pilot checklist](./LAUNCH_CHECKLIST.md#fictional-data-pilot) records what to verify before inviting testers.
 
 ### Private evaluation
 
-- **Access.** Keep invite-only signup. Give each therapist and recruiter a named account. Add server-enforced expiration and a reversible disable control with session revocation. Seed fictional cases and give recruiters a smaller generation allowance. Apply the recruiter access policy below.
-- **Deployment.** Keep Next.js, PostgreSQL, Cloud Run, and Vertex AI. Use a dedicated synthetic-only environment. Use request-based Cloud Run with zero minimum instances and its default HTTPS URL for the first invites. Use Neon Free once the existing migrations, TLS connection, and sign-in and note flow pass against a database that has gone idle. Keep `demo.<owned-domain>` as the desired address and defer the apex website. Verify runtime auth, secrets, migration and rollback, email, restore, and account isolation. The pilot app targets Gemini 3.5 Flash-Lite. Three direct requests with a basic SOAP schema passed on the global endpoint. Verify the app's full prompt and schema on the configured US Vertex AI endpoint, then smoke-test the deployed service with ADC. [Google model lifecycle](https://docs.cloud.google.com/gemini/platform/models/model-versions).
-- **Entitlement and spend.** Pilot access bypasses subscription checks, and pilot mode disables payment paths. The [operator CLI](./LAUNCH_CHECKLIST.md#fictional-data-pilot) can inspect the shared attempt count, pause generation, and reset the allowances. Reconcile the attempt ledger with Cloud Billing for project totals. Record billable units by model and feature before adding speech, since the existing successful-generation counters are best effort.
-- **Operations.** Use metadata-only logs and audits. Alert on uptime, database and model failures, metering gaps, and budget anomalies. Keep notes, transcripts, recordings, invite secrets, and sensitive query strings out of application and infrastructure logs. Verify the full invite → generate → save → revoke flow with synthetic test data. Count PT testers who return and complete notes independently of recruiter demos.
+Use named, expiring accounts in the synthetic-only Cloud Run environment. Before PT onboarding, [validate note accuracy](https://github.com/Matthew-Nelson/flash-note/issues/158) on fictional shorthand. Before giving recruiters their own accounts, [seed the fictional demo cases](https://github.com/Matthew-Nelson/flash-note/issues/159). Use invite redemption, quota hits, and repeat note completion to evaluate the pilot. Keep usage reporting and logs free of note content.
 
 ### Recruiter access and spend decisions
 
@@ -52,84 +46,15 @@ The always-on Cloud SQL and load balancer design would add roughly $28 per month
 
 For a sizing example, assume 4,000 input and 2,000 billed output tokens including reasoning per attempt. At published standard non-global rates, 100 live attempts cost about $0.68 on Gemini 3.5 Flash-Lite or $2.31 on Gemini 3.8 Flash at January 2027 rates. Measure actual token usage before raising the allowances. [Gemini pricing](https://cloud.google.com/model-garden/pricing)
 
-### Note accuracy follow-up
-
-The prompt redesign (#151) still misreads very terse shorthand, mostly numbers with no unit ([BUGS.md](./BUGS.md)). The test cases so far were written by the developer, so how often this happens in practice is unknown. Do this before a PT relies on generated notes, even with fictional cases:
-
-1. Get 5–10 invented visits from a PT in their normal shorthand, with the finished note they would want for one or two.
-2. Run them on Gemini 3.5 Flash-Lite and Gemini 3.8 Flash, and have the PT mark what is wrong or missing.
-3. Choose the model, and decide whether the app should ask about a number with no unit before generating.
-
 ### After the evaluation
 
 - **Voice dictation.** Compare OS dictation with web push-to-talk and short cloud transcription. Require review in the shorthand editor and meter audio separately. Defer ambient recording and raw-audio persistence.
 - **Browser extension.** Start with a Manifest V3 launcher that opens the authenticated web editor. Use PT feedback to decide whether a side panel or one explicitly supported synthetic EMR workflow warrants new permissions, API surface, and distribution work. Keep server authorization and quotas in the same Next.js application. A richer client would need a scoped API and revocable auth. EMR insertion would also need explicit preview and confirmation, narrowly scoped browser permissions, and wrong-patient and wrong-field tests. Use private trusted-tester distribution if packaging is needed.
 - **Follow-up retrieval.** Validate whether one clinician-selected prior visit improves a draft before introducing ranked retrieval or embeddings.
 
-### 1. Close the generate → save loop
-
-A generated note now replaces the form for review, and Save note stores it and opens its page. Unsaved generations never reach the database.
-
-| Task | Status |
-|---|---|
-| Wire save into the generation flow (`saveNoteAction`) | ✅ |
-| Move the generated note out from under the form (BUG-UI-12): review in place of the form, then save and open the note | ✅ |
-| Add a "New note" link from the patient detail page, prefilled with the patient | ✅ |
-| E2E: generate → save → appears in patient history | ✅ |
-
-The editor can link or create a patient after the draft starts. The remaining Additional Context decision is tracked in [BUGS.md](./BUGS.md).
-
-### 2. Triage the bug backlog
-
-Work through [BUGS.md](./BUGS.md). The backlog was re-verified against the code on 2026-11-07, and the three security and data-integrity bugs it found are fixed. Next by severity: the accessibility section, then error handling.
-
-### 3. Note management features
-
-| Task | Status |
-|---|---|
-| Per-section copy | ✅ |
-| Literal text search over note content | ✅ (#118) |
-| Fill-in-the-gap prompts: show each alert inside the section it belongs to, with choices the therapist picks (for example goal met, progressing, or not met, and why). The app inserts the sentence. No extra AI call. Alerts would need to name their section and gap | ❌ |
-| Regenerate one section of a draft from the therapist's correction. Treat the correction as part of the notes, show old and new before replacing, warn when other sections may now disagree, and count it against generation limits. Magic Edit (section 5) is the saved-note counterpart | ❌ |
-| Billing code details on hover, focus, or tap: a plain-language summary of each code, a link to CMS guidance, and what in the notes it came from. Check AMA licensing before using official CPT wording | ❌ |
-| Search by patient name and date range | ❌ |
-| Auto-generated note titles (the `title` field exists; nothing generates a title) | ❌ |
-| PDF export (patient, provider, date, SOAP sections) | ❌ |
-| Time-saved tracking on the dashboard (per note and cumulative) | ❌ |
-
-### 4. Quality
-
-| Task | Status |
-|---|---|
-| Run real PostgreSQL integration tests in the E2E workflow | ✅ |
-| `vitest-axe` assertions in component tests | ❌ |
-| `@axe-core/playwright` audits in e2e | ❌ |
-| `@axe-core/react` dev overlay | ❌ |
-| E2E: copy edge cases | ❌ |
-| E2E: rate-limit UX | ❌ |
-| Secret scanning (GitLeaks) in CI | ❌ |
-
-### 5. Retention features
-
-| Task | Status |
-|---|---|
-| Shorthand macros (e.g. `mtjm` expands to full text), stored per user | ❌ |
-| Magic Edit: a free-text instruction re-edits a saved note and creates a new version | ❌ |
-| Failed-payment email (the `invoice.payment_failed` handler currently sends none) | ❌ |
-
-### 6. Clinic features
-
-The org tables and DAL (`organizations`, `organization_members`, `invite_codes`) already exist. Nothing in the UI uses them yet.
-
-| Task | Status |
-|---|---|
-| Team dashboard (`/dashboard/team`) with per-therapist usage | ❌ |
-| Org management actions: invite, remove, seat utilization | ❌ |
-| Shared templates and macros across a clinic | ❌ |
-| Clinic plan with seat-based Stripe billing, plus pricing page | ❌ |
-| Leave an org and transfer ownership | ❌ |
-
-The original design spec is [APP_GATING_STRATEGY.md](https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/planning/APP_GATING_STRATEGY.md), a historical copy that also describes the removed extension.
+- **Draft and note management.** Explore section-level fill-in prompts, focused regeneration with review and quota accounting, and billing-code explanations with a licensing check before using official wording. Other candidates include patient and date filters, generated titles, PDF export, and time-saved reporting. The [Additional Context decision](https://github.com/Matthew-Nelson/flash-note/issues/162) is open.
+- **Quality.** Candidate investments include automated accessibility checks, browser coverage for copy and rate-limit behavior, and CI secret scanning.
+- **Retention and teams.** Consider per-user shorthand macros, edits that create a new saved version, and clinic workflows for usage, membership, shared templates, and seat billing if the pilot supports pursuing them. Earlier design context is in the [historical gating strategy](https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/planning/APP_GATING_STRATEGY.md).
 
 ---
 
@@ -147,7 +72,7 @@ API-as-a-service is not planned. Pursuing it would require extracting a standalo
 
 ---
 
-## Recently completed
+## Project history
 
 | When | Work |
 |---|---|
@@ -169,5 +94,7 @@ API-as-a-service is not planned. Pursuing it would require extracting a standalo
 ---
 
 ## History
+
+The [previous roadmap](https://github.com/Matthew-Nelson/flash-note/blob/d4f87616987eb1e2ef9321b62364ef7e804b7469/docs/ROADMAP.md) preserves the feature tables and early pilot planning details.
 
 On 2026-11-07, the previous roadmap, planning specs, audits, research, and GSD phase plans (`.planning/`) were removed from the working tree. They described completed work or the deleted architecture. Browse them as they were at [commit bac14f6](https://github.com/Matthew-Nelson/flash-note/tree/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs) ([`.planning/`](https://github.com/Matthew-Nelson/flash-note/tree/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/.planning)).

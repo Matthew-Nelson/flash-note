@@ -4,8 +4,8 @@ Engineering rules, architecture decisions, and conventions live in [CLAUDE.md](.
 
 | Document | What it's for |
 |---|---|
-| [ROADMAP.md](./ROADMAP.md) | **Start here.** Current state, what's next, and the status of all technical work. |
-| [BUGS.md](./BUGS.md) | Open and suspected bugs. This is the only bug list. |
+| [ROADMAP.md](./ROADMAP.md) | Product direction and pilot priorities. |
+| [GitHub Issues](https://github.com/Matthew-Nelson/flash-note/issues) | Actionable work and task status. |
 | [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) | Gates for broader release, payments, and real patient data. |
 | [STRIPE.md](./STRIPE.md) | Billing reference: webhook events, subscription gating, local webhook testing, env vars. |
 | [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) | Design tokens and visual rules. The source of truth is `web/design-system/`. |
@@ -17,7 +17,7 @@ Engineering rules, architecture decisions, and conventions live in [CLAUDE.md](.
 
 ## Rules for these docs
 
-1. **Status lives in ROADMAP.md, and bugs live in BUGS.md.** No other doc tracks whether something is done.
+1. Track task status in GitHub Issues and record live release verification in the launch checklist.
 2. **Delete, don't archive.** When a plan ships or a doc goes stale, delete it. Git history is the archive; link to an old version with a commit permalink if needed.
 3. **Every claim must be checkable.** Cite a file path or a command, and don't put numbers in a doc that you haven't measured.
 4. **Prefer editing an existing doc to adding a new one.** A new planning doc is fine while work is in progress. Delete it when the work ships.
