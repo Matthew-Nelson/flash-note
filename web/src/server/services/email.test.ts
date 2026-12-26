@@ -68,6 +68,26 @@ describe('email service', () => {
     });
   });
 
+  it.each([
+    ['verify-email', sendVerificationEmail],
+    ['reset-password', sendPasswordResetEmail],
+  ] as const)('uses a solid, readable action and a clickable fallback for %s', async (path, send) => {
+    mockSend.mockResolvedValueOnce({ error: null });
+
+    await send('user@example.com', 'abc+/=123');
+
+    const call = mockSend.mock.calls[0][0] as Record<string, string>;
+    const url = `https://app.flashnote.test/${path}?token=abc%2B%2F%3D123`;
+    const html = new DOMParser().parseFromString(call.html, 'text/html');
+    const [action, fallback] = html.querySelectorAll<HTMLAnchorElement>('a');
+
+    expect(action.style.backgroundColor).toBe('rgb(23, 97, 79)');
+    expect(action.style.color).toBe('rgb(255, 255, 255)');
+    expect(action.href).toBe(url);
+    expect(fallback?.href).toBe(url);
+    expect(call.text).toContain(url);
+  });
+
   describe('sendPilotInviteRedeemedEmail', () => {
     it('sends the operator the role and user ID', async () => {
       mockConfig.PILOT_ALERT_EMAIL = 'operator@example.test';
