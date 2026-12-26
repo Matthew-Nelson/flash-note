@@ -5,8 +5,9 @@ import { useState, useRef, useEffect } from 'react';
 import type { GenerateNoteResponse } from '@/actions/notes';
 import { Button } from '@/components/ui';
 import { NOTE_SECTION_MAX_LENGTH } from '@/lib/schemas/notes';
-import type { NoteSection as NoteSectionData } from '@/lib/types';
+import type { NotePatient, NoteSection as NoteSectionData } from '@/lib/types';
 import { OriginalSessionNotes } from './OriginalSessionNotes';
+import { PatientContextPreview } from './PatientContextPreview';
 
 type BillingData = NonNullable<GenerateNoteResponse['billing']>;
 type BillingCharge = NonNullable<BillingData['charges']>[number];
@@ -18,6 +19,9 @@ type GoalItem = NonNullable<GoalsData['shortTerm']>[number];
 const SECTION_FADE_STAGGER_MS = 75;
 
 interface GeneratedNoteProps {
+  /** Names the draft: note type, and the patient when one is linked. */
+  title: string;
+  patient?: NotePatient | null;
   visitDate?: string;
   shorthand?: string;
   note: GenerateNoteResponse;
@@ -471,7 +475,7 @@ function buildFullNoteText(
     .join('\n\n');
 }
 
-export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: GeneratedNoteProps) {
+export function GeneratedNote({ title, patient, note, onSave, isSaving, shorthand, visitDate }: GeneratedNoteProps) {
   const [editingSections, setEditingSections] = useState<Record<string, string>>({});
   const [editedNote, setEditedNote] = useState<Partial<Record<string, string>>>({});
 
@@ -536,13 +540,13 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
       <h2
         ref={headingRef}
         tabIndex={-1}
-        className="text-fn-2xl font-semibold tracking-fn-tight scroll-mt-24 mb-2 outline-none print:hidden"
+        className="text-fn-2xl font-semibold tracking-fn-tight break-words scroll-mt-36 mb-2 outline-none print:hidden"
       >
-        Generated SOAP Note
+        {title}
       </h2>
 
       {/* Metadata bar */}
-      <div className="flex items-center gap-3 text-fn-sm text-fn-text-secondary flex-wrap mb-4">
+      <div className="flex items-center gap-3 min-h-6 text-fn-sm text-fn-text-secondary flex-wrap mb-4">
         <span>Visit {visitDate ? formatCalendarDate(visitDate) : 'undated'}</span>
         {note.metadata.duration !== undefined && (
           <>
@@ -558,8 +562,6 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
             </span>
           </>
         )}
-        <span aria-hidden="true">|</span>
-        <span>{(note.metadata.generationTimeMs / 1000).toFixed(1)}s</span>
       </div>
 
       {/* Print-only clinical header — hidden on screen, visible in print */}
@@ -590,6 +592,9 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
         <hr className="border-black mb-4" />
       </div>
 
+      {/* Below the heading: a long context must not push it off screen */}
+      {patient && <PatientContextPreview patient={patient} className="mb-4" />}
+
       {shorthand && (
         <OriginalSessionNotes shorthand={shorthand} />
       )}
@@ -598,7 +603,7 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
       <div className="flex gap-6">
         {/* Left column: SOAP sections */}
         <div className="flex-1 min-w-0">
-          {note.content.map(({ sectionId, title, content }, index) => {
+          {note.content.map(({ sectionId, title: sectionTitle, content }, index) => {
             const displayContent = getDisplayContent(sectionId, content);
             return (
               <div
@@ -609,7 +614,7 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
               >
                 <NoteSection
                   sectionId={sectionId}
-                  title={title}
+                  title={sectionTitle}
                   disabled={isSaving}
                   content={displayContent}
                   isEditing={editingSections[sectionId] !== undefined}

@@ -27,7 +27,7 @@ const NOTE = {
 };
 
 const skeleton = () => screen.queryByRole('heading', { name: 'Writing your note…' });
-const review = () => screen.queryByRole('heading', { name: 'Generated SOAP Note' });
+const review = () => screen.queryByRole('heading', { name: 'Daily Note Draft' });
 
 async function advance(ms: number) {
   await act(async () => { await vi.advanceTimersByTimeAsync(ms); });

@@ -91,6 +91,8 @@ test.describe('Note generation', () => {
     await page.getByRole('button', { name: 'Generate Professional Note' }).click();
     await expect(page.getByText('Visit 2/29/2024').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save note' })).toBeInViewport({ ratio: 1 });
+    // Moving focus to the review must not scroll the step indicator under the sticky header
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await page.getByText('Original session notes').click();
     await expect(page.getByText(original, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Edit Plan section' }).click();

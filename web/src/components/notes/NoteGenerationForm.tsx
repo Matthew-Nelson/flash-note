@@ -334,7 +334,7 @@ export function NoteGenerationForm({
       <StepIndicator activeStep={generatedNote || isGenerating ? 2 : 1} />
 
       {/* Error display — above form per spec */}
-      <div ref={errorRef} tabIndex={-1} className="scroll-mt-24" aria-live="assertive">
+      <div ref={errorRef} tabIndex={-1} className="scroll-mt-36" aria-live="assertive">
         {errorCode && (
           <Alert variant="error" className="mb-5">
             {/* Prefer curated message from local table; fall back to shared
@@ -354,9 +354,6 @@ export function NoteGenerationForm({
         {isSaving ? 'Saving note…' : ''}
       </div>
 
-      {(generatedNote || isGenerating) && selectedPatient && (
-        <PatientContextPreview patient={selectedPatient} className="mb-4" />
-      )}
       <div aria-live="polite">
         {picker === 'loading' && <p className="py-4">Loading patient…</p>}
       </div>
@@ -408,6 +405,8 @@ export function NoteGenerationForm({
             }}
           />
           <GeneratedNote
+            title={`${NOTE_TYPE_LABELS[noteType]} Draft${selectedPatient ? ` for ${selectedPatient.firstName} ${selectedPatient.lastName}` : ''}`}
+            patient={selectedPatient}
             visitDate={visitDate}
             shorthand={quickNotes.trim()}
             note={generatedNote}
@@ -425,7 +424,7 @@ export function NoteGenerationForm({
           </button>
         </div>
       ) : isGenerating ? (
-        <GeneratingNote shorthand={quickNotes.trim()} />
+        <GeneratingNote patient={selectedPatient} shorthand={quickNotes.trim()} />
       ) : (
         <div className="rounded-fn-lg bg-fn-bg-card border border-fn-border">
           <form inert={!!picker} method="post" onSubmit={handleSubmit} noValidate>

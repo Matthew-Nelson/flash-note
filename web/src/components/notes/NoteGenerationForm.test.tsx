@@ -31,15 +31,21 @@ vi.mock('next/navigation', () => ({
 // Mock GeneratedNote child component — it has its own test file
 vi.mock('./GeneratedNote', () => ({
   GeneratedNote: ({
+    title,
+    patient,
     note,
     onSave,
     isSaving,
   }: {
+    title: string;
+    patient?: { context: string | null } | null;
     note: { content: Array<{ sectionId: string; title: string; content: string }> };
     onSave: (content: Array<{ sectionId: string; title: string; content: string }>) => void;
     isSaving: boolean;
   }) => (
     <div data-testid="generated-note">
+      <h2>{title}</h2>
+      <p>{patient?.context}</p>
       {note.content[0]?.content}
       <button type="button" disabled={isSaving} onClick={() => onSave(note.content)}>
         Save note
@@ -1126,7 +1132,8 @@ describe('linking a patient while writing', () => {
     expect(screen.getByText(/Saved patient context is applied automatically/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
     expect(await screen.findByTestId('generated-note')).toBeVisible();
-    expect(screen.getByRole('complementary', { name: 'Patient context' })).toHaveTextContent('Rory Sample');
+    expect(screen.getByRole('heading', { name: 'Daily Note Draft for Rory Sample' })).toBeVisible();
+    expect(screen.getByTestId('generated-note')).toHaveTextContent(patient.context);
     const payload = mockGenerateNoteAction.mock.lastCall?.[0];
     expect(payload?.get('patientId')).toBe(patient.id);
     expect(payload?.get('quickNotes')).toBe('Reviewed exercises.');
