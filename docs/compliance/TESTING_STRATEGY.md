@@ -96,7 +96,7 @@ Enforcement points:
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes and pull requests to `main` (ignoring `docs/**`, `**/*.md`, `.claude/**`) and on `workflow_dispatch`.
+`.github/workflows/ci.yml` runs on every pull request to `main`, on pushes to `main` (ignoring `docs/**`, `**/*.md`, `.claude/**`), and on `workflow_dispatch`.
 
 `Web` job, in order: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test:ci`, `pnpm build`, a coverage summary written to the step summary, and `pnpm audit --audit-level=high` (`continue-on-error: true`, advisory only).
 
