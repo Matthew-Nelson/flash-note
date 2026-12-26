@@ -7,12 +7,10 @@ on:
       - 'docs/**'
       - '**/*.md'
       - '.claude/**'
+  # No path filter: main requires the CI Success check, and a skipped workflow
+  # leaves a required check pending, which would block docs-only PRs.
   pull_request:
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - '.claude/**'
   workflow_dispatch:
 
 concurrency:
