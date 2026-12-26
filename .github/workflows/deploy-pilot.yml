@@ -39,17 +39,17 @@ jobs:
           done
           : "${PROJECT:?}" "${REGION:?}" "${RUNTIME_ACCOUNT:?}" "${MIGRATION_ACCOUNT:?}" "${EMAIL_FROM_ADDRESS:?}"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.PILOT_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.PILOT_DEPLOY_ACCOUNT }}
 
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
 
       - name: Build and push the release image
         id: image
