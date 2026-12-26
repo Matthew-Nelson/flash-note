@@ -63,10 +63,10 @@ export const GoalStatusSchema = z.object({
     .string()
     .describe('Goal description (e.g., "Knee flexion >= 110 degrees")'),
   status: z
-    .enum(['not_started', 'progressing', 'met', 'discontinued'])
+    .enum(['not_started', 'progressing', 'met', 'not_met', 'discontinued'])
     .describe(
       'Status the clinician stated: "making progress" -> progressing, "achieved" -> met, ' +
-      '"stopped" -> discontinued. A goal with no stated status does not belong in this list',
+      '"not met" -> not_met, "stopped" -> discontinued. A goal with no stated status does not belong in this list',
     ),
   percentComplete: z
     .number()

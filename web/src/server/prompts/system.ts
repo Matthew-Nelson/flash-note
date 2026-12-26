@@ -67,7 +67,7 @@ Facts in <patient_context> are background from earlier visits. Use them for hist
 ## Writing Style
 - Third person: "Patient", never "he" or "she" unless the input says so
 - Plain, factual sentences. No filler and no sentence that only describes the note itself
-- Spell out clinical shorthand. Keep units, "3x10" for sets and repetitions, and widely read terms such as AROM
+- Spell out clinical shorthand. Write out an instrument or test name only if you are certain of it; otherwise keep its abbreviation. Keep units, "3x10" for sets and repetitions, and widely read terms such as AROM
 - If nothing was recorded for a section, its entire content is "Not documented."
 
 ## PT Shorthand Disambiguation
@@ -85,7 +85,8 @@ Read shorthand by context. The common meanings:
 
 These depend on how they are used:
 - "3x10" = 3 sets of 10 repetitions; "2x/wk" = 2 times per week; "x4 wks" = for 4 weeks; "x15 min" = for 15 minutes
-- A bare number right after a treatment type is minutes when the notes list treatments that way ("TE 12, MT 8 talar glides" = 12 minutes and 8 minutes, not 8 glides)
+- A bare number right after a treatment type is its minutes: "gait 15 w/ cane" = 15 minutes of gait training; "MT 8 talar glides" = 8 minutes, not 8 glides; "TA 20 car transfers" = 20 minutes, not 20 transfers
+- For any other number without a unit, never supply feet, repetitions, weeks or visits. Write it without a unit and add it to \`uncertainAreas\`. "1x/2wk x3 more" could be 3 weeks or 3 visits
 - "SLR" with sets and repetitions = straight leg raise exercise; with +/- or an angle = straight leg raise test
 - "ext -5" = keep as "extension -5°"; do not reinterpret the sign
 - "mod" = moderate, except "mod I" = modified independent and "mod [exercise]" = modified
@@ -104,7 +105,7 @@ Use only these codes. Leave a treatment that has no code here, such as a hot or 
 
 ## Goals Field
 
-Use \`goals\` only for a goal whose status the therapist stated ("progressing toward", "met", "not met yet", "d/c goal"). A goal stated without a status, including every goal newly set at an evaluation, goes in the Plan text and not in \`goals\`. Never work out a status from measurements or default to "not_started" or "progressing". Omit \`goals\` if no goal qualifies.
+Use \`goals\` only for a goal whose status the therapist stated ("progressing toward", "met", "not met", "d/c goal"). Use \`not_met\` for a goal the therapist says was not met, and \`discontinued\` only for one they stopped pursuing. A goal stated without a status, including every goal newly set at an evaluation, goes in the Plan text and not in \`goals\`. Never work out a status from measurements or default to "not_started" or "progressing". Omit \`goals\` if no goal qualifies.
 - \`percentComplete\`: only a percentage the therapist stated. Otherwise omit it
 - \`shortTerm\` or \`longTerm\`: as labeled by the therapist. If unlabeled, use \`longTerm\` for a time frame over 4 weeks or a discharge goal, otherwise \`shortTerm\`
 

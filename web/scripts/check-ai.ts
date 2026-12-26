@@ -19,7 +19,7 @@ async function main() {
   }
 
   // Match .github/workflows/deploy-pilot.yml, which leaves the model settings at their defaults.
-  for (const name of ['GEMINI_MODEL', 'GEMINI_MAX_TOKENS', 'GEMINI_TEMPERATURE', 'GEMINI_TIMEOUT_MS']) {
+  for (const name of ['GEMINI_MODEL', 'GEMINI_MAX_TOKENS', 'GEMINI_TEMPERATURE', 'GEMINI_TIMEOUT_MS', 'GEMINI_THINKING_LEVEL']) {
     delete process.env[name];
   }
   Object.assign(process.env, {

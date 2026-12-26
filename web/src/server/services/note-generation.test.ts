@@ -47,6 +47,7 @@ vi.mock('@/server/db/config', () => ({
     GEMINI_MAX_TOKENS: 4000,
     GEMINI_TEMPERATURE: 0.2,
     GEMINI_TIMEOUT_MS: 30000,
+    GEMINI_THINKING_LEVEL: 'MEDIUM',
     ANTHROPIC_API_KEY: undefined,
     ANTHROPIC_MODEL: 'claude-sonnet-4-20250514',
     ANTHROPIC_MAX_TOKENS: 2000,
@@ -257,7 +258,7 @@ describe('generateNote', () => {
     expect(mockProvider.generatePTNote).toHaveBeenCalledWith(
       'the system prompt',
       'the user prompt',
-      expect.objectContaining({ maxTokens: 4000, temperature: 0.2, timeoutMs: 30000 }),
+      expect.objectContaining({ maxTokens: 4000, temperature: 0.2, timeoutMs: 30000, thinkingLevel: 'MEDIUM' }),
     );
   });
 
@@ -399,6 +400,7 @@ describe('generateNote (mock AI mode)', () => {
         GEMINI_MAX_TOKENS: 4000,
         GEMINI_TEMPERATURE: 0.2,
         GEMINI_TIMEOUT_MS: 30000,
+    GEMINI_THINKING_LEVEL: 'MEDIUM',
         ANTHROPIC_API_KEY: undefined,
         ANTHROPIC_MODEL: 'claude-sonnet-4-20250514',
         ANTHROPIC_MAX_TOKENS: 2000,
@@ -483,6 +485,7 @@ describe('generateNote (environment-dependent configuration)', () => {
     GEMINI_MAX_TOKENS: 4000,
     GEMINI_TEMPERATURE: 0.2,
     GEMINI_TIMEOUT_MS: 30000,
+    GEMINI_THINKING_LEVEL: 'MEDIUM',
     ANTHROPIC_API_KEY: 'sk-ant-test',
     ANTHROPIC_MODEL: 'claude-sonnet-4-20250514',
     ANTHROPIC_MAX_TOKENS: 2000,

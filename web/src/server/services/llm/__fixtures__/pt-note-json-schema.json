@@ -122,9 +122,10 @@
                   "not_started",
                   "progressing",
                   "met",
+                  "not_met",
                   "discontinued"
                 ],
-                "description": "Status the clinician stated: \"making progress\" -> progressing, \"achieved\" -> met, \"stopped\" -> discontinued. A goal with no stated status does not belong in this list"
+                "description": "Status the clinician stated: \"making progress\" -> progressing, \"achieved\" -> met, \"not met\" -> not_met, \"stopped\" -> discontinued. A goal with no stated status does not belong in this list"
               },
               "percentComplete": {
                 "description": "Percentage complete toward goal. ONLY include if clinician explicitly states a percentage (e.g., \"75% toward goal\"). NEVER estimate or hallucinate percentages - omit this field if not explicitly stated.",
@@ -156,9 +157,10 @@
                   "not_started",
                   "progressing",
                   "met",
+                  "not_met",
                   "discontinued"
                 ],
-                "description": "Status the clinician stated: \"making progress\" -> progressing, \"achieved\" -> met, \"stopped\" -> discontinued. A goal with no stated status does not belong in this list"
+                "description": "Status the clinician stated: \"making progress\" -> progressing, \"achieved\" -> met, \"not met\" -> not_met, \"stopped\" -> discontinued. A goal with no stated status does not belong in this list"
               },
               "percentComplete": {
                 "description": "Percentage complete toward goal. ONLY include if clinician explicitly states a percentage (e.g., \"75% toward goal\"). NEVER estimate or hallucinate percentages - omit this field if not explicitly stated.",

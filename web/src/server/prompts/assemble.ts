@@ -199,7 +199,7 @@ export function buildResponseSchema(
               type: 'object',
               properties: {
                 description: { type: 'string' },
-                status: { type: 'string', enum: ['not_started', 'progressing', 'met', 'discontinued'] },
+                status: { type: 'string', enum: ['not_started', 'progressing', 'met', 'not_met', 'discontinued'] },
                 percentComplete: { type: 'integer', minimum: 0, maximum: 100 },
               },
               required: ['description', 'status'],
@@ -211,7 +211,7 @@ export function buildResponseSchema(
               type: 'object',
               properties: {
                 description: { type: 'string' },
-                status: { type: 'string', enum: ['not_started', 'progressing', 'met', 'discontinued'] },
+                status: { type: 'string', enum: ['not_started', 'progressing', 'met', 'not_met', 'discontinued'] },
                 percentComplete: { type: 'integer', minimum: 0, maximum: 100 },
               },
               required: ['description', 'status'],

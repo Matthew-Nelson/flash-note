@@ -62,7 +62,10 @@ const baseSchema = z.object({
   GEMINI_API_KEY: z.string().min(1).optional(),
   GEMINI_API_URL: z.string().url().default('https://generativelanguage.googleapis.com/v1beta'),
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
-  GEMINI_MAX_TOKENS: z.coerce.number().default(4000),
+  // Covers thinking plus the note. At MEDIUM the two used up to about 2,500 tokens.
+  GEMINI_MAX_TOKENS: z.coerce.number().default(8000),
+  // Gemini 3.5 Flash-Lite defaults to MINIMAL, which Google suggests for simple extraction.
+  GEMINI_THINKING_LEVEL: z.enum(['MINIMAL', 'LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'),
   GEMINI_TEMPERATURE: z.coerce.number().default(0.2),
   GEMINI_TIMEOUT_MS: z.coerce.number().default(30000),
   // Use Application Default Credentials (service account) instead of API key.

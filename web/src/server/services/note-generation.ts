@@ -70,6 +70,7 @@ function getRequestConfig(): LLMRequestConfig {
       maxTokens: config.GEMINI_MAX_TOKENS,
       temperature: config.GEMINI_TEMPERATURE,
       timeoutMs: config.GEMINI_TIMEOUT_MS,
+      thinkingLevel: config.GEMINI_THINKING_LEVEL,
     };
   }
   return {

@@ -81,6 +81,9 @@ Work through [BUGS.md](./BUGS.md). The backlog was re-verified against the code 
 |---|---|
 | Per-section copy | ✅ |
 | Literal text search over note content | ✅ (#118) |
+| Fill-in-the-gap prompts: show each alert inside the section it belongs to, with choices the therapist picks (for example goal met, progressing, or not met, and why). The app inserts the sentence. No extra AI call. Alerts would need to name their section and gap | ❌ |
+| Regenerate one section of a draft from the therapist's correction. Treat the correction as part of the notes, show old and new before replacing, warn when other sections may now disagree, and count it against generation limits. Magic Edit (section 5) is the saved-note counterpart | ❌ |
+| Billing code details on hover, focus, or tap: a plain-language summary of each code, a link to CMS guidance, and what in the notes it came from. Check AMA licensing before using official CPT wording | ❌ |
 | Search by patient name and date range | ❌ |
 | Auto-generated note titles (the `title` field exists; nothing generates a title) | ❌ |
 | PDF export (patient, provider, date, SOAP sections) | ❌ |
