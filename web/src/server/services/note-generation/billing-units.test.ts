@@ -63,6 +63,55 @@ describe('countBillingUnits', () => {
     expect(billing).toMatchObject({ totalTimedMinutes: 15, totalUnits: 1 });
   });
 
+  it('accepts a sum that uses the same recorded time more than once', () => {
+    const { billing } = countBillingUnits(
+      { charges: [charge('97110', 30), charge('97140', 25)] },
+      'squats 10 min, bridges 10 min, step ups 10 min, STM 5 min',
+    );
+    expect(billing).toMatchObject({ totalTimedMinutes: 55, totalUnits: 4 });
+  });
+
+  it('accepts a sum of up to 8 hours and no more', () => {
+    const { billing, alerts } = countBillingUnits(
+      { charges: [charge('97110', 480), charge('97140', 481)] },
+      'TE 240 min, MT 239 min, gait 1 min, US 1 min',
+    );
+    expect(billing?.charges).toMatchObject([{ cptCode: '97110', minutes: 480 }]);
+    expect(alerts).toHaveLength(1);
+  });
+
+  it('still accepts more than 8 hours when the number itself is in the notes', () => {
+    const { billing, alerts } = countBillingUnits({ charges: [charge('97110', 600)] }, 'TE 600 min');
+    expect(billing).toMatchObject({ totalTimedMinutes: 600, totalUnits: 40 });
+    expect(alerts).toEqual([]);
+  });
+
+  // The check is synchronous, so slow input stalls every request on the instance.
+  // The limit sits far from both sides: milliseconds bounded, tens of seconds not.
+  it.each([
+    [
+      'the most distinct times',
+      Array.from({ length: 833 }, (_, i) => `${i + 167}min`).join(''),
+      [charge('97110', 100), charge('97140', 1_000_000), charge('97530', Number.MAX_SAFE_INTEGER)],
+    ],
+    [
+      'the most times, and thousands of charges',
+      '1min'.repeat(1250),
+      Array.from({ length: 3000 }, (_, i) => charge('97110', 2000 + i)),
+    ],
+  ])('stays fast on 5,000 characters holding %s', (_case, notes, charges) => {
+    expect(notes.length).toBeGreaterThan(4990);
+    expect(notes.length).toBeLessThanOrEqual(5000);
+
+    const start = performance.now();
+    const { billing, alerts } = countBillingUnits({ charges }, notes);
+    const elapsedMs = performance.now() - start;
+
+    expect(billing?.charges).toBeUndefined();
+    expect(alerts).toHaveLength(charges.length);
+    expect(elapsedMs).toBeLessThan(2000);
+  }, 180_000);
+
   it('does not bill minutes the therapist did not record', () => {
     const { billing, alerts } = countBillingUnits(
       { charges: [charge('97110', 12), charge('97140', 15)] },

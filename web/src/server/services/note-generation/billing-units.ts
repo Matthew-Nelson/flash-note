@@ -6,17 +6,23 @@ import { extractAllNumbers } from './hallucination-detector';
 /** The 15-minute codes the system prompt lists. The model has invented others. */
 const TIMED_CODES = new Set(['97110', '97112', '97116', '97140', '97530', '97535', '97542', '97035']);
 
+/** Eight hours: more than one visit's timed treatment. Bounds the sums below. */
+const MAX_SUMMED_MINUTES = 480;
+
 /**
- * Whether the therapist recorded these minutes: the number is in the notes, or
- * it is the sum of times written as minutes ("STM 10 min, jt mobs 5 min").
+ * Every total the therapist's recorded times can add up to ("STM 10 min, jt
+ * mobs 5 min" gives 5, 10 and 15). Without a cap, notes at the length limit
+ * have hundreds of thousands of totals and block the server for seconds.
  */
-function areMinutesRecorded(minutes: number, quickNotes: string): boolean {
-  if (extractAllNumbers(quickNotes).has(String(minutes))) return true;
+function sumRecordedMinutes(quickNotes: string): Set<number> {
   const sums = new Set([0]);
   for (const [, stated] of quickNotes.matchAll(/(\d{1,3})\s*min/gi)) {
-    for (const sum of [...sums]) sums.add(sum + Number(stated));
+    for (const sum of [...sums]) {
+      const total = sum + Number(stated);
+      if (total <= MAX_SUMMED_MINUTES) sums.add(total);
+    }
   }
-  return sums.has(minutes);
+  return sums;
 }
 
 /**
@@ -38,10 +44,14 @@ export function countBillingUnits(
 
   const suggested = [...(billing.suggestedCodes ?? [])];
   const alerts: string[] = [];
+  // Minutes count as recorded if the number is in the notes, at any size, or is
+  // a sum. Built once per note: the schema does not limit the number of charges.
+  const statedNumbers = extractAllNumbers(quickNotes);
+  const recordedSums = sumRecordedMinutes(quickNotes);
   const services = new Map<string, { description: string; minutes: number }>();
   for (const { cptCode, description, minutes } of billing.charges ?? []) {
     if (!TIMED_CODES.has(cptCode)) continue;
-    if (!areMinutesRecorded(minutes, quickNotes)) {
+    if (!statedNumbers.has(String(minutes)) && !recordedSums.has(minutes)) {
       if (!suggested.some((c) => c.cptCode === cptCode)) suggested.push({ cptCode, description });
       alerts.push(`Minutes for ${description} could not be matched to your notes. Add them if you want to bill for it.`);
       continue;
