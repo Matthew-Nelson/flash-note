@@ -3,7 +3,7 @@
 AI-powered SOAP note generation for Physical Therapists. Built as a portfolio project with a Next.js app designed to run on Google Cloud Run.
 
 > **Not for clinical use.** This is a personal engineering project. It has not been
-> deployed, assessed for HIPAA compliance by a third party, or cleared for use with
+> assessed for HIPAA compliance by a third party, or cleared for use with
 > real protected health information. All data in this repository — seeds, fixtures,
 > and tests — is synthetic. Do not use it to document real patient care.
 
@@ -27,7 +27,7 @@ Single Next.js 16 application with an integrated server-side backend — no sepa
 | Payments | Stripe |
 | Styling | Tailwind CSS |
 | Logging | Pino (structured, GCP Cloud Logging format) |
-| Deployment | Google Cloud Run (Terraform in `infra/`; not yet deployed) |
+| Deployment | Google Cloud Run (invite-only pilot with fictional cases; the Terraform in `infra/` is not applied) |
 
 ## Getting Started
 

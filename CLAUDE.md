@@ -696,14 +696,14 @@ try {
 
 ## Work Priorities
 
-`docs/ROADMAP.md` is the single source of truth for what to work on and in what order. Its **Next up** section lists the work in priority order. Feature work comes before deployment: the project is a portfolio piece and the deployment track (`docs/LAUNCH_CHECKLIST.md`) is deferred.
+`docs/ROADMAP.md` is the single source of truth for what to work on and in what order. Its **Next up** section lists the work in priority order. The private evaluation (an invite-only pilot with fictional cases) comes first, then feature work. The project is a portfolio piece, and the broader launch track (`docs/LAUNCH_CHECKLIST.md`) is deferred.
 
 ## Documentation Guidelines
 
 **Where things live:**
 - `docs/ROADMAP.md` — **single source of truth** for technical task status and what's next
 - `docs/BUGS.md` — the only bug list (open and suspected bugs)
-- `docs/LAUNCH_CHECKLIST.md` — gates for the deferred deployment (infra, ops, payments, legal)
+- `docs/LAUNCH_CHECKLIST.md` — pilot checklist, and gates for the deferred broader launch (infra, ops, payments, legal)
 - `docs/compliance/` — audit logging, incident response, testing strategy
 - `docs/STRIPE.md`, `docs/DESIGN_SYSTEM.md`, `docs/COMPONENT_PATTERNS.md` — reference
 - `docs/legal/` — legal drafts pending attorney review

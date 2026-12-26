@@ -2,7 +2,7 @@
 
 **Created:** January 2026
 **Last Updated:** 2026-11-07
-**Deployment status:** Not deployed; no real PHI (see the "Not for clinical use" notice in `README.md`).
+**Deployment status:** Invite-only pilot with fictional cases; no real PHI (see the "Not for clinical use" notice in `README.md`).
 **Purpose:** Document HIPAA audit logging requirements and FlashNote's compliance status
 **Regulatory Reference:** 45 CFR § 164.312 (Technical Safeguards), 45 CFR § 164.308 (Administrative Safeguards)
 
