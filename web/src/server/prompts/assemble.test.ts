@@ -343,8 +343,8 @@ describe('worked examples in the system prompt', () => {
     note: PTNoteOutputSchema.strict().parse(JSON.parse(output)),
   }));
 
-  it('has three', () => {
-    expect(examples).toHaveLength(3);
+  it('has four', () => {
+    expect(examples).toHaveLength(4);
   });
 
   it.each(examples)('$noteType: uses no number the input lacks', ({ input, note }) => {

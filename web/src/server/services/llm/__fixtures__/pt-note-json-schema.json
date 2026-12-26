@@ -16,7 +16,7 @@
     },
     "plan": {
       "type": "string",
-      "description": "Only future actions the clinician stated. \"Not documented.\" if none were stated"
+      "description": "Only future actions and goals the clinician stated. \"Not documented.\" if none were stated"
     },
     "billing": {
       "description": "Billing summary for reference. Note: EMRs use structured entry (checkboxes/dropdowns) for billing, not text fields. This is for visual reference while clicking checkboxes.",
@@ -124,7 +124,7 @@
                   "met",
                   "discontinued"
                 ],
-                "description": "Current status of the goal. Can be inferred from language: \"making progress\" -> progressing, \"achieved\" -> met, \"stopped\" -> discontinued"
+                "description": "Status the clinician stated: \"making progress\" -> progressing, \"achieved\" -> met, \"stopped\" -> discontinued. A goal with no stated status does not belong in this list"
               },
               "percentComplete": {
                 "description": "Percentage complete toward goal. ONLY include if clinician explicitly states a percentage (e.g., \"75% toward goal\"). NEVER estimate or hallucinate percentages - omit this field if not explicitly stated.",
@@ -158,7 +158,7 @@
                   "met",
                   "discontinued"
                 ],
-                "description": "Current status of the goal. Can be inferred from language: \"making progress\" -> progressing, \"achieved\" -> met, \"stopped\" -> discontinued"
+                "description": "Status the clinician stated: \"making progress\" -> progressing, \"achieved\" -> met, \"stopped\" -> discontinued. A goal with no stated status does not belong in this list"
               },
               "percentComplete": {
                 "description": "Percentage complete toward goal. ONLY include if clinician explicitly states a percentage (e.g., \"75% toward goal\"). NEVER estimate or hallucinate percentages - omit this field if not explicitly stated.",
@@ -178,7 +178,7 @@
       "additionalProperties": false
     },
     "alerts": {
-      "description": "What the clinician still needs to add for a complete note of this type, most important first, at most 4. Names the gap, never the clinical answer",
+      "description": "What the clinician still needs to add for a complete note of this type, most important first, at most 4. Names the gap, never the clinical answer. Empty array if nothing is missing",
       "type": "array",
       "items": {
         "type": "string"
@@ -196,7 +196,8 @@
     "subjective",
     "objective",
     "assessment",
-    "plan"
+    "plan",
+    "alerts"
   ],
   "additionalProperties": false
 }

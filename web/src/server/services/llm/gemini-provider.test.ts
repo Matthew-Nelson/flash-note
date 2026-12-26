@@ -820,7 +820,7 @@ describe('GeminiProvider', () => {
         contents: [{ role: 'user', parts: [{ text: 'test user' }] }],
         generationConfig: {
           responseMimeType: 'application/json',
-          responseSchema: { required: ['subjective', 'objective', 'assessment', 'plan'] },
+          responseSchema: { required: ['subjective', 'objective', 'assessment', 'plan', 'alerts'] },
         },
       });
       expect((apiOpts as { headers: Record<string, string> }).headers['Authorization']).toBe('Bearer test-adc-token');

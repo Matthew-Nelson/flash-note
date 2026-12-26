@@ -65,8 +65,8 @@ export const GoalStatusSchema = z.object({
   status: z
     .enum(['not_started', 'progressing', 'met', 'discontinued'])
     .describe(
-      'Current status of the goal. Can be inferred from language: ' +
-      '"making progress" -> progressing, "achieved" -> met, "stopped" -> discontinued',
+      'Status the clinician stated: "making progress" -> progressing, "achieved" -> met, ' +
+      '"stopped" -> discontinued. A goal with no stated status does not belong in this list',
     ),
   percentComplete: z
     .number()
@@ -179,7 +179,7 @@ export const PTNoteOutputSchema = z.object({
   plan: z
     .string()
     .describe(
-      'Only future actions the clinician stated. "Not documented." if none were stated',
+      'Only future actions and goals the clinician stated. "Not documented." if none were stated',
     ),
 
   // Structured billing reference (displayed separately, not pasted into EMR billing)
@@ -199,7 +199,7 @@ export const PTNoteOutputSchema = z.object({
     .optional()
     .describe(
       'What the clinician still needs to add for a complete note of this type, most important ' +
-      'first, at most 4. Names the gap, never the clinical answer',
+      'first, at most 4. Names the gap, never the clinical answer. Empty array if nothing is missing',
     ),
 
   // Uncertainty signals for clinician review
@@ -243,7 +243,10 @@ export type ClinicalSetting =
 export function getPTNoteJsonSchema(): Record<string, unknown> {
   // draft-07 matches what zod-to-json-schema emitted before the Zod 4
   // migration; reused sub-schemas are inlined by default, so no $ref/$defs.
-  return z.toJSONSchema(PTNoteOutputSchema, { target: 'draft-07' });
+  const schema = z.toJSONSchema(PTNoteOutputSchema, { target: 'draft-07' });
+  // Asked for as an optional field, alerts were often skipped when the note had
+  // gaps. The Zod schema stays optional so a response without them is not lost.
+  return { ...schema, required: [...(schema.required ?? []), 'alerts'] };
 }
 
 /**
