@@ -6,9 +6,10 @@ import { useRouter } from 'next/navigation';
 import { generateNoteAction, saveNoteAction } from '@/actions/notes';
 import type { GenerateNoteResponse } from '@/actions/notes';
 import { GeneratedNote } from './GeneratedNote';
-import { GeneratingNote } from './GeneratingNote';
+import { GeneratingNote, MIN_SKELETON_MS } from './GeneratingNote';
 import { Alert, Button, ConfirmDialog } from '@/components/ui';
 import type { NoteSection, NoteType, NoteTemplateWithSections, NotePatient } from '@/lib/types';
+import { generateNoteSchema } from '@/lib/schemas/notes';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import { loadNotePatient, searchNotePatients } from '@/actions/patients';
 import { PatientTypeahead } from '@/components/patients/PatientTypeahead';
@@ -237,18 +238,36 @@ export function NoteGenerationForm({
     if (!validVisitDate || picker || (selectedPatient?.context && patientContext.trim())) return;
     setErrorCode(null);
     setFieldErrors(null);
+    const formData = new FormData();
+    formData.set('noteType', noteType);
+    formData.set('modality', modality);
+    // Strip duration when empty — z.coerce.number() on "" coerces to 0, failing .min(1)
+    if (duration.trim()) formData.set('duration', duration);
+    formData.set('quickNotes', quickNotes.trim());
+    if (patientContext.trim()) formData.set('patientContext', patientContext);
+    if (patientId) formData.set('patientId', patientId);
+
+    // The action validates again; checking here keeps input it would reject at
+    // once from flashing the skeleton.
+    const parsed = generateNoteSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) {
+      setErrorCode('validation_error');
+      setFieldErrors(parsed.error.flatten().fieldErrors);
+      // The effect above only runs when the code changes, not on a repeat.
+      errorRef.current?.focus();
+      return;
+    }
+
     setIsGenerating(true);
     const generation = ++generationRef.current;
+    const startedAt = performance.now();
     startTransition(async () => {
-      const formData = new FormData();
-      formData.set('noteType', noteType);
-      formData.set('modality', modality);
-      // Strip duration when empty — z.coerce.number() on "" coerces to 0, failing .min(1)
-      if (duration.trim()) formData.set('duration', duration);
-      formData.set('quickNotes', quickNotes.trim());
-      if (patientContext.trim()) formData.set('patientContext', patientContext);
-      if (patientId) formData.set('patientId', patientId);
       const result = await generateNoteAction(formData);
+      // Only a note waits out the minimum; an error is shown at once.
+      const remaining = MIN_SKELETON_MS - (performance.now() - startedAt);
+      if (result.success && remaining > 0) {
+        await new Promise((resolve) => setTimeout(resolve, remaining));
+      }
       if (generation !== generationRef.current) return;
       setIsGenerating(false);
       if (result.success) {

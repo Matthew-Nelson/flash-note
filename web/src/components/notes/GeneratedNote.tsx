@@ -14,6 +14,9 @@ type BillingSuggestedCode = NonNullable<BillingData['suggestedCodes']>[number];
 type GoalsData = NonNullable<GenerateNoteResponse['goals']>;
 type GoalItem = NonNullable<GoalsData['shortTerm']>[number];
 
+/** Gap between one section starting to fade in and the next. */
+const SECTION_FADE_STAGGER_MS = 75;
+
 interface GeneratedNoteProps {
   visitDate?: string;
   shorthand?: string;
@@ -593,22 +596,28 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
       <div className="flex gap-6">
         {/* Left column: SOAP sections */}
         <div className="flex-1 min-w-0">
-          {note.content.map(({ sectionId, title, content }) => {
+          {note.content.map(({ sectionId, title, content }, index) => {
             const displayContent = getDisplayContent(sectionId, content);
             return (
-              <NoteSection
+              <div
                 key={sectionId}
-                sectionId={sectionId}
-                title={title}
-                disabled={isSaving}
-                content={displayContent}
-                isEditing={editingSections[sectionId] !== undefined}
-                editValue={editingSections[sectionId]}
-                onStartEdit={() => handleStartEdit(sectionId, displayContent)}
-                onEditChange={(val) => handleEditChange(sectionId, val)}
-                onSave={() => handleSaveEdit(sectionId)}
-                onCancelEdit={() => handleCancelEdit(sectionId)}
-              />
+                className="animate-fn-fade-in"
+                // backwards: stay hidden through the delay instead of flashing first
+                style={{ animationDelay: `${index * SECTION_FADE_STAGGER_MS}ms`, animationFillMode: 'backwards' }}
+              >
+                <NoteSection
+                  sectionId={sectionId}
+                  title={title}
+                  disabled={isSaving}
+                  content={displayContent}
+                  isEditing={editingSections[sectionId] !== undefined}
+                  editValue={editingSections[sectionId]}
+                  onStartEdit={() => handleStartEdit(sectionId, displayContent)}
+                  onEditChange={(val) => handleEditChange(sectionId, val)}
+                  onSave={() => handleSaveEdit(sectionId)}
+                  onCancelEdit={() => handleCancelEdit(sectionId)}
+                />
+              </div>
             );
           })}
 
@@ -618,7 +627,7 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
         {/* Right column: suggestions panel (xl+ only) */}
         {hasSuggestions && (
           <aside
-            className="hidden xl:block w-[300px] flex-shrink-0 space-y-4"
+            className="hidden xl:block w-[300px] flex-shrink-0 space-y-4 animate-fn-fade-in"
             aria-label="AI suggestions"
           >
             {note.alerts && note.alerts.length > 0 && (
@@ -668,7 +677,7 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
 
       {/* On < xl: suggestions below SOAP sections */}
       {hasSuggestions && (
-        <div className="xl:hidden space-y-4 mt-4">
+        <div className="xl:hidden space-y-4 mt-4 animate-fn-fade-in">
           {note.alerts && note.alerts.length > 0 && (
             <div className="card p-4">
               <h3 className="text-fn-sm font-semibold text-fn-text-primary uppercase tracking-wide mb-2">

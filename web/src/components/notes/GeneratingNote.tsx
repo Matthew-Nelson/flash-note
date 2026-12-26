@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { OriginalSessionNotes } from './OriginalSessionNotes';
 
+/** Shortest time the skeleton shows before a note, so a fast reply doesn't flash it. */
+export const MIN_SKELETON_MS = 800;
+
 /** When the status line starts acknowledging the wait. */
 export const SLOW_GENERATION_MS = 15_000;
 
@@ -38,7 +41,7 @@ export function GeneratingNote({ shorthand }: GeneratingNoteProps) {
   }, []);
 
   return (
-    <div>
+    <div className="animate-fn-fade-in">
       <h2
         ref={headingRef}
         tabIndex={-1}

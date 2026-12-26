@@ -48,6 +48,12 @@ vi.mock('./GeneratedNote', () => ({
   ),
 }));
 
+// The minimum display time is covered in NoteGenerationForm.timing.test.tsx
+vi.mock('./GeneratingNote', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./GeneratingNote')>()),
+  MIN_SKELETON_MS: 0,
+}));
+
 const SOAP_TEMPLATE_ID = '00000000-0000-0000-0000-000000000001';
 
 function soapContent(subjective = 'Patient reports pain 5/10.') {
@@ -259,7 +265,7 @@ describe('NoteGenerationForm', () => {
 
     render(<NoteGenerationForm />);
 
-    await user.type(screen.getByRole('textbox', { name: /Session Notes/i }), 'Notes');
+    await user.type(screen.getByRole('textbox', { name: /Session Notes/i }), 'Some notes');
     await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
 
     await waitFor(() => {
@@ -307,12 +313,31 @@ describe('NoteGenerationForm', () => {
 
     render(<NoteGenerationForm />);
 
-    await user.type(screen.getByRole('textbox', { name: /Session Notes/i }), 'short');
+    await user.type(screen.getByRole('textbox', { name: /Session Notes/i }), 'Some notes');
     await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
 
     await waitFor(() => {
       expect(screen.getByText('Quick notes must be at least 10 characters.')).toBeInTheDocument();
     });
+  });
+
+  it('rejects input the server would refuse without leaving the form', async () => {
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+
+    await user.type(screen.getByLabelText(/Duration/), '500');
+    await user.type(screen.getByLabelText(/Session Notes/), 'short');
+    const submit = screen.getByRole('button', { name: 'Generate Professional Note' });
+    await user.click(submit);
+
+    expect(mockGenerateNoteAction).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Session Notes/)).toHaveAccessibleDescription('Quick notes must be at least 10 characters.');
+    expect(screen.getByLabelText(/Duration/)).toHaveAccessibleDescription('Enter a whole number from 1 to 480 minutes.');
+    expect(screen.getByRole('alert').parentElement).toHaveFocus();
+
+    // Submitting again unchanged brings focus back to the error
+    await user.click(submit);
+    expect(screen.getByRole('alert').parentElement).toHaveFocus();
   });
 
   it('explains invalid duration without exposing server messages or clearing unrelated errors', async () => {
@@ -322,8 +347,9 @@ describe('NoteGenerationForm', () => {
     });
     const user = userEvent.setup();
     render(<NoteGenerationForm />);
+    await user.type(screen.getByLabelText(/Session Notes/), 'Some notes');
     await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
-    const duration = screen.getByRole('spinbutton', { name: /Duration/ });
+    const duration = await screen.findByRole('spinbutton', { name: /Duration/ });
     expect(duration).toHaveAccessibleDescription('Enter a whole number from 1 to 480 minutes.');
     expect(screen.queryByText('internal detail')).not.toBeInTheDocument();
     await waitFor(() => expect(duration).toBeEnabled());
@@ -377,7 +403,7 @@ describe('NoteGenerationForm', () => {
 
     render(<NoteGenerationForm />);
 
-    await user.type(screen.getByRole('textbox', { name: /Session Notes/i }), 'Notes');
+    await user.type(screen.getByRole('textbox', { name: /Session Notes/i }), 'Some notes');
     await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
 
     await waitFor(() => {
