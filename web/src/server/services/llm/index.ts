@@ -3,10 +3,10 @@ import 'server-only';
 /**
  * LLM Abstraction Layer
  *
- * Provides a unified interface for LLM providers (Gemini, Claude) with:
+ * Provides a unified interface for LLM providers with:
  * - Consistent response types
  * - Automatic retry with exponential backoff
- * - Structured output via JSON mode / tool use
+ * - Structured output via JSON mode
  * - HIPAA-compliant error handling
  */
 
@@ -64,7 +64,6 @@ export { BaseLLMProvider } from './provider';
 
 // Provider implementations
 export { GeminiProvider, type GeminiProviderConfig } from './gemini-provider';
-export { ClaudeProvider, type ClaudeProviderConfig } from './claude-provider';
 
 // Factory
 export { createLLMProvider, getConfiguredProvider, type LLMFactoryConfig } from './provider-factory';

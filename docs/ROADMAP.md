@@ -16,7 +16,7 @@ FlashNote is a portfolio project. The current milestone is an invite-only evalua
 What is built in this branch:
 
 - **Auth.** Email/password signup with invite-code gating, email verification, password reset, opaque-token cookie sessions (24h idle, 7-day absolute), progressive lockout, and Upstash rate limiting.
-- **Note generation.** Gemini via the existing provider; production config enforces Vertex AI with ADC, and a Claude provider exists for dev only. Template-driven prompts with explicit Gemini safety settings. A hallucinated-number detector. Patient context injected into generation. SOAP cards with inline editing and per-section copy.
+- **Note generation.** Gemini via the existing provider; production config enforces Vertex AI with ADC. Template-driven prompts with explicit Gemini safety settings. A hallucinated-number detector. Patient context injected into generation. SOAP cards with inline editing and per-section copy.
 - **PHI storage.** Patients (create, edit, archive, persistent context). Clinical notes with append-only versions. Note templates. Per-user style preferences. Notes list with literal text search over note content (#118). A generated note is reviewed in place of the form and saved, then opens on its own page.
 - **Pilot mode.** Email-bound invites, seven-day grants with revocation, per-user and shared generation limits with an operator pause, an operator CLI, and a manual Cloud Run deploy workflow. Deployed to Cloud Run and Neon on 2026-12-26. The first end-to-end rehearsal passed that day, with a few checks still open ([checklist](./LAUNCH_CHECKLIST.md#fictional-data-pilot)). No outside testers have been invited. Fictional cases are not seeded yet.
 - **Billing.** Stripe checkout, customer portal, and webhooks with idempotency and retry-safe rollback. Trial expiry enforced.
@@ -151,6 +151,7 @@ API-as-a-service is not planned. Pursuing it would require extracting a standalo
 
 | When | Work |
 |---|---|
+| 2026-12 | Removed the dev-only Claude provider. Gemini is the only provider; local work can use `USE_MOCK_AI`. |
 | 2026-12 | Generating a note now shows a skeleton of it in place of the disabled form. A dropped generate or save request no longer loses the shorthand or the draft. Fixed the shimmer on loading placeholders, which had no visible highlight. |
 | 2026-12 | Rehearsed the live pilot from invite to revocation. Fixed two problems it found: a sleeping Neon database failing the first request (#141) and Vertex AI rejecting every generation (#143). |
 | 2026-12 | First pilot deployment. The release image can now run its own migrations, and CI checks that (#139). |

@@ -196,22 +196,6 @@ describe('Server Config', () => {
       expect(mockExit).toHaveBeenCalledWith(1);
     });
 
-    it('should reject missing ANTHROPIC_API_KEY when LLM_PROVIDER=claude', async () => {
-      env.DATABASE_URL = 'postgres://localhost:5432/flashnote';
-      env.NODE_ENV = 'test';
-      env.LLM_PROVIDER = 'claude';
-      delete env.ANTHROPIC_API_KEY;
-      delete env.USE_MOCK_AI;
-
-      const mockExit = vi.spyOn(process, 'exit').mockImplementation(() => {
-        throw new Error('process.exit called');
-      });
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-
-      await expect(import('./config')).rejects.toThrow('process.exit called');
-      expect(mockExit).toHaveBeenCalledWith(1);
-    });
-
     it('should accept GEMINI_API_KEY when LLM_PROVIDER=gemini', async () => {
       env.DATABASE_URL = 'postgres://localhost:5432/flashnote';
       env.NODE_ENV = 'test';
@@ -223,22 +207,11 @@ describe('Server Config', () => {
       expect(config.GEMINI_API_KEY).toBe('test-gemini-key');
     });
 
-    it('should accept ANTHROPIC_API_KEY when LLM_PROVIDER=claude', async () => {
+    it('should reject the removed claude provider instead of ignoring it', async () => {
       env.DATABASE_URL = 'postgres://localhost:5432/flashnote';
       env.NODE_ENV = 'test';
       env.LLM_PROVIDER = 'claude';
-      env.ANTHROPIC_API_KEY = 'test-claude-key';
-
-      const { config } = await import('./config');
-      expect(config.LLM_PROVIDER).toBe('claude');
-      expect(config.ANTHROPIC_API_KEY).toBe('test-claude-key');
-    });
-
-    it('should reject LLM_PROVIDER=claude in production', async () => {
-      env.DATABASE_URL = 'postgres://localhost:5432/flashnote';
-      env.NODE_ENV = 'production';
-      env.LLM_PROVIDER = 'claude';
-      env.ANTHROPIC_API_KEY = 'test-key';
+      env.GEMINI_API_KEY = 'test-key';
 
       const mockExit = vi.spyOn(process, 'exit').mockImplementation(() => {
         throw new Error('process.exit called');
@@ -318,10 +291,6 @@ describe('Server Config', () => {
       expect(config.GEMINI_THINKING_LEVEL).toBe('MEDIUM');
       expect(config.GEMINI_TEMPERATURE).toBe(0.2);
       expect(config.GEMINI_TIMEOUT_MS).toBe(30000);
-      expect(config.ANTHROPIC_MODEL).toBe('claude-sonnet-4-20250514');
-      expect(config.ANTHROPIC_MAX_TOKENS).toBe(2000);
-      expect(config.ANTHROPIC_TEMPERATURE).toBe(0.2);
-      expect(config.ANTHROPIC_TIMEOUT_MS).toBe(30000);
     });
   });
 
@@ -492,7 +461,7 @@ describe('Server Config', () => {
     function clearRuntimeSecrets(): void {
       for (const key of [
         'DATABASE_URL', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'CLEANUP_SECRET',
-        'GEMINI_API_KEY', 'GEMINI_USE_ADC', 'GEMINI_API_URL', 'ANTHROPIC_API_KEY',
+        'GEMINI_API_KEY', 'GEMINI_USE_ADC', 'GEMINI_API_URL',
         'LLM_PROVIDER', 'USE_MOCK_AI', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN',
       ]) {
         delete env[key];

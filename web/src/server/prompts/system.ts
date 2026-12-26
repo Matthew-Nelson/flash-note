@@ -213,7 +213,7 @@ Respond with one JSON object that matches the response schema sent with the requ
  * Returns the system prompt for PT SOAP note generation.
  *
  * This should be passed to the LLM provider's dedicated system instruction
- * field (Gemini's `systemInstruction`, Claude's `system`) for stronger
+ * field (Gemini's `systemInstruction`) for stronger
  * isolation from user content.
  */
 export function getSystemPrompt(): string {

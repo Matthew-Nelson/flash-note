@@ -80,7 +80,7 @@ export class RateLimitError extends LLMError {
 }
 
 /**
- * Provider overloaded error (529/503) - retryable after delay.
+ * Provider overloaded error (503) - retryable after delay.
  */
 export class OverloadedError extends LLMError {
   constructor(
