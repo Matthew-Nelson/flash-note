@@ -379,6 +379,44 @@ describe('generateNote', () => {
   });
 });
 
+describe('generateNote — numbers from the background context (#160)', () => {
+  beforeEach(() => {
+    mockDetectSuspiciousPatterns.mockReturnValue({ detected: false, count: 0 });
+    mockGetConfiguredProvider.mockReturnValue(mockProvider);
+    mockProvider.generatePTNote.mockResolvedValue({
+      note: {
+        subjective: 'S',
+        objective: 'Knee flexion 110°, compared with 85° at evaluation. Extension 5°.',
+        assessment: 'A',
+        plan: 'P',
+        billing: { charges: [{ cptCode: '97140', description: 'Manual Therapy', minutes: 30, units: 2 }] },
+      },
+      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+    });
+  });
+
+  it('accepts a baseline from the context and still flags an unsupported number', async () => {
+    const result = await generateNote(buildInput({
+      quickNotes: 'knee flex 110, manual therapy',
+      patientContext: 'Baseline knee flexion 85 at eval',
+    }));
+
+    expect(result.hallucinationIssues.map((i) => i.text)).toEqual(['5°']);
+  });
+
+  it('does not bill minutes that appear only in the context', async () => {
+    const result = await generateNote(buildInput({
+      quickNotes: 'knee flex 110, manual therapy',
+      patientContext: 'Tolerates 30 min standing',
+    }));
+
+    expect(result.billing?.charges).toBeUndefined();
+    expect(result.alerts).toEqual([
+      'Minutes for Manual Therapy could not be matched to your notes. Add them if you want to bill for it.',
+    ]);
+  });
+});
+
 describe('generateNote (mock AI mode)', () => {
   it('returns mock response when USE_MOCK_AI is true', async () => {
     // Reset module registry so the dynamic import gets fresh mocks
@@ -427,6 +465,10 @@ describe('generateNote (mock AI mode)', () => {
     expect(result.content.map((s) => s.title)).toEqual(['Subjective', 'Objective', 'Assessment', 'Plan']);
     expect(result.content[0].content).toContain('Patient reports pain level of 4/10');
     expect(result.metadata.model).toContain('mock');
+    // The fixture's numbers go through the same check as a real note's.
+    expect(result.hallucinationIssues.map((i) => `${i.sectionTitle}: ${i.text}`)).toEqual([
+      'Subjective: 80%', 'Objective: 60°', 'Objective: 15°', 'Objective: 15 min', 'Objective: 20 min',
+    ]);
     // Provider should NOT have been called
     expect(mockProvider.generatePTNote).not.toHaveBeenCalled();
   });

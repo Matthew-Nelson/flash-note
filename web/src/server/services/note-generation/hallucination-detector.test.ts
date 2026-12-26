@@ -1,9 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  detectHallucinations,
-  extractAllNumbers,
-  type HallucinationIssue,
-} from './hallucination-detector';
+import type { HallucinationIssue } from '@/lib/types';
+import { detectHallucinations, extractAllNumbers } from './hallucination-detector';
 
 function titles(issues: HallucinationIssue[]): string[] {
   return issues.map((i) => `${i.kind}:${i.value}@${i.sectionTitle}`);
@@ -130,23 +127,39 @@ describe('detectHallucinations — goal percentages', () => {
   });
 });
 
-describe('detectHallucinations — context snippet', () => {
-  it('limits context snippet to ~40 characters', () => {
-    const issues = detectHallucinations(
-      'no numbers here',
-      [
-        {
-          title: 'Objective',
-          content:
-            'The patient reports substantial progress with knee flexion measuring 120° consistently across the last three sessions.',
-        },
-      ],
-    );
-    expect(issues.length).toBeGreaterThan(0);
-    for (const i of issues) {
-      expect(i.context.length).toBeLessThanOrEqual(40);
-      expect(i.context).toContain(i.value);
-    }
+// Each of these is supported by the shorthand, and was flagged only because the
+// number was split or misread.
+describe('detectHallucinations — number parsing', () => {
+  it.each([
+    ['a decimal angle', 'knee flex 12.5°', 'Knee flexion 12.5°.'],
+    ['a decimal percentage', '12.5% body weight', 'Loaded at 12.5% of body weight.'],
+    ['decimal minutes', 'walked 7.5 min', 'Walked for 7.5 min.'],
+    ['a decimal rating out of 5', 'balance rated 3.5', 'Balance rated 3.5/5.'],
+    ['a signed grade written without "/5"', 'R quad 4+, HS 4- B', 'R quadriceps 4+/5, hamstrings 4-/5 bilaterally.'],
+    ['a range of signed grades', 'hip abd 3+ to 4-/5', 'Hip abduction 3+/5 to 4-/5.'],
+    ['a date', 'DOI march 5 2026', 'Date of injury 3/5/2026.'],
+  ])('accepts %s', (_name, input, content) => {
+    expect(detectHallucinations(input, [{ title: 'Objective', content }])).toEqual([]);
+  });
+
+  it.each([
+    ['a decimal angle', 'knee flex 12°', 'Knee flexion 12.5°.', '12.5', '12.5°'],
+    ['a signed grade when only the plain grade was entered', 'quad 4', 'Quadriceps 4+/5.', '4+', '4+/5'],
+    ['a sign read from a spinal level', 'mobs L4-5', 'Quadriceps 4-/5.', '4-', '4-/5'],
+    ['a sign read from a hyphenated word', '4-way hip', 'Quadriceps 4-/5.', '4-', '4-/5'],
+  ])('still flags %s', (_name, input, content, value, text) => {
+    expect(detectHallucinations(input, [{ title: 'Objective', content }])).toEqual([
+      expect.objectContaining({ value, text }),
+    ]);
+  });
+});
+
+describe('detectHallucinations — flagged text', () => {
+  it('reports each number as the note writes it, without the surrounding sentence', () => {
+    const issues = detectHallucinations('no numbers here', [
+      { title: 'Objective', content: 'Flexion 120 degrees, quad 4+/5, manual 15 min, 80% of goal.' },
+    ]);
+    expect(issues.map((i) => i.text)).toEqual(['120 degrees', '4+/5', '15 min', '80%']);
   });
 });
 
@@ -177,5 +190,11 @@ describe('detectHallucinations — edge cases', () => {
     expect(new Set(mmt.map((i) => i.sectionTitle))).toEqual(
       new Set(['Subjective', 'Objective']),
     );
+  });
+
+  it.each(['12 mins', '12-minute', '12 min', '45 degree', '45-degree'])('checks a number written as "%s"', (text) => {
+    const sections = [{ title: 'Objective', content: `Recorded ${text} today.` }];
+    expect(detectHallucinations('gait training', sections)).toMatchObject([{ text }]);
+    expect(detectHallucinations('gait 12, flexion 45', sections)).toEqual([]);
   });
 });

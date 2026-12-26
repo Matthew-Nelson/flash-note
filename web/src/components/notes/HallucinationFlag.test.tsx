@@ -1,77 +1,56 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import type { HallucinationIssue } from '@/lib/types';
 import { HallucinationFlag } from './HallucinationFlag';
-import type { HallucinationIssue } from '@/server/services/note-generation/hallucination-detector';
 
 function issue(partial: Partial<HallucinationIssue> = {}): HallucinationIssue {
-  return {
-    kind: 'rom_degrees',
-    value: '120',
-    sectionTitle: 'Objective',
-    context: '…flexion 120°…',
-    ...partial,
-  };
+  return { kind: 'rom_degrees', value: '120', text: '120°', sectionTitle: 'Objective', ...partial };
+}
+
+function renderFlag(issues: HallucinationIssue[]) {
+  return render(<HallucinationFlag issues={issues} headingId="check" />);
 }
 
 describe('HallucinationFlag', () => {
-  it('renders nothing when issues is empty', () => {
-    const { container } = render(<HallucinationFlag issues={[]} />);
-    expect(container.firstChild).toBeNull();
+  it('shows nothing without issues but keeps the live region mounted (Rule 13)', () => {
+    const { container } = renderFlag([]);
+    expect(container).toHaveTextContent('');
+    expect(container.querySelector('[aria-live="polite"]')).toBeInTheDocument();
   });
 
-  it('renders Alert warning variant when issues exist', () => {
-    render(<HallucinationFlag issues={[issue()]} />);
-    expect(screen.getByRole('alert')).toBeInTheDocument();
-    const alert = screen.getByRole('alert');
-    expect(alert.className).toMatch(/warning/i);
-  });
+  it('lists the numbers as written, grouped by section', () => {
+    renderFlag([
+      issue(),
+      issue({ kind: 'mmt_grade', value: '4+', text: '4+/5' }),
+      issue({ kind: 'goal_percent', value: '90', text: '90%', sectionTitle: 'Assessment' }),
+    ]);
 
-  it('wraps content in aria-live="polite" region', () => {
-    render(<HallucinationFlag issues={[issue()]} />);
-    expect(screen.getByRole('alert').closest('[aria-live]')).toHaveAttribute('aria-live', 'polite');
-  });
-
-  it('groups multiple issues by section title', () => {
-    render(
-      <HallucinationFlag
-        issues={[
-          issue({ kind: 'rom_degrees', value: '120', sectionTitle: 'Objective' }),
-          issue({ kind: 'mmt_grade', value: '5', sectionTitle: 'Objective' }),
-          issue({ kind: 'goal_percent', value: '90', sectionTitle: 'Assessment' }),
-        ]}
-      />
+    const panel = screen.getByRole('group', { name: 'Check 3 numbers before saving' });
+    expect(panel).toHaveTextContent(
+      'These are in the draft, but we didn’t find them in your session notes or patient context.',
     );
-    const items = within(screen.getByRole('alert')).getAllByRole('listitem');
-    expect(items.map((li) => li.textContent)).toEqual([
-      'Objective: ROM measurement "120" not found in your quick notes; Strength grade "5" not found in your quick notes',
-      'Assessment: Goal percentage "90" not found in your quick notes',
+    expect(within(panel).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Objective: 120°, 4+/5',
+      'Assessment: 90%',
     ]);
   });
 
-  it('uses labels for each hallucination kind', () => {
-    render(
-      <HallucinationFlag
-        issues={[
-          issue({ kind: 'rom_degrees', value: '120' }),
-          issue({ kind: 'mmt_grade', value: '5', sectionTitle: 'S' }),
-          issue({ kind: 'billing_minutes', value: '45', sectionTitle: 'B' }),
-          issue({ kind: 'goal_percent', value: '90', sectionTitle: 'G' }),
-        ]}
-      />
-    );
-    const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('ROM measurement "120" not found in your quick notes');
-    expect(alert.textContent).toContain('Strength grade "5" not found in your quick notes');
-    expect(alert.textContent).toContain('Billing time "45" not found in your quick notes');
-    expect(alert.textContent).toContain('Goal percentage "90" not found in your quick notes');
+  it('lists a number repeated in one section once', () => {
+    renderFlag([issue(), issue()]);
+    const panel = screen.getByRole('group', { name: 'Check 1 number before saving' });
+    expect(panel).toHaveTextContent('This is in the draft, but we didn’t find it');
+    expect(within(panel).getByRole('listitem')).toHaveTextContent(/^Objective: 120°$/);
   });
 
-  it('does NOT render the per-issue context snippet (PHI — UI-only data)', () => {
-    const snippet = 'SENSITIVE_CONTEXT_SHOULD_NOT_LEAK';
-    render(
-      <HallucinationFlag issues={[issue({ context: snippet })]} />
-    );
-    const alert = screen.getByRole('alert');
-    expect(alert.textContent).not.toContain(snippet);
+  it('says what the check leaves out, and never says "hallucination"', () => {
+    const { container } = renderFlag([issue()]);
+    expect(container).toHaveTextContent('Only degrees, strength grades, minutes, and percentages are checked.');
+    expect(container).not.toHaveTextContent(/hallucinat/i);
+  });
+
+  it('is announced politely, not as an assertive alert', () => {
+    renderFlag([issue()]);
+    expect(screen.getByRole('group').closest('[aria-live]')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

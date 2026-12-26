@@ -29,6 +29,7 @@ function buildNote(overrides: Partial<NoteResponse> = {}): NoteResponse {
       { sectionId: '00000000-0000-0000-0000-000000000013', title: 'Assessment', content: 'Patient progressing toward goals.' },
       { sectionId: '00000000-0000-0000-0000-000000000014', title: 'Plan', content: 'Continue current plan of care 2x/week.' },
     ],
+    hallucinationIssues: [],
     metadata: { generationTimeMs: 1500 },
     ...overrides,
   };
