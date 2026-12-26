@@ -419,13 +419,7 @@ Run `git diff --stat main..HEAD`. Read the implementation summary and latest cod
 
 ## Phase 5: Push and PR
 
-1. Update `docs/ROADMAP.md` — use the Edit tool to mark the relevant task complete. Then stage and commit:
-   ```bash
-   git add docs/ROADMAP.md
-   ```
-   ```bash
-   git commit -m "docs: mark task complete in ROADMAP"
-   ```
+1. Follow [AGENTS.md](../../AGENTS.md#work-tracking). Update repo guidance affected by the change. Record the linked issue and verification in the PR.
 
 2. Push:
    ```bash
@@ -446,7 +440,7 @@ Use a HEREDOC to pass the body to `gh pr create`:
 gh pr create --title "<title>" --body "$(cat <<'EOF'
 ## Summary
 
-<1-3 sentences: what this PR does and why. Reference the task description.>
+<1-3 sentences: what this PR does and why. Reference the issue. Use Closes #N for a fully resolved issue targeting main.>
 
 ## Changes
 

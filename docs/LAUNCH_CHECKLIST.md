@@ -64,7 +64,7 @@ Records:
 
 ### Before inviting a physical therapist
 
-- [ ] Finish the [note accuracy follow-up](./ROADMAP.md#note-accuracy-follow-up). Until then, tell testers to check every number and unit.
+- [ ] Finish the [note accuracy follow-up](https://github.com/Matthew-Nelson/flash-note/issues/158). Until then, tell testers to check every number and unit.
 - [x] The operator CLI can extend access by seven days (`extend`).
 - [ ] Avoid deploying while a tester is working. An open tab keeps the old version, a submit from it may fail, and refreshing loses unsaved shorthand.
 - [x] `pnpm check:ai` sends the app's real prompt to Vertex AI (see the operator reference). The mocked tests did not catch #143.
@@ -76,7 +76,7 @@ Records:
 
 ### Before recruiter demos
 
-- [ ] Seed the fictional initial visit and follow-up.
+- [ ] Confirm a recruiter account can open the [seeded fictional initial visit and follow-up](https://github.com/Matthew-Nelson/flash-note/issues/159).
 - [ ] A recruiter account stops at five generation attempts, and its seeded cases stay readable.
 
 ### Demo to a recruiter

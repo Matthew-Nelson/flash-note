@@ -4,7 +4,7 @@
 
 Reference documentation for the Stripe payment integration — architecture, dashboard config, test cards, and security notes.
 
-> **For task status**, see [ROADMAP.md](./ROADMAP.md).
+> See [GitHub Issues](https://github.com/Matthew-Nelson/flash-note/issues) for task status and the [launch checklist](./LAUNCH_CHECKLIST.md#payments) for payment release gates.
 
 ---
 
@@ -143,4 +143,4 @@ Stripe → webhook endpoint → signature verification → event routing → dat
 
 ## Related Documentation
 
-- [ROADMAP.md](./ROADMAP.md) - Task status (failed-payment email is under Retention features)
+- [Launch checklist](./LAUNCH_CHECKLIST.md#payments) for payment release gates, including failed-payment email

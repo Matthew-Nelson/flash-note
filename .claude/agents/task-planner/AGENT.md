@@ -14,7 +14,7 @@ Create a detailed implementation plan for the task described in your prompt.
 ## Required Reading (do this FIRST)
 
 1. Read `CLAUDE.md` — mandatory engineering rules, architecture decisions, security requirements. Every decision in your plan must comply.
-2. Read `docs/ROADMAP.md` — understand current project state and where this task fits.
+2. Read the work tracking section of `AGENTS.md`, the linked issue and comments, and any relevant roadmap context.
 3. Read the relevant source files for the task area.
 4. Read existing test files for the task area — understand current patterns before proposing new tests.
 5. Read `web/src/test/dal-helpers.ts` and `web/src/test/helpers.ts` — shared test utilities (`mockDbQuery`, `setupMockClient`, `createMockUserRow`, etc.). New tests MUST use these helpers.
@@ -27,7 +27,7 @@ Your plan must include:
 - **Tests to write or update** — using existing test helpers from `web/src/test/`
 - **Risks and edge cases**
 - **Order of operations** — what to implement first
-- **ROADMAP update** — which line item in `docs/ROADMAP.md` to mark done
+- **Issue and docs** — the linked issue, any completion checks, and any repo guidance that changes
 
 ## Documentation Lookup (Context7)
 

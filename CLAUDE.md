@@ -696,26 +696,17 @@ try {
 
 ## Work Priorities
 
-`docs/ROADMAP.md` is the single source of truth for what to work on and in what order. Its **Next up** section lists the work in priority order. The private evaluation (an invite-only pilot with fictional cases) comes first, then feature work. The project is a portfolio piece, and the broader launch track (`docs/LAUNCH_CHECKLIST.md`) is deferred.
+Follow the [work tracking instructions in AGENTS.md](./AGENTS.md#work-tracking). Prioritize the fictional-data pilot.
 
 ## Documentation Guidelines
 
 **Where things live:**
-- `docs/ROADMAP.md` — **single source of truth** for technical task status and what's next
-- `docs/BUGS.md` — the only bug list (open and suspected bugs)
-- `docs/LAUNCH_CHECKLIST.md` — pilot checklist, and gates for the deferred broader launch (infra, ops, payments, legal)
+- [GitHub Issues](https://github.com/Matthew-Nelson/flash-note/issues) — actionable work and task status
+- `docs/ROADMAP.md` — product direction and priorities
+- `docs/LAUNCH_CHECKLIST.md` — operator procedures, pilot verification, and gates for broader release
 - `docs/compliance/` — audit logging, incident response, testing strategy
 - `docs/STRIPE.md`, `docs/DESIGN_SYSTEM.md`, `docs/COMPONENT_PATTERNS.md` — reference
 - `docs/legal/` — legal drafts pending attorney review
-
-**Before starting a task:**
-1. Check `docs/ROADMAP.md` for current priorities and `docs/BUGS.md` for known issues in the area
-2. Read the code you'll change. Docs can lag the code; the code wins.
-
-**After completing a task:**
-1. Update `docs/ROADMAP.md` (mark done, add to Recently completed)
-2. Remove fixed entries from `docs/BUGS.md`
-3. Update any other doc whose claims the change made false
 
 **Documentation principles:**
 - Keep docs current — outdated docs are worse than no docs
