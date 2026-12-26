@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_SEARCH_LENGTH } from '@/lib/search-limits';
 
 /**
  * URL search-param schemas for list pages — Rule 3 boundary.
@@ -18,8 +19,7 @@ import { z } from 'zod';
  * every row to the caller regardless of what the URL asked for.
  */
 
-/** Server-side cap on a search term; mirrored by `maxLength` on the inputs. */
-export const MAX_SEARCH_LENGTH = 100;
+export { MAX_SEARCH_LENGTH };
 
 /**
  * Accept the `string | string[] | undefined` that Next.js actually delivers,

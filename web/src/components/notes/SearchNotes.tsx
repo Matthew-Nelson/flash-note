@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Input } from '@/components/ui';
-import { MAX_SEARCH_LENGTH } from '@/lib/schemas';
+import { MAX_SEARCH_LENGTH } from '@/lib/search-limits';
 
 interface SearchNotesProps {
   initialQuery: string;
