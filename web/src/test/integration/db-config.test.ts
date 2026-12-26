@@ -54,6 +54,21 @@ describe('DB pool TLS configuration (PHI-10 code-side)', () => {
     expect(buildPoolConfig().statement_timeout).toBeUndefined();
   });
 
+  it('gives a suspended pilot Neon database time to wake, but fails fast elsewhere', async () => {
+    env.NODE_ENV = 'production';
+    mockConfig.current = {
+      DATABASE_URL: 'postgres://user:pass@ep-pilot-pooler.example.aws.neon.tech/test?sslmode=verify-full',
+      PILOT_MODE: true,
+    };
+    const { buildPoolConfig } = await import('@/server/db');
+    expect(buildPoolConfig().connectionTimeoutMillis).toBe(10000);
+
+    mockConfig.current = {
+      DATABASE_URL: 'postgres://user:pass@db.example.com:5432/flashnote?sslmode=verify-full',
+    };
+    expect(buildPoolConfig().connectionTimeoutMillis).toBe(2000);
+  });
+
   it('enforces ssl.rejectUnauthorized=true in production when DATABASE_URL has no sslmode', async () => {
     env.NODE_ENV = 'production';
     mockConfig.current = {
