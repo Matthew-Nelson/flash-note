@@ -29,7 +29,7 @@ What is built in this branch:
 
 ## Next up
 
-The private evaluation comes first. The existing feature checklist below remains the product backlog. Each implementation phase should be independently testable.
+The invite-only, fictional-data pilot is FlashNote's only planned deployment. Its subdomain is the address to share with invited physical therapists and portfolio reviewers. Prioritize a reliable invite, generate, and save flow at that address. Staging and production are optional placeholders outside the current roadmap. The feature checklist below remains the product backlog.
 
 ### Private evaluation
 
@@ -124,7 +124,7 @@ The original design spec is [APP_GATING_STRATEGY.md](https://github.com/Matthew-
 
 ## Deferred: public access, payments, and real patient data
 
-The [launch checklist](./LAUNCH_CHECKLIST.md) tracks broader release gates, including staging verification, audit-log retention, alerts, Stripe live mode, and legal review. The private evaluation uses fictional cases. A clinical evaluation using real patient data requires its own approval and operating controls before any such data enters the system.
+The [launch checklist](./LAUNCH_CHECKLIST.md) records requirements for any future release beyond the pilot. Public access, payments, and clinical use are outside the current roadmap. A clinical evaluation using real patient data requires its own approval and operating controls before any such data enters the system.
 
 ---
 
