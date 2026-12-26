@@ -10,7 +10,6 @@ import 'server-only';
 import type { LLMProvider } from './provider';
 import type { LLMProviderType } from './types';
 import { GeminiProvider } from './gemini-provider';
-import { ClaudeProvider } from './claude-provider';
 
 export interface LLMFactoryConfig {
   provider: LLMProviderType;
@@ -21,10 +20,6 @@ export interface LLMFactoryConfig {
   geminiApiUrl?: string;
   /** Use ADC (service account) auth instead of API key. Required for Vertex AI on Cloud Run. */
   geminiUseADC?: boolean;
-
-  // Claude config
-  claudeApiKey?: string;
-  claudeModel?: string;
 }
 
 /**
@@ -52,19 +47,6 @@ export function createLLMProvider(
         model: config.geminiModel,
         apiUrl: config.geminiApiUrl,
         useADC: config.geminiUseADC,
-      });
-    }
-
-    case 'claude': {
-      if (!config.claudeApiKey) {
-        throw new Error('ANTHROPIC_API_KEY is required when LLM_PROVIDER=claude');
-      }
-      if (!config.claudeModel) {
-        throw new Error('ANTHROPIC_MODEL is required when LLM_PROVIDER=claude');
-      }
-      return new ClaudeProvider({
-        apiKey: config.claudeApiKey,
-        model: config.claudeModel,
       });
     }
 
@@ -101,8 +83,6 @@ export function getConfiguredProvider(config: LLMFactoryConfig): LLMProvider {
     config.geminiModel,
     config.geminiApiUrl,
     config.geminiUseADC,
-    !!config.claudeApiKey,
-    config.claudeModel,
   ]);
 
   if (cachedProvider && cachedConfigKey === configKey) {

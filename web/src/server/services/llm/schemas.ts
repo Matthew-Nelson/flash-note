@@ -5,8 +5,7 @@ import 'server-only';
  *
  * These schemas define the expected structure of PT SOAP notes and are used:
  * 1. For JSON mode with Gemini (responseJsonSchema)
- * 2. For tool use with Claude (input_schema)
- * 3. For runtime validation of parsed responses
+ * 2. For runtime validation of parsed responses
  */
 
 import { z } from 'zod';
@@ -230,9 +229,7 @@ export type ClinicalSetting =
 /**
  * Convert PTNoteOutputSchema to JSON Schema for LLM APIs.
  *
- * @returns JSON Schema object suitable for:
- *   - Gemini: generationConfig.responseJsonSchema
- *   - Claude: tools[].input_schema
+ * @returns JSON Schema object for Gemini's generationConfig.responseJsonSchema
  *
  * @deprecated Use `buildPTNoteOutputSchema(sectionIds)` from the assemble module
  *   to support template-driven dynamic section IDs (Plan 04-03). This function

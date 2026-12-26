@@ -48,11 +48,6 @@ vi.mock('@/server/db/config', () => ({
     GEMINI_TEMPERATURE: 0.2,
     GEMINI_TIMEOUT_MS: 30000,
     GEMINI_THINKING_LEVEL: 'MEDIUM',
-    ANTHROPIC_API_KEY: undefined,
-    ANTHROPIC_MODEL: 'claude-sonnet-4-20250514',
-    ANTHROPIC_MAX_TOKENS: 2000,
-    ANTHROPIC_TEMPERATURE: 0.2,
-    ANTHROPIC_TIMEOUT_MS: 30000,
   },
   isProduction: false,
 }));
@@ -401,11 +396,6 @@ describe('generateNote (mock AI mode)', () => {
         GEMINI_TEMPERATURE: 0.2,
         GEMINI_TIMEOUT_MS: 30000,
     GEMINI_THINKING_LEVEL: 'MEDIUM',
-        ANTHROPIC_API_KEY: undefined,
-        ANTHROPIC_MODEL: 'claude-sonnet-4-20250514',
-        ANTHROPIC_MAX_TOKENS: 2000,
-        ANTHROPIC_TEMPERATURE: 0.2,
-        ANTHROPIC_TIMEOUT_MS: 30000,
       },
       isProduction: false,
     }));
@@ -486,11 +476,6 @@ describe('generateNote (environment-dependent configuration)', () => {
     GEMINI_TEMPERATURE: 0.2,
     GEMINI_TIMEOUT_MS: 30000,
     GEMINI_THINKING_LEVEL: 'MEDIUM',
-    ANTHROPIC_API_KEY: 'sk-ant-test',
-    ANTHROPIC_MODEL: 'claude-sonnet-4-20250514',
-    ANTHROPIC_MAX_TOKENS: 2000,
-    ANTHROPIC_TEMPERATURE: 0.7,
-    ANTHROPIC_TIMEOUT_MS: 45000,
   };
 
   async function importWithConfig(
@@ -565,21 +550,6 @@ describe('generateNote (environment-dependent configuration)', () => {
     await mod.generateNote(buildInput());
 
     expect(mockProvider.generatePTNote).toHaveBeenCalledTimes(1);
-  });
-
-  it('uses the Anthropic token/temperature/timeout settings when LLM_PROVIDER is claude', async () => {
-    const mod = await importWithConfig({ LLM_PROVIDER: 'claude' });
-
-    await mod.generateNote(buildInput());
-
-    expect(mockGetConfiguredProvider).toHaveBeenCalledWith(
-      expect.objectContaining({ provider: 'claude', claudeApiKey: 'sk-ant-test' }),
-    );
-    expect(mockProvider.generatePTNote).toHaveBeenCalledWith('system prompt', 'user prompt', {
-      maxTokens: 2000,
-      temperature: 0.7,
-      timeoutMs: 45000,
-    });
   });
 
   it('returns empty content for template sections the mock fixture does not know', async () => {
