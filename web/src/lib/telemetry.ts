@@ -110,3 +110,16 @@ export function reportErrorBoundary(error: Error, digest?: string): void {
     url: typeof window !== 'undefined' ? window.location.pathname : undefined,
   });
 }
+
+/**
+ * Report a Server Action call that rejected and was handled in place, so it
+ * never reaches an error boundary or the unhandledrejection listener.
+ */
+export function reportActionFailure(error: unknown): void {
+  sendTelemetry({
+    type: 'action_failure',
+    message: error instanceof Error && error.message ? error.message : 'Unknown action failure',
+    stack: error instanceof Error ? error.stack : undefined,
+    url: window.location.pathname,
+  });
+}

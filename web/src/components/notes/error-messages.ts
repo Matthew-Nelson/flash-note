@@ -52,6 +52,10 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
   ai_error: 'Something went wrong generating your note. Please try again.',
 
   internal_error: 'Something went wrong. Please try again.',
+
+  // The server may have saved the note before the response was lost
+  save_unconfirmed:
+    'We couldn’t confirm that your note was saved. Your draft is still here. Check your notes list in another tab before you save again.',
 };
 
 export const NOTE_ERROR_FALLBACK = 'Something went wrong. Please try again.';

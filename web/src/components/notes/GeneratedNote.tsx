@@ -5,7 +5,9 @@ import { useState, useRef, useEffect } from 'react';
 import type { GenerateNoteResponse } from '@/actions/notes';
 import { Button } from '@/components/ui';
 import { NOTE_SECTION_MAX_LENGTH } from '@/lib/schemas/notes';
-import type { NoteSection as NoteSectionData } from '@/lib/types';
+import type { NotePatient, NoteSection as NoteSectionData } from '@/lib/types';
+import { OriginalSessionNotes } from './OriginalSessionNotes';
+import { PatientContextPreview } from './PatientContextPreview';
 
 type BillingData = NonNullable<GenerateNoteResponse['billing']>;
 type BillingCharge = NonNullable<BillingData['charges']>[number];
@@ -13,9 +15,18 @@ type BillingSuggestedCode = NonNullable<BillingData['suggestedCodes']>[number];
 type GoalsData = NonNullable<GenerateNoteResponse['goals']>;
 type GoalItem = NonNullable<GoalsData['shortTerm']>[number];
 
+/** Gap between one section starting to fade in and the next. */
+const SECTION_FADE_STAGGER_MS = 75;
+
 interface GeneratedNoteProps {
+  /** Names the draft: note type, and the patient when one is linked. */
+  title: string;
+  patient?: NotePatient | null;
   visitDate?: string;
   shorthand?: string;
+  /** Held by the form so the panel stays open when the draft replaces the skeleton. */
+  shorthandOpen?: boolean;
+  onShorthandOpenChange?: (open: boolean) => void;
   note: GenerateNoteResponse;
   /** Receives every section with the reviewer's edits applied. */
   onSave: (content: NoteSectionData[]) => void;
@@ -467,7 +478,17 @@ function buildFullNoteText(
     .join('\n\n');
 }
 
-export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: GeneratedNoteProps) {
+export function GeneratedNote({
+  title,
+  patient,
+  note,
+  onSave,
+  isSaving,
+  shorthand,
+  shorthandOpen,
+  onShorthandOpenChange,
+  visitDate,
+}: GeneratedNoteProps) {
   const [editingSections, setEditingSections] = useState<Record<string, string>>({});
   const [editedNote, setEditedNote] = useState<Partial<Record<string, string>>>({});
 
@@ -532,13 +553,13 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
       <h2
         ref={headingRef}
         tabIndex={-1}
-        className="text-fn-2xl font-semibold tracking-fn-tight scroll-mt-24 mb-2 outline-none print:hidden"
+        className="text-fn-2xl font-semibold tracking-fn-tight break-words scroll-mt-36 mb-2 outline-none print:hidden"
       >
-        Generated SOAP Note
+        {title}
       </h2>
 
       {/* Metadata bar */}
-      <div className="flex items-center gap-3 text-fn-sm text-fn-text-secondary flex-wrap mb-4">
+      <div className="flex items-center gap-3 min-h-6 text-fn-sm text-fn-text-secondary flex-wrap mb-4">
         <span>Visit {visitDate ? formatCalendarDate(visitDate) : 'undated'}</span>
         {note.metadata.duration !== undefined && (
           <>
@@ -554,8 +575,6 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
             </span>
           </>
         )}
-        <span aria-hidden="true">|</span>
-        <span>{(note.metadata.generationTimeMs / 1000).toFixed(1)}s</span>
       </div>
 
       {/* Print-only clinical header — hidden on screen, visible in print */}
@@ -586,35 +605,39 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
         <hr className="border-black mb-4" />
       </div>
 
+      {/* Below the heading: a long context must not push it off screen */}
+      {patient && <PatientContextPreview patient={patient} className="mb-4" />}
+
       {shorthand && (
-        <details className="mb-4 rounded-fn-base border border-fn-border bg-fn-primary-50 print:hidden">
-          <summary className="cursor-pointer px-4 py-3 font-semibold text-fn-primary text-sm">
-            Original session notes
-          </summary>
-          <p className="whitespace-pre-wrap break-words px-4 pb-4 leading-relaxed">{shorthand}</p>
-        </details>
+        <OriginalSessionNotes shorthand={shorthand} open={shorthandOpen} onOpenChange={onShorthandOpenChange} />
       )}
 
       {/* SOAP sections + suggestions panel */}
       <div className="flex gap-6">
         {/* Left column: SOAP sections */}
         <div className="flex-1 min-w-0">
-          {note.content.map(({ sectionId, title, content }) => {
+          {note.content.map(({ sectionId, title: sectionTitle, content }, index) => {
             const displayContent = getDisplayContent(sectionId, content);
             return (
-              <NoteSection
+              <div
                 key={sectionId}
-                sectionId={sectionId}
-                title={title}
-                disabled={isSaving}
-                content={displayContent}
-                isEditing={editingSections[sectionId] !== undefined}
-                editValue={editingSections[sectionId]}
-                onStartEdit={() => handleStartEdit(sectionId, displayContent)}
-                onEditChange={(val) => handleEditChange(sectionId, val)}
-                onSave={() => handleSaveEdit(sectionId)}
-                onCancelEdit={() => handleCancelEdit(sectionId)}
-              />
+                className="animate-fn-fade-in"
+                // backwards: stay hidden through the delay instead of flashing first
+                style={{ animationDelay: `${index * SECTION_FADE_STAGGER_MS}ms`, animationFillMode: 'backwards' }}
+              >
+                <NoteSection
+                  sectionId={sectionId}
+                  title={sectionTitle}
+                  disabled={isSaving}
+                  content={displayContent}
+                  isEditing={editingSections[sectionId] !== undefined}
+                  editValue={editingSections[sectionId]}
+                  onStartEdit={() => handleStartEdit(sectionId, displayContent)}
+                  onEditChange={(val) => handleEditChange(sectionId, val)}
+                  onSave={() => handleSaveEdit(sectionId)}
+                  onCancelEdit={() => handleCancelEdit(sectionId)}
+                />
+              </div>
             );
           })}
 
@@ -624,7 +647,7 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
         {/* Right column: suggestions panel (xl+ only) */}
         {hasSuggestions && (
           <aside
-            className="hidden xl:block w-[300px] flex-shrink-0 space-y-4"
+            className="hidden xl:block w-[300px] flex-shrink-0 space-y-4 animate-fn-fade-in"
             aria-label="AI suggestions"
           >
             {note.alerts && note.alerts.length > 0 && (
@@ -674,7 +697,7 @@ export function GeneratedNote({ note, onSave, isSaving, shorthand, visitDate }: 
 
       {/* On < xl: suggestions below SOAP sections */}
       {hasSuggestions && (
-        <div className="xl:hidden space-y-4 mt-4">
+        <div className="xl:hidden space-y-4 mt-4 animate-fn-fade-in">
           {note.alerts && note.alerts.length > 0 && (
             <div className="card p-4">
               <h3 className="text-fn-sm font-semibold text-fn-text-primary uppercase tracking-wide mb-2">

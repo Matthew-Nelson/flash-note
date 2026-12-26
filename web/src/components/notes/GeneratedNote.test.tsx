@@ -40,7 +40,7 @@ describe('GeneratedNote', () => {
   });
 
   it('renders all four SOAP sections', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     expect(screen.getByText('Subjective')).toBeInTheDocument();
     expect(screen.getByText('Objective')).toBeInTheDocument();
@@ -54,7 +54,7 @@ describe('GeneratedNote', () => {
   });
 
   it('renders SOAP sections as cards with teal accent border', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     // Each SOAP section is a <section> element with card + accent bar classes
     const sections = screen.getAllByRole('region');
@@ -66,9 +66,9 @@ describe('GeneratedNote', () => {
   });
 
   it('renders action bar with h2 heading and copy all button', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
-    const heading = screen.getByRole('heading', { level: 2, name: 'Generated SOAP Note' });
+    const heading = screen.getByRole('heading', { level: 2, name: 'Daily Note Draft' });
     expect(heading).toBeInTheDocument();
 
     const copyAllButton = screen.getByRole('button', { name: 'Copy full SOAP note' });
@@ -76,7 +76,7 @@ describe('GeneratedNote', () => {
   });
 
   it('renders SOAP section titles as h3 (not h2)', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     // SOAP section headings must be h3 to maintain h1 > h2 > h3 hierarchy
     for (const title of ['Subjective', 'Objective', 'Assessment', 'Plan']) {
@@ -85,27 +85,44 @@ describe('GeneratedNote', () => {
     }
   });
 
-  it('renders metadata bar with generation time', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ metadata: { generationTimeMs: 1500 } })} />);
+  it('shows the linked patient context below the heading', () => {
+    render(
+      <GeneratedNote
+        title="Daily Note Draft for Rory Sample"
+        patient={{ id: '11111111-1111-1111-1111-111111111111', firstName: 'Rory', lastName: 'Sample', dateOfBirth: null, context: 'Six weeks post-op.' }}
+        onSave={noop}
+        isSaving={false}
+        note={buildNote()}
+      />,
+    );
 
-    // Generation time in the metadata bar (1500ms = 1.5s)
-    expect(screen.getByText('1.5s')).toBeInTheDocument();
+    const context = screen.getByRole('complementary', { name: 'Patient context' });
+    expect(context).toHaveTextContent('Six weeks post-op.');
+    const heading = screen.getByRole('heading', { name: 'Daily Note Draft for Rory Sample' });
+    expect(heading.compareDocumentPosition(context) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('leaves generation time to the footer', () => {
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ metadata: { generationTimeMs: 1500 } })} />);
+
+    expect(screen.queryByText('1.5s')).not.toBeInTheDocument();
+    expect(screen.getByText('Generated in 1.5s')).toBeInTheDocument();
   });
 
   it('renders metadata bar with duration when provided', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ metadata: { generationTimeMs: 1500, duration: 45 } })} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ metadata: { generationTimeMs: 1500, duration: 45 } })} />);
 
     expect(screen.getByText('45 min')).toBeInTheDocument();
   });
 
   it('does not render duration in metadata bar when not provided', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ metadata: { generationTimeMs: 1500 } })} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ metadata: { generationTimeMs: 1500 } })} />);
 
     expect(screen.queryByText(/\d+ min/)).not.toBeInTheDocument();
   });
 
   it('renders metadata bar with modality badge when provided', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ metadata: { generationTimeMs: 1500, modality: 'telehealth' } })} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ metadata: { generationTimeMs: 1500, modality: 'telehealth' } })} />);
 
     expect(screen.getByText('Telehealth')).toBeInTheDocument();
   });
@@ -115,7 +132,7 @@ describe('GeneratedNote', () => {
       uncertainAreas: ["Interpreted 'ther ex' as therapeutic exercise."],
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     const aside = screen.getByRole('complementary', { name: 'AI suggestions' });
     expect(aside).toBeInTheDocument();
@@ -129,7 +146,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     expect(screen.getAllByText('Billing Reference').length).toBeGreaterThan(0);
     expect(screen.getAllByText('97110').length).toBeGreaterThan(0);
@@ -137,7 +154,7 @@ describe('GeneratedNote', () => {
 
   it('keeps original shorthand collapsed and out of print', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote shorthand="Original shorthand" onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" shorthand="Original shorthand" onSave={noop} isSaving={false} note={buildNote()} />);
     const source = screen.getByText('Original shorthand');
     expect(source).not.toBeVisible();
     expect(source.closest('details')).toHaveClass('print:hidden');
@@ -151,7 +168,7 @@ describe('GeneratedNote', () => {
     mockWriteText.mockResolvedValue(undefined);
     const save = vi.fn();
     const note = buildNote();
-    render(<GeneratedNote shorthand="Original shorthand" onSave={save} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" shorthand="Original shorthand" onSave={save} isSaving={false} note={note} />);
     await user.click(screen.getByText('Original session notes'));
     await user.click(screen.getByRole('button', { name: 'Copy full SOAP note' }));
     expect(mockWriteText).toHaveBeenCalledWith(note.content.map(s => `${s.title.toUpperCase()}\n${s.content}`).join('\n\n'));
@@ -161,7 +178,7 @@ describe('GeneratedNote', () => {
 
   it('keeps open section edits intact while comparing shorthand', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote shorthand="Original shorthand" onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" shorthand="Original shorthand" onSave={noop} isSaving={false} note={buildNote()} />);
     await user.click(screen.getByRole('button', { name: 'Edit Plan section' }));
     const plan = screen.getByRole('textbox', { name: 'Edit Plan section content' });
     await user.clear(plan);
@@ -172,15 +189,15 @@ describe('GeneratedNote', () => {
 
   it('announces draft status while saving', () => {
     const note = buildNote();
-    const { rerender } = render(<GeneratedNote note={note} onSave={noop} isSaving={false} />);
+    const { rerender } = render(<GeneratedNote title="Daily Note Draft" note={note} onSave={noop} isSaving={false} />);
     const status = screen.getByText('Unsaved draft');
     expect(status).toHaveAttribute('aria-live', 'polite');
-    rerender(<GeneratedNote note={note} onSave={noop} isSaving />);
+    rerender(<GeneratedNote title="Daily Note Draft" note={note} onSave={noop} isSaving />);
     expect(status).toHaveTextContent('Saving…');
   });
 
   it('section copy buttons have 44px touch target', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const copySubjective = screen.getByRole('button', { name: 'Copy Subjective section' });
     expect(copySubjective.className).toContain('min-w-[44px]');
@@ -188,7 +205,7 @@ describe('GeneratedNote', () => {
   });
 
   it('section copy buttons are icon-only with aria-label', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const copyButton = screen.getByRole('button', { name: 'Copy Subjective section' });
     expect(copyButton).toHaveAttribute('aria-label', 'Copy Subjective section');
@@ -201,7 +218,7 @@ describe('GeneratedNote', () => {
     const user = userEvent.setup();
     armClipboardMock();
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const copyButton = screen.getByRole('button', { name: 'Copy Subjective section' });
     // Button has no visible text before click
@@ -219,7 +236,7 @@ describe('GeneratedNote', () => {
   });
 
   it('edit button renders on each SOAP section', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     expect(screen.getByRole('button', { name: 'Edit Subjective section' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Objective section' })).toBeInTheDocument();
@@ -237,7 +254,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     expect(screen.getAllByText('Billing Reference').length).toBeGreaterThan(0);
     expect(screen.getAllByText('97110').length).toBeGreaterThan(0);
@@ -245,14 +262,14 @@ describe('GeneratedNote', () => {
   });
 
   it('does not render billing section when absent', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ billing: undefined })} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ billing: undefined })} />);
 
     expect(screen.queryByText('Billing Reference')).not.toBeInTheDocument();
   });
 
   it('does not render billing section when billing has no charges, suggestedCodes, or modifiers', () => {
     const note = buildNote({ billing: {} });
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
     expect(screen.queryByText('Billing Reference')).not.toBeInTheDocument();
   });
 
@@ -268,7 +285,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     expect(screen.getAllByText('Timed charges (explicit minutes provided):', { exact: false }).length).toBeGreaterThan(0);
     expect(screen.getAllByText('97110').length).toBeGreaterThan(0);
@@ -289,7 +306,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     // tfoot should NOT render when both are undefined
     expect(screen.queryByText('Total')).not.toBeInTheDocument();
@@ -305,7 +322,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     expect(screen.getAllByText('Total').length).toBeGreaterThan(0);
     // '—' appears in both the xl:block aside and xl:hidden fallback; either is sufficient.
@@ -322,7 +339,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     expect(screen.getAllByText('Total').length).toBeGreaterThan(0);
     // '—' and '4' each appear in both the xl:block aside and xl:hidden fallback.
@@ -337,7 +354,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     expect(screen.getAllByText('Billing Reference').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Suggested modifiers:', { exact: false }).length).toBeGreaterThan(0);
@@ -350,7 +367,7 @@ describe('GeneratedNote', () => {
       alerts: ['Medicare patient? Add GP modifier.', 'Check 8-minute rule for billing.'],
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     // Both the xl:block aside and xl:hidden fallback render; use getAllByText.
     expect(screen.getAllByText('Alerts').length).toBeGreaterThan(0);
@@ -359,12 +376,12 @@ describe('GeneratedNote', () => {
   });
 
   it('does not render alerts section when alerts is absent', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ alerts: undefined })} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ alerts: undefined })} />);
     expect(screen.queryByText('Alerts')).not.toBeInTheDocument();
   });
 
   it('does not render alerts section when alerts is empty array', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ alerts: [] })} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ alerts: [] })} />);
     expect(screen.queryByText('Alerts')).not.toBeInTheDocument();
   });
 
@@ -373,19 +390,19 @@ describe('GeneratedNote', () => {
       uncertainAreas: ["Interpreted 'ther ex' as therapeutic exercise."],
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     expect(screen.getAllByText('Review These Interpretations').length).toBeGreaterThan(0);
     expect(screen.getAllByText("Interpreted 'ther ex' as therapeutic exercise.").length).toBeGreaterThan(0);
   });
 
   it('does not render uncertainAreas section when absent', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ uncertainAreas: undefined })} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ uncertainAreas: undefined })} />);
     expect(screen.queryByText('Review These Interpretations')).not.toBeInTheDocument();
   });
 
   it('does not render uncertainAreas section when empty array', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ uncertainAreas: [] })} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ uncertainAreas: [] })} />);
     expect(screen.queryByText('Review These Interpretations')).not.toBeInTheDocument();
   });
 
@@ -399,7 +416,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     // Goals render in both xl:block aside and xl:hidden fallback; use getAllByText throughout.
     expect(screen.getAllByText('Goals').length).toBeGreaterThan(0);
@@ -419,7 +436,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     // Goals render in both xl:block aside and xl:hidden fallback; use getAllByText throughout.
     expect(screen.getAllByText('Goals').length).toBeGreaterThan(0);
@@ -436,7 +453,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     // Goals render in both xl:block aside and xl:hidden fallback; use getAllByText throughout.
     expect(screen.getAllByText('Goals').length).toBeGreaterThan(0);
@@ -449,12 +466,12 @@ describe('GeneratedNote', () => {
   });
 
   it('does not render goals section when goals is absent', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ goals: undefined })} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ goals: undefined })} />);
     expect(screen.queryByText('Goals')).not.toBeInTheDocument();
   });
 
   it('does not render goals section when both shortTerm and longTerm are empty/absent', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ goals: { shortTerm: [], longTerm: [] } })} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ goals: { shortTerm: [], longTerm: [] } })} />);
     expect(screen.queryByText('Goals')).not.toBeInTheDocument();
   });
 
@@ -467,7 +484,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     // '(75%)' appears in both xl:block aside and xl:hidden fallback; use getAllByText.
     expect(screen.getAllByText('(75%)').length).toBeGreaterThan(0);
@@ -482,7 +499,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     expect(screen.queryByText(/%/)).not.toBeInTheDocument();
   });
@@ -499,7 +516,7 @@ describe('GeneratedNote', () => {
       },
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     // Each badge appears in both xl:block aside and xl:hidden fallback; use getAllByText.
     expect(screen.getAllByText('Not Started').length).toBeGreaterThan(0);
@@ -513,7 +530,7 @@ describe('GeneratedNote', () => {
     const user = userEvent.setup();
     armClipboardMock();
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const copySubjectiveButton = screen.getByRole('button', { name: 'Copy Subjective section' });
     await user.click(copySubjectiveButton);
@@ -528,7 +545,7 @@ describe('GeneratedNote', () => {
     mockWriteText.mockResolvedValue(undefined);
     armClipboardMock();
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     // fireEvent, not userEvent: RTL's asyncWrapper awaits a setTimeout that
     // vitest's fake timers never fire, so userEvent hangs while timers are faked.
@@ -557,7 +574,7 @@ describe('GeneratedNote', () => {
     const user = userEvent.setup();
     armClipboardMock();
     mockWriteText.mockRejectedValueOnce(new Error('Denied'));
-    render(<GeneratedNote note={buildNote()} onSave={noop} isSaving={false} />);
+    render(<GeneratedNote title="Daily Note Draft" note={buildNote()} onSave={noop} isSaving={false} />);
     await user.click(screen.getByRole('button', { name: 'Copy full SOAP note' }));
     const fallback = screen.getByRole('textbox', { name: /Copy full SOAP note — manual copy/ });
     await user.click(screen.getByRole('button', { name: 'Edit Plan section' }));
@@ -574,7 +591,7 @@ describe('GeneratedNote', () => {
     const user = userEvent.setup();
     armClipboardMock();
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const copyButton = screen.getByRole('button', { name: 'Copy Subjective section' });
     await user.click(copyButton);
@@ -600,7 +617,7 @@ describe('GeneratedNote', () => {
       configurable: true,
     });
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const copyButton = screen.getByRole('button', { name: 'Copy Subjective section' });
     await user.click(copyButton);
@@ -616,7 +633,7 @@ describe('GeneratedNote', () => {
     armClipboardMock();
     const note = buildNote();
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={note} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={note} />);
 
     const copyFullButton = screen.getByRole('button', { name: 'Copy full SOAP note' });
     await user.click(copyFullButton);
@@ -645,7 +662,7 @@ describe('GeneratedNote', () => {
     mockWriteText.mockResolvedValue(undefined);
     armClipboardMock();
 
-    const { unmount } = render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    const { unmount } = render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     // fireEvent, not userEvent: see the note in "resets copy icon back after 2 seconds"
     fireEvent.click(screen.getByRole('button', { name: 'Copy Subjective section' }));
@@ -663,7 +680,7 @@ describe('GeneratedNote', () => {
   });
 
   it('displays generationTimeMs as "Generated in X.Xs" in footer', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote({ metadata: { generationTimeMs: 2300 } })} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote({ metadata: { generationTimeMs: 2300 } })} />);
 
     // The footer paragraph
     const footer = screen.getByText('Generated in 2.3s');
@@ -675,7 +692,7 @@ describe('GeneratedNote', () => {
     const user = userEvent.setup();
     armClipboardMock();
 
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     // The aria-live region should exist BEFORE any click (Rule 13: container must pre-exist)
     const copyButton = screen.getByRole('button', { name: 'Copy Subjective section' });
@@ -690,7 +707,7 @@ describe('GeneratedNote', () => {
   });
 
   it('CopyButton SVGs have aria-hidden for accessibility', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const copyButton = screen.getByRole('button', { name: 'Copy Subjective section' });
     const svgs = copyButton.querySelectorAll('svg');
@@ -704,7 +721,7 @@ describe('GeneratedNote', () => {
 
   it('edit button toggles section into edit mode', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
 
@@ -714,7 +731,7 @@ describe('GeneratedNote', () => {
 
   it('edit mode shows textarea with section content', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
 
@@ -724,7 +741,7 @@ describe('GeneratedNote', () => {
 
   it('edit mode shows "Editing" badge in header', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
 
@@ -733,7 +750,7 @@ describe('GeneratedNote', () => {
 
   it('edit mode shows Save and Cancel buttons, hides Copy and Edit buttons', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
 
@@ -747,7 +764,7 @@ describe('GeneratedNote', () => {
 
   it('edit mode applies ring styling to card', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
 
@@ -756,7 +773,7 @@ describe('GeneratedNote', () => {
 
   it('save updates section content with edited text', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
 
@@ -773,7 +790,7 @@ describe('GeneratedNote', () => {
 
   it('cancel reverts to original content', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
 
@@ -789,7 +806,7 @@ describe('GeneratedNote', () => {
 
   it('editing one section does not affect others', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
 
@@ -803,7 +820,7 @@ describe('GeneratedNote', () => {
     mockWriteText.mockResolvedValue(undefined);
     const user = userEvent.setup();
     armClipboardMock();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     // Edit and save Subjective
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
@@ -823,7 +840,7 @@ describe('GeneratedNote', () => {
 
   it('aria-live announces save result', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
     await user.click(screen.getByRole('button', { name: 'Save Subjective section' }));
@@ -834,7 +851,7 @@ describe('GeneratedNote', () => {
 
   it('aria-live announces cancel result', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
     await user.click(screen.getByRole('button', { name: 'Cancel editing Subjective section' }));
@@ -844,7 +861,7 @@ describe('GeneratedNote', () => {
 
   it('edit textarea has accessible label', async () => {
     const user = userEvent.setup();
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
 
@@ -855,7 +872,7 @@ describe('GeneratedNote', () => {
   // --- Print layout tests ---
 
   it('renders a print-only clinical header with hidden print:block classes', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const printHeader = screen.getByTestId('print-header');
     expect(printHeader).toBeInTheDocument();
@@ -864,7 +881,7 @@ describe('GeneratedNote', () => {
   });
 
   it('print header contains blank underline fields for patient name, date, duration, modality', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const printHeader = screen.getByTestId('print-header');
     expect(printHeader).toHaveTextContent('Patient Name');
@@ -874,7 +891,7 @@ describe('GeneratedNote', () => {
   });
 
   it('renders a print-only signature block with hidden print:block classes', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const printFooter = screen.getByTestId('print-footer');
     expect(printFooter).toBeInTheDocument();
@@ -883,7 +900,7 @@ describe('GeneratedNote', () => {
   });
 
   it('signature block contains Provider Signature and Date labels', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const printFooter = screen.getByTestId('print-footer');
     expect(printFooter).toHaveTextContent('Provider Signature');
@@ -891,7 +908,7 @@ describe('GeneratedNote', () => {
   });
 
   it('print-only elements are not visible by default (have hidden class)', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const printHeader = screen.getByTestId('print-header');
     const printFooter = screen.getByTestId('print-footer');
@@ -900,14 +917,14 @@ describe('GeneratedNote', () => {
   });
 
   it('print header contains FlashNote branding', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const printHeader = screen.getByTestId('print-header');
     expect(printHeader).toHaveTextContent('FlashNote');
   });
 
   it('print header contains SOAP Note title', () => {
-    render(<GeneratedNote onSave={noop} isSaving={false} note={buildNote()} />);
+    render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const printHeader = screen.getByTestId('print-header');
     expect(printHeader).toHaveTextContent('SOAP Note');
@@ -917,7 +934,7 @@ describe('GeneratedNote', () => {
     it('sends every section, including saved edits and an edit still open', async () => {
       const onSave = vi.fn();
       const user = userEvent.setup();
-      render(<GeneratedNote note={buildNote()} onSave={onSave} isSaving={false} />);
+      render(<GeneratedNote title="Daily Note Draft" note={buildNote()} onSave={onSave} isSaving={false} />);
 
       await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
       const subjective = screen.getByRole('textbox', { name: 'Edit Subjective section content' });
@@ -941,20 +958,20 @@ describe('GeneratedNote', () => {
     });
 
     it('is disabled while a save is in flight', () => {
-      render(<GeneratedNote note={buildNote()} onSave={noop} isSaving />);
+      render(<GeneratedNote title="Daily Note Draft" note={buildNote()} onSave={noop} isSaving />);
       expect(screen.getByRole('button', { name: /Save note/ })).toBeDisabled();
     });
   });
 
   describe('review accessibility and limits', () => {
     it('moves focus to the review heading when the note appears', () => {
-      render(<GeneratedNote note={buildNote()} onSave={noop} isSaving={false} />);
-      expect(screen.getByRole('heading', { level: 2, name: 'Generated SOAP Note' })).toHaveFocus();
+      render(<GeneratedNote title="Daily Note Draft" note={buildNote()} onSave={noop} isSaving={false} />);
+      expect(screen.getByRole('heading', { level: 2, name: 'Daily Note Draft' })).toHaveFocus();
     });
 
     it('caps a section edit at the length the save accepts', async () => {
       const user = userEvent.setup();
-      render(<GeneratedNote note={buildNote()} onSave={noop} isSaving={false} />);
+      render(<GeneratedNote title="Daily Note Draft" note={buildNote()} onSave={noop} isSaving={false} />);
       await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
       expect(
         screen.getByRole('textbox', { name: 'Edit Subjective section content' }),
@@ -964,10 +981,10 @@ describe('GeneratedNote', () => {
     it('locks section edits while the note is saving', async () => {
       const user = userEvent.setup();
       const { rerender } = render(
-        <GeneratedNote note={buildNote()} onSave={noop} isSaving={false} />,
+        <GeneratedNote title="Daily Note Draft" note={buildNote()} onSave={noop} isSaving={false} />,
       );
       await user.click(screen.getByRole('button', { name: 'Edit Plan section' }));
-      rerender(<GeneratedNote note={buildNote()} onSave={noop} isSaving />);
+      rerender(<GeneratedNote title="Daily Note Draft" note={buildNote()} onSave={noop} isSaving />);
 
       expect(screen.getByRole('textbox', { name: 'Edit Plan section content' })).toHaveAttribute('readonly');
       expect(screen.getByRole('button', { name: 'Save Plan section' })).toBeDisabled();
@@ -983,7 +1000,7 @@ describe('GeneratedNote', () => {
           { sectionId: '00000000-0000-0000-0000-0000000000c3', title: 'Notes', content: 'Second.' },
         ],
       });
-      render(<GeneratedNote note={note} onSave={noop} isSaving={false} />);
+      render(<GeneratedNote title="Daily Note Draft" note={note} onSave={noop} isSaving={false} />);
 
       expect(screen.getByRole('region', { name: 'Chief Complaint' })).toHaveTextContent('Knee pain.');
       const notes = screen.getAllByRole('region', { name: 'Notes' });

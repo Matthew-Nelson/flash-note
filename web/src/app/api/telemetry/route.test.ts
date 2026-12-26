@@ -208,6 +208,14 @@ describe('POST /api/telemetry', () => {
     expect(mockLoggerError).toHaveBeenCalledTimes(1);
   });
 
+  it('handles action_failure type', async () => {
+    await POST(makeRequest({ type: 'action_failure', message: 'Failed to fetch' }));
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'client', errorType: 'action_failure' }),
+      '[Client] Failed to fetch',
+    );
+  });
+
   it('handles unhandled_rejection type', async () => {
     const payload = {
       type: 'unhandled_rejection',

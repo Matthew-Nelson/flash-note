@@ -4,6 +4,7 @@ describe('telemetry client', () => {
   let sendTelemetry: typeof import('./telemetry').sendTelemetry;
   let initClientTelemetry: typeof import('./telemetry').initClientTelemetry;
   let reportErrorBoundary: typeof import('./telemetry').reportErrorBoundary;
+  let reportActionFailure: typeof import('./telemetry').reportActionFailure;
 
   const mockSendBeacon = vi.fn((_url: string, _data: Blob) => true);
   const mockFetch = vi.fn((_url: string, _init: RequestInit) => Promise.resolve(new Response()));
@@ -48,6 +49,7 @@ describe('telemetry client', () => {
     sendTelemetry = mod.sendTelemetry;
     initClientTelemetry = mod.initClientTelemetry;
     reportErrorBoundary = mod.reportErrorBoundary;
+    reportActionFailure = mod.reportActionFailure;
   });
 
   afterEach(() => {
@@ -157,14 +159,25 @@ describe('telemetry client', () => {
       getListener<ErrorEvent>('error')({ message: 'boom', error: null } as ErrorEvent);
       getListener<PromiseRejectionEvent>('unhandledrejection')({ reason: 'x' } as PromiseRejectionEvent);
       reportErrorBoundary(new Error('render'));
+      reportActionFailure(new Error('action'));
 
-      expect(mockSendBeacon).toHaveBeenCalledTimes(3);
-      for (let i = 0; i < 3; i++) {
+      expect(mockSendBeacon).toHaveBeenCalledTimes(4);
+      for (let i = 0; i < 4; i++) {
         const raw = JSON.stringify(await beaconPayload(i));
         expect(raw).not.toContain('Jane');
         expect(raw).not.toContain('?q=');
         expect(raw).not.toContain('#row-3');
       }
+    });
+  });
+
+  describe('reportActionFailure', () => {
+    it.each([
+      [new TypeError('Failed to fetch'), 'Failed to fetch'],
+      ['offline', 'Unknown action failure'],
+    ])('reports %s with a safe message', async (error, message) => {
+      reportActionFailure(error);
+      expect(await beaconPayload()).toMatchObject({ type: 'action_failure', message });
     });
   });
 
