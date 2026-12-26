@@ -32,36 +32,42 @@ Setup:
 
 - [x] Operator account created and a `pt` invite issued (2026-12-26). While the sender is `onboarding@resend.dev`, the invite must use the Resend account's own email address.
 
-Keep the rehearsal to three live generation attempts, including retries. Rely on the integration tests for running out of attempts.
+The first run was on 2026-12-26 and used three live generation attempts. Rely on the integration tests for running out of attempts.
 
 Signup and sign-in:
 
-- [ ] Signup is refused with no code, with a wrong code, and with the real code but a different email.
-- [ ] Signup works with the invited email, and the same code is refused a second time.
+- [x] Signup works with the invited email. It is refused with an unused code and a different email, and with a code that was already used (2026-12-26).
+- [ ] Signup is refused with no code and with a code that never existed.
 - [ ] Before verifying, the dashboard redirects to the verification page.
-- [ ] The verification email arrives, its link uses the Cloud Run service URL, and it works.
-- [ ] Sign out, sign back in, and complete a password reset.
+- [x] The verification email arrives and its link works (2026-12-26).
+- [x] Sign out, sign back in, and complete a password reset (2026-12-26).
 
 Notes:
 
-- [ ] The first sign-in after the database has been idle works. On 2026-12-26 it failed: Neon took 1.6s to wake and the app stopped waiting at 2s.
-- [ ] Generate a note from fictional shorthand. This is the first run of the app's full prompt on the US Vertex AI endpoint.
-- [ ] Edit and save it, then reopen it and check its version history.
-- [ ] The CLI `status` command counts the attempt.
-- [ ] `pause` blocks generation with a clear message while saved notes stay readable, and `resume` restores it.
+- [x] The first database request after Neon has gone idle works (2026-12-26). Before #141 it could fail, because the app stopped waiting after 2s.
+- [x] Generate a note from fictional shorthand on the US Vertex AI endpoint (2026-12-26). The first two attempts failed until #143.
+- [x] Edit and save it, then reopen it after signing back in and check its version history (2026-12-26).
+- [x] The CLI `status` command counts the attempts (2026-12-26).
+- [x] `pause` blocks generation with a clear message, keeps the shorthand, and does not use an attempt (2026-12-26).
+- [ ] Saved notes stay readable during a pause, and generation works again after `resume`.
 
 Ending access:
 
-- [ ] `disable` ends the open session, and the next sign-in shows the access-ended message. `enable` allows a fresh sign-in.
-- [ ] `revoke` on a second, unused invite makes its code stop working.
+- [x] `disable` ends the open session, and the next sign-in shows the access-ended message. `enable` allows a fresh sign-in (2026-12-26).
+- [x] `revoke` on a second, unused invite makes its code stop working (2026-12-26).
 
 Records:
 
-- [ ] The audit log has a row for signup, sign-in, generation, save, disable, and revoke.
-- [ ] Cloud Logging contains no note text, patient name, or email address from the rehearsal.
+- [x] The audit log has a row for signup, sign-in, generation, save, disable, and revoke (2026-12-26).
+- [x] A search of the service's logs found no note text or email address from the rehearsal (2026-12-26).
+- [ ] Repeat with a fictional patient linked to the note, and search the logs for the patient's name.
 
 ### Before inviting a physical therapist
 
+- [ ] Reduce unsupported statements in generated notes ([BUGS.md](./BUGS.md)), or tell testers what to look for.
+- [ ] Add an operator command to extend access. A grant cannot be extended today, and it ends seven days after signup.
+- [ ] Avoid deploying while a tester is working. An open tab keeps the old version, a submit from it may fail, and refreshing loses unsaved shorthand.
+- [ ] Add a pre-deploy check that sends the app's real prompt to Vertex AI. The mocked tests did not catch #143.
 - [ ] Verify a sending domain in Resend and update `PILOT_EMAIL_FROM_ADDRESS`. Until then, mail reaches only the Resend account's own address.
 - [ ] Decide whether to email the operator when an invite is redeemed. Redemptions are audited, but nothing sends an alert.
 - [ ] Make the operator CLI fail when an ID or email matches nothing ([BUGS.md](./BUGS.md)).

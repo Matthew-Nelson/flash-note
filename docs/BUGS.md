@@ -10,6 +10,7 @@ Paths are relative to `web/src/`. Everything below was re-verified against the c
 
 | Location | Problem |
 |---|---|
+| `server/prompts/`, hallucination detector | Generated notes can state things the shorthand does not support. The live daily note of 2026-12-26 added progress toward goals, a prognosis, a likely diagnosis, and a treatment the shorthand did not mention (neuromuscular re-education). The detector looks for numbers and reported 0 issues. |
 | `components/notes/NoteGenerationForm.tsx` | The editor explains when saved patient context takes precedence. For an unlinked note, Additional Context is still temporary and is omitted from the saved note. Decide whether to keep it, merge it into session shorthand, or remove it. |
 
 ## Accessibility
