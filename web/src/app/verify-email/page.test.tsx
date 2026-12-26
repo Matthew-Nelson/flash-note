@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import VerifyEmailPage from './page';
 
@@ -29,6 +29,10 @@ describe('VerifyEmailPage', () => {
       prefetch: vi.fn(),
       bfcacheId: '',
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('should show error when no token provided', async () => {
@@ -108,27 +112,21 @@ describe('VerifyEmailPage', () => {
     );
   });
 
-  it('should auto-redirect to dashboard after successful verification', async () => {
-    mockVerifyEmailAction.mockResolvedValueOnce({ success: true });
+  it.each([
+    ['successful verification', { success: true }],
+    ['already-verified email', { success: true, data: { alreadyVerified: true } }],
+  ])('should auto-redirect to dashboard after %s', async (_scenario, result) => {
+    vi.useFakeTimers();
+    mockVerifyEmailAction.mockResolvedValueOnce(result);
 
-    render(<VerifyEmailPage />);
-    await waitFor(() => {
-      expect(screen.getByText('Redirecting...')).toBeInTheDocument();
+    await act(async () => {
+      render(<VerifyEmailPage />);
+      await Promise.resolve();
     });
-    await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith('/dashboard');
-    }, { timeout: 3000 });
-  });
-
-  it('should auto-redirect to dashboard for already-verified email', async () => {
-    mockVerifyEmailAction.mockResolvedValueOnce({ success: true, data: { alreadyVerified: true } });
-
-    render(<VerifyEmailPage />);
-    await waitFor(() => {
-      expect(screen.getByText('Redirecting...')).toBeInTheDocument();
-    });
-    await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith('/dashboard');
-    }, { timeout: 3000 });
+    expect(screen.getByText('Redirecting...')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(1499); });
+    expect(mockPush).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(mockPush).toHaveBeenCalledExactlyOnceWith('/dashboard');
   });
 });

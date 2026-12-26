@@ -41,12 +41,15 @@ vi.mock('@/components/TopBar', () => ({
   ),
 }));
 
-vi.mock('@/components/notes', () => ({
+vi.mock('@/components/notes/NoteRow', () => ({
   NoteRow: ({ note }: { note: ClinicalNoteWithPatient }) => (
     <tr data-testid="note-row">
       <td data-note-id={note.id}>{note.id}</td>
     </tr>
   ),
+}));
+
+vi.mock('@/components/notes/SearchNotes', () => ({
   SearchNotes: ({ initialQuery }: { initialQuery: string }) => (
     <div data-testid="search-notes" data-query={initialQuery} />
   ),

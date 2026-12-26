@@ -9,7 +9,8 @@ import { notesListParamsSchema } from '@/lib/schemas';
 import type { NoteType } from '@/lib/types';
 import { TopBar } from '@/components/TopBar';
 import { Button } from '@/components/ui';
-import { NoteRow, SearchNotes } from '@/components/notes';
+import { NoteRow } from '@/components/notes/NoteRow';
+import { SearchNotes } from '@/components/notes/SearchNotes';
 
 interface Props {
   // Next.js resolves a repeated param (?q=a&q=b) to string[], so this mirrors

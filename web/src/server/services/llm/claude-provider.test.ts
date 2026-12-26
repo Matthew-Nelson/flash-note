@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ClaudeProvider } from './claude-provider';
 import {
   RateLimitError,
@@ -306,6 +306,10 @@ describe('ClaudeProvider', () => {
   });
 
   describe('retry logic', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('should retry on rate limit error', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
@@ -328,6 +332,7 @@ describe('ClaudeProvider', () => {
     });
 
     it('should respect retry-after header', async () => {
+      vi.useFakeTimers();
       const headers = new Headers();
       headers.set('retry-after', '2');
 
@@ -344,8 +349,13 @@ describe('ClaudeProvider', () => {
         json: () => Promise.resolve(createToolUseResponse(validPTNoteInput)),
       });
 
-      const result = await provider.generatePTNote('test system prompt', 'test user prompt', requestConfig);
+      const generation = provider.generatePTNote('test system prompt', 'test user prompt', requestConfig);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
 
+      const result = await generation;
+      expect(mockFetch).toHaveBeenCalledTimes(2);
       expect(result.note.subjective).toBe(validPTNoteInput.subjective);
       const warnCall = mockLogger.warn.mock.calls.find(
         (call: unknown[]) => typeof call[0] === 'object' && call[0] !== null && 'source' in (call[0] as Record<string, unknown>) && (call[0] as Record<string, unknown>).source === 'llm_service',
