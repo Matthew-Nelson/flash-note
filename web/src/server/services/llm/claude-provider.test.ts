@@ -163,6 +163,19 @@ describe('ClaudeProvider', () => {
       );
     });
 
+    it.each([
+      [429, 'rate_limited', 0],
+      [503, 'provider_error', undefined],
+    ])('should classify a %i with an HTML body by its status', async (status, code, retryAfterMs) => {
+      mockFetch.mockImplementation(() => Promise.resolve(
+        new Response('<html>busy</html>', { status, headers: { 'retry-after': '0' } }),
+      ));
+
+      await expect(
+        provider.generatePTNote('test system prompt', 'test user prompt', requestConfig),
+      ).rejects.toMatchObject({ code, retryAfterMs });
+    });
+
     it('should throw RateLimitError for 429 response after retries exhausted', async () => {
       const errorResponse = {
         ok: false,

@@ -60,6 +60,9 @@ const ADCTokenResponseSchema = z.object({
   token_type: z.string().optional(),
 });
 
+/** The metadata server is local to the Cloud Run instance, so a slow answer means it is unhealthy. */
+const ADC_TOKEN_TIMEOUT_MS = 5_000;
+
 /**
  * PROMPT-01 — Explicit Gemini safety settings (Plan 04-03 Task 1).
  *
@@ -204,6 +207,12 @@ export class GeminiProvider extends BaseLLMProvider {
         signal: controller.signal,
       });
 
+      if (!response.ok) {
+        // A proxy can answer 429/5xx with HTML. The status decides the error type.
+        const errorBody = GeminiResponseSchema.safeParse(await response.json().catch(() => null));
+        throw this.handleHttpError(response.status, response.headers, errorBody.data ?? {});
+      }
+
       const rawJson: unknown = await response.json();
       clearTimeout(timeoutId);
 
@@ -212,10 +221,6 @@ export class GeminiProvider extends BaseLLMProvider {
         throw new ParseError(this.name, 'Unexpected Gemini API response structure');
       }
       const data = parseResult.data;
-
-      if (!response.ok) {
-        throw this.handleHttpError(response.status, response.headers, data);
-      }
 
       if (data.error) {
         throw this.handleApiError(data.error);
@@ -312,15 +317,25 @@ export class GeminiProvider extends BaseLLMProvider {
     const metadataUrl =
       'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token';
 
-    const response = await fetch(metadataUrl, {
-      headers: { 'Metadata-Flavor': 'Google' },
-    });
-
-    if (!response.ok) {
-      throw new AuthenticationError(this.name);
+    let rawToken: unknown;
+    try {
+      const response = await fetch(metadataUrl, {
+        headers: { 'Metadata-Flavor': 'Google' },
+        signal: AbortSignal.timeout(ADC_TOKEN_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        throw new AuthenticationError(this.name);
+      }
+      rawToken = await response.json();
+    } catch (error) {
+      if (error instanceof LLMError) throw error;
+      if (error instanceof Error && error.name === 'TimeoutError') {
+        throw new TimeoutError(this.name, ADC_TOKEN_TIMEOUT_MS);
+      }
+      throw new NetworkError(this.name, error instanceof Error ? error : undefined);
     }
 
-    const tokenData = ADCTokenResponseSchema.safeParse(await response.json());
+    const tokenData = ADCTokenResponseSchema.safeParse(rawToken);
     if (!tokenData.success) {
       throw new AuthenticationError(this.name);
     }
