@@ -30,6 +30,7 @@ import {
 import { getPoolClient } from '@/server/db';
 import { config } from '@/server/db/config';
 import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
+import { isFictionalOnlyUnconfirmed } from '@/server/lib/fictional-only';
 import { getSession } from '@/server/lib/get-session';
 import { logger } from '@/server/lib/logger';
 import { getRequestContext } from '@/server/lib/request-context';
@@ -92,6 +93,10 @@ export async function generateNoteAction(
   // 3. Email verification
   if (!session.emailVerified) {
     return { success: false, error: 'email_not_verified' };
+  }
+
+  if (await isFictionalOnlyUnconfirmed(session, 'note_generation')) {
+    return { success: false, error: 'fictional_only_unconfirmed' };
   }
 
   // Get request context early — needed for audit logging and rate limiting
@@ -342,6 +347,7 @@ export async function saveNoteAction(
   const session = await getSession();
   if (!session) return { success: false, error: 'unauthenticated' };
   if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
+  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
 
   const rate = await checkRateLimit(apiRateLimit, `save-note:${session.userId}`);
   if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
@@ -474,6 +480,7 @@ export async function updateNoteSectionsAction(
   const session = await getSession();
   if (!session) return { success: false, error: 'unauthenticated' };
   if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
+  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
 
   const rate = await checkRateLimit(apiRateLimit, `update-note:${session.userId}`);
   if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
@@ -603,6 +610,7 @@ export async function archiveNoteAction(
   const session = await getSession();
   if (!session) return { success: false, error: 'unauthenticated' };
   if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
+  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
 
   const parsedId = noteIdSchema.safeParse(noteId);
   if (!parsedId.success) return { success: false, error: 'validation_error' };

@@ -5,6 +5,7 @@ import { Alert, Button, Card, CardContent } from '@/components/ui';
 import { updatePatientContextAction } from '@/actions/patients';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import type { Patient } from '@/lib/types';
+import { PilotReminder, usePilotMode } from '../PilotReminder';
 import { mapPatientError } from './error-messages';
 
 interface PatientContextFieldProps {
@@ -29,6 +30,7 @@ const MAX_CONTEXT = 2000;
  */
 export function PatientContextField({ patient }: PatientContextFieldProps): React.ReactElement {
   const savedFromProps = patient.context ?? '';
+  const pilotMode = usePilotMode();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState<string>(savedFromProps);
   const [savedValue, setSavedValue] = useState<string>(savedFromProps);
@@ -142,6 +144,7 @@ export function PatientContextField({ patient }: PatientContextFieldProps): Reac
             >
               Patient context
             </label>
+            <PilotReminder id={`context-reminder-${patient.id}`} className="mb-3" />
             <textarea
               id={`context-${patient.id}`}
               name="context"
@@ -152,7 +155,7 @@ export function PatientContextField({ patient }: PatientContextFieldProps): Reac
               placeholder="Chronic L knee pain. Hx TKA 2024."
               className="input-field w-full px-3 py-2"
               disabled={isPending}
-              aria-describedby={`context-hint-${patient.id}`}
+              aria-describedby={`${pilotMode ? `context-reminder-${patient.id} ` : ''}context-hint-${patient.id}`}
             />
             <div className="mt-1.5 flex items-center justify-between">
               <p

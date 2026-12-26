@@ -162,6 +162,7 @@ export interface SessionWithUserRow {
   trial_ends_at: Date;
   email_verified: boolean;
   organization_id: string | null;
+  must_confirm_fictional_only: boolean;
 }
 
 /**

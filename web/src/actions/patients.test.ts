@@ -743,3 +743,22 @@ describe('note patient lookup', () => {
     expect(h.auditLog).toHaveBeenCalledWith(expect.objectContaining({ action: AuditAction.ACCESS_DENIED, status: 'FAILURE' }));
   });
 });
+
+describe('before a pilot account confirms fictional patients only', () => {
+  it.each([
+    ['createPatientAction', () => createPatientAction(new FormData())],
+    ['updatePatientAction', () => updatePatientAction('any-id', new FormData())],
+    ['archivePatientAction', () => archivePatientAction('any-id')],
+    ['updatePatientContextAction', () => updatePatientContextAction('any-id', 'text')],
+  ])('%s is refused and audited without touching the database', async (_name, call) => {
+    h.getSession.mockResolvedValue(createMockSession({ mustConfirmFictionalOnly: true }));
+    h.getRequestContext.mockResolvedValue({ ipAddress: '127.0.0.1', userAgent: 'TestAgent/1.0' });
+
+    expect(await call()).toEqual({ success: false, error: 'fictional_only_unconfirmed' });
+    expect(h.getPoolClient).not.toHaveBeenCalled();
+    expect(h.auditLog).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'ACCESS_DENIED', status: 'FAILURE',
+      metadata: expect.objectContaining({ reason: 'fictional_only_unconfirmed' }),
+    }));
+  });
+});

@@ -54,6 +54,7 @@ function createMockSessionRow(overrides: Record<string, unknown> = {}) {
     trial_ends_at: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
     email_verified: true,
     organization_id: null,
+    must_confirm_fictional_only: false,
     ...overrides,
   };
 }
@@ -116,6 +117,7 @@ describe('getSession', () => {
       trialEndsAt: session.trial_ends_at,
       emailVerified: true,
       organizationId: null,
+      mustConfirmFictionalOnly: false,
     });
   });
 

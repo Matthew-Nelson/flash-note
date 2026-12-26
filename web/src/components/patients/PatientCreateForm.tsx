@@ -7,6 +7,7 @@ import { Alert, Button, Input } from '@/components/ui';
 import { createPatientAction } from '@/actions/patients';
 import { createPatientSchema } from '@/lib/schemas/patients';
 import { formatPhoneInput } from '@/lib/utils/phone';
+import { PilotReminder } from '../PilotReminder';
 import { mapPatientError } from './error-messages';
 
 /**
@@ -92,6 +93,8 @@ export function PatientCreateForm({ inline }: {
           </Alert>
         )}
       </div>
+
+      <PilotReminder id="new-patient-reminder" className="mb-5" />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input

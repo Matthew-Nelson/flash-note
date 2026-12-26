@@ -51,6 +51,24 @@ export const registerSchema = z.object({
   path: ['confirmPassword'],
 });
 
+const fictionalOnlySchema = z.literal(true, {
+  error: 'You must confirm that you will enter only fictional patients',
+});
+
+/** Registration in pilot mode: no legal terms, because no approved text exists yet */
+export const pilotRegisterSchema = z.object({
+  email: emailSchema,
+  password: passwordSchema,
+  confirmPassword: z.string().min(1, 'Please confirm your password'),
+  fictionalOnly: fictionalOnlySchema,
+  inviteCode: z.string().max(20).optional(),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: 'Passwords do not match',
+  path: ['confirmPassword'],
+});
+
+export const confirmFictionalOnlySchema = z.object({ fictionalOnly: fictionalOnlySchema });
+
 /**
  * Reset password form validation
  */

@@ -1196,3 +1196,22 @@ describe('archiveNoteAction', () => {
     expect(logPayload).not.toContain('quickNotes');
   });
 });
+
+describe('before a pilot account confirms fictional patients only', () => {
+  it.each([
+    ['generateNoteAction', () => generateNoteAction(makeFormData())],
+    ['saveNoteAction', () => saveNoteAction(new FormData())],
+    ['updateNoteSectionsAction', () => updateNoteSectionsAction(new FormData())],
+    ['archiveNoteAction', () => archiveNoteAction('any-id')],
+  ])('%s is refused and audited without touching the database', async (_name, call) => {
+    mockGetSession.mockResolvedValue(createMockSession({ mustConfirmFictionalOnly: true }));
+    mockGetRequestContext.mockResolvedValue({ ipAddress: '127.0.0.1', userAgent: 'TestAgent/1.0' });
+
+    expect(await call()).toEqual({ success: false, error: 'fictional_only_unconfirmed' });
+    expect(mockGenerateNote).not.toHaveBeenCalled();
+    expect(mockAuditLog).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'ACCESS_DENIED', status: 'FAILURE',
+      metadata: expect.objectContaining({ reason: 'fictional_only_unconfirmed' }),
+    }));
+  });
+});

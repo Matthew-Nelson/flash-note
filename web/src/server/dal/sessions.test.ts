@@ -198,7 +198,7 @@ describe('Session DAL', () => {
       expect(result).toEqual(mockRow);
       expect(mockDbQuery).toHaveBeenCalledWith(
         expect.stringContaining('FROM sessions s'),
-        ['some-hash', false]
+        ['some-hash', false, 'fictional_only', expect.any(String)]
       );
     });
 

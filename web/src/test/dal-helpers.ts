@@ -174,6 +174,7 @@ export function createMockSessionWithUserRow(overrides: Partial<{
   trial_ends_at: Date;
   email_verified: boolean;
   organization_id: string | null;
+  must_confirm_fictional_only: boolean;
 }> = {}) {
   return {
     id: 'session-uuid',
@@ -188,6 +189,7 @@ export function createMockSessionWithUserRow(overrides: Partial<{
     trial_ends_at: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
     email_verified: true,
     organization_id: null,
+    must_confirm_fictional_only: false,
     ...overrides,
   };
 }

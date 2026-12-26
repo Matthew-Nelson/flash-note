@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { registerAction } from '@/actions/auth';
-import { registerSchema } from '@/lib/schemas';
+import { pilotRegisterSchema, registerSchema } from '@/lib/schemas';
 import { Button, Input, Alert } from '@/components/ui';
-import { AuthLayout } from '@/components/auth';
+import { AuthLayout, FictionalOnlyCheckbox } from '@/components/auth';
 
-export function SignupForm({ subtitle }: { subtitle: string }) {
+export function SignupForm({ subtitle, pilotMode }: { subtitle: string; pilotMode: boolean }) {
   const router = useRouter();
 
   const [email, setEmail] = useState('');
@@ -16,6 +16,7 @@ export function SignupForm({ subtitle }: { subtitle: string }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [acceptedLegalTerms, setAcceptedLegalTerms] = useState(false);
+  const [fictionalOnly, setFictionalOnly] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [invalidFields, setInvalidFields] = useState<Set<string>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -26,7 +27,10 @@ export function SignupForm({ subtitle }: { subtitle: string }) {
     setInvalidFields(new Set());
 
     // Client-side validation
-    const validation = registerSchema.safeParse({ email, password, confirmPassword, acceptedLegalTerms, inviteCode: inviteCode || undefined });
+    const fields = { email, password, confirmPassword, inviteCode: inviteCode || undefined };
+    const validation = pilotMode
+      ? pilotRegisterSchema.safeParse({ ...fields, fictionalOnly })
+      : registerSchema.safeParse({ ...fields, acceptedLegalTerms });
     if (!validation.success) {
       const messages: string[] = [];
       const invalid = new Set<string>();
@@ -46,7 +50,11 @@ export function SignupForm({ subtitle }: { subtitle: string }) {
       formData.set('email', email);
       formData.set('password', password);
       formData.set('confirmPassword', confirmPassword);
-      formData.set('acceptedLegalTerms', String(acceptedLegalTerms));
+      if (pilotMode) {
+        formData.set('fictionalOnly', String(fictionalOnly));
+      } else {
+        formData.set('acceptedLegalTerms', String(acceptedLegalTerms));
+      }
       if (inviteCode) formData.set('inviteCode', inviteCode);
       const result = await registerAction(formData);
 
@@ -142,30 +150,38 @@ export function SignupForm({ subtitle }: { subtitle: string }) {
           hint="Format: XXXX-XXXX"
         />
 
-        <div>
-          <label className="flex items-start gap-2 cursor-pointer py-2 min-h-[44px]">
-            <input
-              type="checkbox"
-              checked={acceptedLegalTerms}
-              onChange={(e) => setAcceptedLegalTerms(e.target.checked)}
-              className="mt-1 h-4 w-4 rounded border-fn-border text-fn-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-fn-accent focus-visible:outline-offset-2"
-            />
-            <span className="text-sm text-fn-text-secondary">
-              I agree to the{' '}
-              <Link href="/baa" target="_blank" className="link">
-                Business Associate Agreement
-              </Link>
-              ,{' '}
-              <Link href="/terms" target="_blank" className="link">
-                Terms of Service
-              </Link>
-              , and{' '}
-              <Link href="/privacy" target="_blank" className="link">
-                Privacy Policy
-              </Link>
-            </span>
-          </label>
-        </div>
+        {pilotMode ? (
+          <FictionalOnlyCheckbox
+            checked={fictionalOnly}
+            onChange={setFictionalOnly}
+            invalid={invalidFields.has('fictionalOnly')}
+          />
+        ) : (
+          <div>
+            <label className="flex items-start gap-2 cursor-pointer py-2 min-h-[44px]">
+              <input
+                type="checkbox"
+                checked={acceptedLegalTerms}
+                onChange={(e) => setAcceptedLegalTerms(e.target.checked)}
+                className="mt-1 h-4 w-4 rounded border-fn-border text-fn-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-fn-accent focus-visible:outline-offset-2"
+              />
+              <span className="text-sm text-fn-text-secondary">
+                I agree to the{' '}
+                <Link href="/baa" target="_blank" className="link">
+                  Business Associate Agreement
+                </Link>
+                ,{' '}
+                <Link href="/terms" target="_blank" className="link">
+                  Terms of Service
+                </Link>
+                , and{' '}
+                <Link href="/privacy" target="_blank" className="link">
+                  Privacy Policy
+                </Link>
+              </span>
+            </label>
+          </div>
+        )}
 
         {errors.length > 0 && (
           <Alert variant="error">

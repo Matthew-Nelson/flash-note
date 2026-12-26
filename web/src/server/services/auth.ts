@@ -17,6 +17,7 @@ import { createToken, validateAndConsumeToken } from './token';
 import { sendPilotInviteRedeemedEmail, sendVerificationEmail } from './email';
 import { seedRecruiterCases } from './recruiter-cases';
 import { auditService } from './audit';
+import { FICTIONAL_ONLY } from '@/lib/pilot';
 import { AuditAction } from '@/server/types';
 import type { User, SessionContext } from '@/server/types';
 
@@ -24,6 +25,8 @@ import type { User, SessionContext } from '@/server/types';
 // Prevents timing attacks that could reveal whether an email is registered.
 // Generated with bcrypt.hashSync('dummy_password_never_matches', 12)
 const DUMMY_HASH = '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.VTtYq1IpHBBUGK';
+
+const PILOT_DOCUMENT_VERSIONS = { [FICTIONAL_ONLY.documentType]: FICTIONAL_ONLY.version };
 
 // --- Result types ---
 
@@ -171,6 +174,8 @@ export async function register(
   let redeemedCodeId: string | undefined;
   let pilotRole: 'pt' | 'recruiter' | undefined;
   let joinedOrganizationId: string | undefined;
+  // Pilot testers accept only the fictional-patients statement, so nothing else is recorded for them.
+  const documentVersions = config.PILOT_MODE ? PILOT_DOCUMENT_VERSIONS : LEGAL_DOCUMENT_VERSIONS;
   try {
     await client.query('BEGIN');
 
@@ -209,7 +214,8 @@ export async function register(
       client,
       user.id,
       context.ipAddress ?? null,
-      context.userAgent ?? null
+      context.userAgent ?? null,
+      documentVersions
     );
 
     // Clinic invite code → auto-join organization
@@ -265,7 +271,7 @@ export async function register(
       userId: user.id,
       action: AuditAction.LEGAL_CONSENT_ACCEPTED,
       status: 'SUCCESS',
-      metadata: { documentVersions: LEGAL_DOCUMENT_VERSIONS },
+      metadata: { documentVersions },
       ipAddress: context.ipAddress,
       userAgent: context.userAgent,
     });
@@ -331,6 +337,38 @@ export async function register(
     user: sanitizeUser(user),
     token: sessionToken,
   };
+}
+
+/**
+ * Record that an existing pilot account accepted the fictional-patients statement.
+ * The acceptance and its audit row share one transaction (Rule 9).
+ */
+export async function confirmFictionalOnly(userId: string, context: SessionContext): Promise<void> {
+  const client = await getPoolClient();
+  try {
+    await client.query('BEGIN');
+    await recordLegalAcceptances(
+      client,
+      userId,
+      context.ipAddress ?? null,
+      context.userAgent ?? null,
+      PILOT_DOCUMENT_VERSIONS
+    );
+    await auditService.logWithClient(client, {
+      userId,
+      action: AuditAction.LEGAL_CONSENT_ACCEPTED,
+      status: 'SUCCESS',
+      metadata: { documentVersions: PILOT_DOCUMENT_VERSIONS },
+      ipAddress: context.ipAddress,
+      userAgent: context.userAgent,
+    });
+    await client.query('COMMIT');
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 /**

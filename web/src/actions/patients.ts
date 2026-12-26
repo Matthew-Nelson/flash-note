@@ -16,6 +16,7 @@ import {
   updatePatientContextSchema,
   patientIdSchema,
 } from '@/lib/schemas/patients';
+import { isFictionalOnlyUnconfirmed } from '@/server/lib/fictional-only';
 import { getSession } from '@/server/lib/get-session';
 import { apiRateLimit, checkRateLimit } from '@/server/lib/rate-limit';
 import { getRequestContext } from '@/server/lib/request-context';
@@ -91,6 +92,7 @@ export async function createPatientAction(
   const session = await getSession();
   if (!session) return { success: false, error: 'unauthenticated' };
   if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
+  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
 
   const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
   if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
@@ -167,6 +169,7 @@ export async function updatePatientAction(
   const session = await getSession();
   if (!session) return { success: false, error: 'unauthenticated' };
   if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
+  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
 
   const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
   if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
@@ -254,6 +257,7 @@ export async function archivePatientAction(
   const session = await getSession();
   if (!session) return { success: false, error: 'unauthenticated' };
   if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
+  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
 
   const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
   if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
@@ -327,6 +331,7 @@ export async function updatePatientContextAction(
   const session = await getSession();
   if (!session) return { success: false, error: 'unauthenticated' };
   if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
+  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
 
   const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
   if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };

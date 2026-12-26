@@ -10,6 +10,7 @@ const mockRedirect = vi.hoisted(() => vi.fn());
 const mockLogin = vi.hoisted(() => vi.fn());
 const mockRegister = vi.hoisted(() => vi.fn());
 const mockCompletePasswordReset = vi.hoisted(() => vi.fn());
+const mockConfirmFictionalOnly = vi.hoisted(() => vi.fn());
 const mockVerifyEmail = vi.hoisted(() => vi.fn());
 const mockIsTokenValid = vi.hoisted(() => vi.fn());
 const mockFindUserIdFromToken = vi.hoisted(() => vi.fn());
@@ -27,6 +28,7 @@ const mockValidateCodeRedeemable = vi.hoisted(() => vi.fn());
 const mockAuditLog = vi.hoisted(() => vi.fn<(entry: unknown) => Promise<undefined>>(() => Promise.resolve(undefined)));
 const mockConfig = vi.hoisted(() => ({
   REGISTRATION_MODE: 'open',
+  PILOT_MODE: false,
   WEB_URL: 'http://localhost:3000',
   EMAIL_FROM_NAME: 'FlashNote',
   EMAIL_FROM_ADDRESS: 'noreply@flashnote.test',
@@ -59,6 +61,7 @@ vi.mock('@/server/services/auth', () => ({
   login: mockLogin,
   register: mockRegister,
   completePasswordReset: mockCompletePasswordReset,
+  confirmFictionalOnly: mockConfirmFictionalOnly,
   verifyEmail: mockVerifyEmail,
 }));
 
@@ -76,6 +79,7 @@ vi.mock('@/server/services/email', () => ({
 vi.mock('@/server/lib/rate-limit', () => ({
   checkRateLimit: vi.fn(() => Promise.resolve({ success: true, limit: 0, remaining: 0, reset: 0 })),
   rateLimitKey: (ip: string, id?: string) => id ? `${ip}:${id}` : ip,
+  apiRateLimit: null,
   loginRateLimit: null,
   registerRateLimit: null,
   verificationCompleteRateLimit: null,
@@ -122,6 +126,7 @@ vi.mock('@/server/db/config', () => ({
 import {
   loginAction,
   registerAction,
+  confirmFictionalOnlyAction,
   logoutAction,
   requestPasswordResetAction,
   resetPasswordAction,
@@ -136,6 +141,7 @@ import { checkRateLimit } from '@/server/lib/rate-limit';
 describe('auth actions', () => {
   beforeEach(() => {
     mockConfig.REGISTRATION_MODE = 'open';
+    mockConfig.PILOT_MODE = false;
   });
 
   describe('loginAction', () => {
@@ -279,6 +285,85 @@ describe('auth actions', () => {
       expect(result).toEqual({ success: false, error: 'rate_limit_exceeded' });
       // Verify service was NOT called (rate limit fires before auth service)
       expect(mockRegister).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('registerAction in pilot mode', () => {
+    const signup = { email: 'a@b.com', password: 'Password1', confirmPassword: 'Password1', inviteCode: 'ABCD-1234' };
+
+    beforeEach(() => {
+      mockConfig.PILOT_MODE = true;
+      mockConfig.REGISTRATION_MODE = 'invite';
+      mockFindByCode.mockResolvedValue({ id: 'code-1' });
+      mockValidateCodeRedeemable.mockReturnValue(null);
+      mockRegister.mockResolvedValue({ success: true, user: { id: 'u-1' }, token: 'new-session-token' });
+    });
+
+    it.each([
+      ['nothing', {}],
+      ['an unticked box', { fictionalOnly: 'false' }],
+      ['only the agreement used outside the pilot', { acceptedLegalTerms: 'true' }],
+    ])('refuses a signup that sends %s', async (_label, fields) => {
+      const result = await registerAction(toFormData({ ...signup, ...fields }));
+
+      expect(result).toMatchObject({ success: false, error: 'validation_error', fieldErrors: { fictionalOnly: [expect.any(String)] } });
+      expect(mockRegister).not.toHaveBeenCalled();
+      expect(mockSetSessionCookie).not.toHaveBeenCalled();
+    });
+
+    it('accepts a signup that confirms fictional patients only', async () => {
+      expect(await registerAction(toFormData({ ...signup, fictionalOnly: 'true' }))).toMatchObject({ success: true });
+      expect(mockRegister).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('does not accept the pilot confirmation in place of the legal terms outside pilot mode', async () => {
+    const result = await registerAction(toFormData({
+      email: 'a@b.com', password: 'Password1', confirmPassword: 'Password1', fictionalOnly: 'true',
+    }));
+
+    expect(result).toMatchObject({ success: false, error: 'validation_error', fieldErrors: { acceptedLegalTerms: [expect.any(String)] } });
+    expect(mockRegister).not.toHaveBeenCalled();
+  });
+
+  describe('confirmFictionalOnlyAction', () => {
+    const confirmed = () => toFormData({ fictionalOnly: 'true' });
+
+    beforeEach(() => {
+      mockGetSession.mockResolvedValue(createMockSession({ userId: 'user-1', mustConfirmFictionalOnly: true }));
+    });
+
+    it('records the confirmation for the signed-in user', async () => {
+      expect(await confirmFictionalOnlyAction(confirmed())).toEqual({ success: true });
+      expect(mockConfirmFictionalOnly).toHaveBeenCalledWith('user-1', { ipAddress: '127.0.0.1', userAgent: 'TestAgent/1.0' });
+    });
+
+    it('requires a session', async () => {
+      mockGetSession.mockResolvedValue(null);
+      expect(await confirmFictionalOnlyAction(confirmed())).toEqual({ success: false, error: 'unauthenticated' });
+      expect(mockConfirmFictionalOnly).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unticked box', async () => {
+      expect(await confirmFictionalOnlyAction(new FormData())).toEqual({ success: false, error: 'validation_error' });
+      expect(mockConfirmFictionalOnly).not.toHaveBeenCalled();
+    });
+
+    it('is rate limited', async () => {
+      vi.mocked(checkRateLimit).mockResolvedValueOnce({ success: false, limit: 1, remaining: 0, reset: 0 });
+      expect(await confirmFictionalOnlyAction(confirmed())).toEqual({ success: false, error: 'rate_limit_exceeded' });
+      expect(mockConfirmFictionalOnly).not.toHaveBeenCalled();
+    });
+
+    it('records nothing when no confirmation is needed, as always outside pilot mode', async () => {
+      mockGetSession.mockResolvedValue(createMockSession());
+      expect(await confirmFictionalOnlyAction(confirmed())).toEqual({ success: true });
+      expect(mockConfirmFictionalOnly).not.toHaveBeenCalled();
+    });
+
+    it('returns a generic error when recording fails', async () => {
+      mockConfirmFictionalOnly.mockRejectedValue(new Error('db down'));
+      expect(await confirmFictionalOnlyAction(confirmed())).toEqual({ success: false, error: 'internal_error' });
     });
   });
 
