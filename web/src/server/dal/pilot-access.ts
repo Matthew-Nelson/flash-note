@@ -87,8 +87,16 @@ export async function revokePilotInvites(operatorId: string, email: string): Pro
   }
 }
 
-/** Operator-only. Serialize access changes with session creation on the grant row. */
-export async function setPilotAccessDisabled(operatorId: string, userId: string, disabled: boolean): Promise<boolean> {
+/**
+ * Operator-only. Serialize access changes with session creation on the grant row.
+ * 'not_found' is separate from 'unchanged' so that a mistyped user ID does not
+ * look like access that was already in the requested state.
+ */
+export async function setPilotAccessDisabled(
+  operatorId: string,
+  userId: string,
+  disabled: boolean,
+): Promise<'changed' | 'unchanged' | 'not_found'> {
   const client = await getPoolClient();
   try {
     await client.query('BEGIN');
@@ -107,8 +115,10 @@ export async function setPilotAccessDisabled(operatorId: string, userId: string,
         metadata: { targetUserId: userId },
       });
     }
+    const grant = changed ? null : await client.query('SELECT 1 FROM pilot_access WHERE user_id = $1', [userId]);
     await client.query('COMMIT');
-    return changed;
+    if (!grant) return 'changed';
+    return grant.rows.length > 0 ? 'unchanged' : 'not_found';
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
     throw error;

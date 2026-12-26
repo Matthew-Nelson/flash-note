@@ -44,7 +44,7 @@ describe('pilot access operator transactions', () => {
       .mockResolvedValueOnce({ rows: [], rowCount: 1 });
     mockClientQuery.mockResolvedValue({ rows: [] });
 
-    expect(await setPilotAccessDisabled('operator-id', 'pilot-id', disabled)).toBe(true);
+    expect(await setPilotAccessDisabled('operator-id', 'pilot-id', disabled)).toBe('changed');
     expect(auditService.logWithClient).toHaveBeenCalledWith(client, expect.objectContaining({
       action: disabled ? 'PILOT_ACCESS_DISABLED' : 'PILOT_ACCESS_ENABLED',
     }));
@@ -52,15 +52,19 @@ describe('pilot access operator transactions', () => {
     expect(mockClientQuery).toHaveBeenCalledWith('COMMIT');
   });
 
-  it('skips revocation and audit when a request does not change access', async () => {
+  it.each([
+    { grants: [{}], expected: 'unchanged' },
+    { grants: [], expected: 'not_found' },
+  ])('skips revocation and audit when access is $expected', async ({ grants, expected }) => {
     setupMockClient();
     mockClientQuery.mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+      .mockResolvedValueOnce({ rows: grants })
       .mockResolvedValueOnce({ rows: [] });
 
-    expect(await setPilotAccessDisabled('operator-id', 'pilot-id', true)).toBe(false);
+    expect(await setPilotAccessDisabled('operator-id', 'pilot-id', true)).toBe(expected);
     expect(auditService.logWithClient).not.toHaveBeenCalled();
-    expect(mockClientQuery).toHaveBeenCalledTimes(3);
+    expect(mockClientQuery).toHaveBeenCalledTimes(4);
   });
 
   it('audits each revoked invite before committing', async () => {

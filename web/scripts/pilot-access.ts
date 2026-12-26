@@ -42,11 +42,22 @@ async function main() {
       console.log('Pilot invite written to the private output file.');
     } else if (action === 'revoke') {
       const [, actor, email] = command.data;
-      console.log(`Unredeemed pilot invites revoked: ${await revokePilotInvites(actor, email)}`);
+      const revoked = await revokePilotInvites(actor, email);
+      if (revoked === 0) {
+        console.error('No unredeemed invite matches that email. Check the address, or use disable if the invite was redeemed.');
+        process.exitCode = 1;
+        return;
+      }
+      console.log(`Unredeemed pilot invites revoked: ${revoked}`);
     } else if (action === 'disable' || action === 'enable') {
       const [, actor, target] = command.data;
-      const changed = await setPilotAccessDisabled(actor, target, action === 'disable');
-      console.log(changed ? 'Pilot access updated.' : 'No matching pilot access required an update.');
+      const result = await setPilotAccessDisabled(actor, target, action === 'disable');
+      if (result === 'not_found') {
+        console.error('No pilot access exists for that user ID. Nothing was changed.');
+        process.exitCode = 1;
+        return;
+      }
+      console.log(result === 'changed' ? 'Pilot access updated.' : `Pilot access was already ${action}d.`);
     } else {
       const { getPilotGenerationStatus, updatePilotGeneration } = await import('../src/server/dal/pilot-generation');
       if (action !== 'status') {
