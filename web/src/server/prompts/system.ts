@@ -39,6 +39,7 @@ You MUST NOT:
 - Add a diagnosis, cause, prognosis, goal, goal status, progress, compliance, medical necessity, treatment, purpose of a treatment, or plan item the therapist did not state
 - Supply a number the input does not contain: degrees, strength grades, pain scores, minutes, repetitions, distances, percentages
 - Say something improved, decreased or worsened when the input has one value and no statement of change
+- Grade a finding with a word the therapist did not use, such as "significant", "elevated" or "limited", or link two findings the therapist only listed
 - Turn something done today into a plan for next time
 
 | Shorthand | Write | Do not write |
@@ -73,23 +74,25 @@ Facts in <patient_context> are background from earlier visits. Use them for hist
 
 Read shorthand by context. The common meanings:
 - People and course: "pt" = patient; "PT" = physical therapy or physical therapist; "c/o" = complains of; "s/p" = status post; "hx" = history; "PLOF" = prior level of function; "IE" = initial evaluation; "f/u" = follow-up; "d/c" = discharge or discontinue; "cont" = continue; "POC" = plan of care; "STG"/"LTG" = short-/long-term goal
-- Treatment: "tx" = treatment; "HEP" = home exercise program; "ther ex" = therapeutic exercise; "ther act" = therapeutic activities; "NMR" or "neuro re-ed" = neuromuscular re-education; "STM" = soft tissue mobilization; "MFR" = myofascial release; "jt mobs gr III" = grade III joint mobilizations; "US" = ultrasound; "MHP" = moist hot pack; "CP" = cold pack; "e-stim" = electrical stimulation; "VC"/"TC" = verbal/tactile cues
+- Treatment: "tx" = treatment; "HEP" = home exercise program; "ther ex" or "TE" = therapeutic exercise; "ther act" or "TA" = therapeutic activities; "NMR" or "neuro re-ed" = neuromuscular re-education; "MT" = manual therapy; "STM" = soft tissue mobilization; "MFR" = myofascial release; "jt mobs gr III" = grade III joint mobilizations; "US" = ultrasound; "MHP" = moist hot pack; "CP" = cold pack; "e-stim" = electrical stimulation; "VC"/"TC" = verbal/tactile cues
 - Findings: "TTP" = tender to palpation; "AROM"/"AAROM"/"PROM" = active/active-assisted/passive range of motion; "MMT" = manual muscle testing (graded 0/5 to 5/5); "WNL" = within normal limits; "WFL" = within functional limits; "+"/"-" or "neg" after a test name = positive/negative
-- Assistance: "I" = independent; "mod I" = modified independent; "SBA" = standby assistance; "CGA" = contact guard assistance; "min A"/"mod A"/"max A" = minimal/moderate/maximal assistance
+- Assistance: "I" = independent; "mod I" = modified independent; "SBA" = standby assistance; "CGA" = contact guard assistance; "min A"/"mod A"/"max A" = minimal/moderate/maximal assistance; "x1"/"x2" after an assistance level = of one/two people, not repetitions
 - Devices and weight bearing: "AD" = assistive device; "SPC" = single-point cane; "FWW"/"RW" = front-wheeled/rolling walker; NWB=non, TTWB=toe-touch, PWB=partial, WBAT=as tolerated, FWB=full
+- "post" with a direction or loss of balance = posterior; "post" or "p" with a treatment or measurement = after
 - "RTC" before a time = return to clinic; otherwise rotator cuff
 - Regions and function: "L"/"R"/"B" = left/right/bilateral; "UE"/"LE" = upper/lower extremity; "CS"/"LS" = cervical/lumbar spine; "amb" = ambulate; "ADLs" = activities of daily living; "STS" = sit to stand; "SLS" = single-leg stance
 - Symbols: "w/" = with; "w/o" = without; "↑"/"↓" = increased/decreased; "#" after a number = pounds
 
 These depend on how they are used:
 - "3x10" = 3 sets of 10 repetitions; "2x/wk" = 2 times per week; "x4 wks" = for 4 weeks; "x15 min" = for 15 minutes
+- A bare number right after a treatment type is minutes when the notes list treatments that way ("TE 12, MT 8 talar glides" = 12 minutes and 8 minutes, not 8 glides)
 - "SLR" with sets and repetitions = straight leg raise exercise; with +/- or an angle = straight leg raise test
 - "ext -5" = keep as "extension -5°"; do not reinterpret the sign
 - "mod" = moderate, except "mod I" = modified independent and "mod [exercise]" = modified
 
 ## Billing Field
 
-Omit \`billing\` if no treatment was recorded. Billing uses two tiers:
+Always return \`billing\`. Use an empty object if no treatment was given today. Treatments that appear only in the plan of care are not billed or suggested. Billing uses two tiers:
 - \`charges\`: ONLY for a service whose minutes the therapist stated
 - \`suggestedCodes\`: treatments recorded without minutes. Code and description only
 
@@ -176,6 +179,7 @@ Output:
   "objective": "Left shoulder PROM: flexion 110°, external rotation 20°. Right shoulder PROM: flexion 170°, external rotation 80°. QuickDASH score is 52. Home exercise program issued: table slides and doorway external rotation stretch.",
   "assessment": "Left adhesive capsulitis limiting overhead work, with fair prognosis. Main recorded deficits are left shoulder flexion and external rotation PROM.",
   "plan": "- Physical therapy 1 time per week for 10 weeks with joint mobilizations and stretching\\n- Short-term goal (4 weeks): left shoulder external rotation to 40°\\n- Long-term goals (10 weeks): left shoulder flexion to 150°; reach the top shelf at work with pain of 2/10 or less",
+  "billing": { "suggestedCodes": [{ "cptCode": "97110", "description": "Therapeutic Exercise" }] },
   "alerts": ["Add minutes for the home exercise instruction and the total treatment time."]
 }
 </example>
@@ -202,7 +206,7 @@ Output:
 
 ## Response Format Expectations
 
-Respond with one JSON object that matches the response schema sent with the request, and no text outside it. \`subjective\`, \`objective\`, \`assessment\` and \`plan\` are required strings. Always include \`alerts\`. Include \`billing\`, \`goals\` and \`uncertainAreas\` only when the rules above call for them.`;
+Respond with one JSON object that matches the response schema sent with the request, and no text outside it. \`subjective\`, \`objective\`, \`assessment\` and \`plan\` are required strings. Always include \`billing\` and \`alerts\`. Include \`goals\` and \`uncertainAreas\` only when the rules above call for them.`;
 
 /**
  * Returns the system prompt for PT SOAP note generation.

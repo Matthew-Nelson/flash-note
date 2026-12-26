@@ -25,7 +25,7 @@ SET prompt_instructions = $PROMPT$What the therapist measured, observed and did,
 1. Tests and measures: range of motion, strength, special tests, palpation, gait, balance, functional tests, outcome measures. If the input gives an earlier value for the same measure, put it beside today's value
 2. Treatment provided today: each treatment as the therapist named it, with the body area, technique, grade, sets, repetitions, resistance, minutes and equipment they recorded
 3. Skilled input: cues, assistance, corrections, and education, including any home exercise program given today and how the patient performed it
-4. Response during or after treatment
+4. Response during or after treatment, including "tolerated well" if recorded
 
 State findings without interpreting them. Treatments named only as part of the plan of care were not provided today and belong in Plan.$PROMPT$
 WHERE id = '00000000-0000-0000-0000-000000000012';

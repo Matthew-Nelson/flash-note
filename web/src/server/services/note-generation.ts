@@ -266,7 +266,7 @@ export async function generateNote(
     sections.map((s) => ({ title: s.title, content: s.content })),
   );
 
-  const { billing, alerts: billingAlerts } = countBillingUnits(result.note.billing);
+  const { billing, alerts: billingAlerts } = countBillingUnits(result.note.billing, input.quickNotes);
   const alerts = [...(result.note.alerts ?? []), ...billingAlerts];
   // The model sometimes returns an empty goals object, which would show an empty panel.
   const { goals } = result.note;

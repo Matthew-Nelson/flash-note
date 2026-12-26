@@ -244,9 +244,10 @@ export function getPTNoteJsonSchema(): Record<string, unknown> {
   // draft-07 matches what zod-to-json-schema emitted before the Zod 4
   // migration; reused sub-schemas are inlined by default, so no $ref/$defs.
   const schema = z.toJSONSchema(PTNoteOutputSchema, { target: 'draft-07' });
-  // Asked for as an optional field, alerts were often skipped when the note had
-  // gaps. The Zod schema stays optional so a response without them is not lost.
-  return { ...schema, required: [...(schema.required ?? []), 'alerts'] };
+  // As optional fields these were often skipped, even with gaps in the note or
+  // recorded minutes. The Zod schema keeps them optional so a response without
+  // them is not lost.
+  return { ...schema, required: [...(schema.required ?? []), 'billing', 'alerts'] };
 }
 
 /**

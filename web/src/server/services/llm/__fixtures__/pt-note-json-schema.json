@@ -197,6 +197,7 @@
     "objective",
     "assessment",
     "plan",
+    "billing",
     "alerts"
   ],
   "additionalProperties": false
