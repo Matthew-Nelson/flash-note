@@ -84,7 +84,7 @@ test.describe('Note generation', () => {
   test('keeps edits after cancelling discard and saving from mobile review', async ({ page }) => {
     await signInNewUser(page, { label: 'mobile-review' });
     await page.setViewportSize({ width: 390, height: 700 });
-    const original = 'Pt reports L knee pain after stairs';
+    const original = 'Pt reports L knee pain after stairs\nHEP 3x/wk, no swelling';
     await page.goto('/dashboard/notes/new');
     await page.getByLabel('Visit date').fill('2024-02-29');
     await fill(page.getByLabel('Session Notes'), original);
@@ -105,6 +105,13 @@ test.describe('Note generation', () => {
     await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
     await expect(page.getByText('Visit 2/29/2024').first()).toBeVisible();
     await expect(page.getByText('Reassess next visit.', { exact: true })).toBeVisible();
+
+    const savedShorthand = page.getByRole('main').locator('details > p');
+    await expect(savedShorthand).toBeHidden();
+    await page.getByText('Original session notes').click();
+    await expect(savedShorthand).toBeVisible();
+    // Submitting a form turns \n into \r\n.
+    expect((await savedShorthand.innerText()).replaceAll('\r\n', '\n')).toBe(original);
   });
 
   test('generates a SOAP note and counts it toward monthly usage', async ({ page }) => {
