@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 
+import { config } from '@/server/db/config';
 import { getSession } from '@/server/lib/get-session';
 import { findTemplateWithUserStyle } from '@/server/dal';
 import { Card, CardContent } from '@/components/ui';
@@ -56,10 +57,12 @@ export default async function SettingsPage() {
                     )}
                   </p>
                 </div>
-                <div>
-                  <span className="block text-sm text-fn-text-secondary mb-1">Subscription</span>
-                  <p className="text-fn-text-primary capitalize">{session.subscriptionStatus}</p>
-                </div>
+                {!config.PILOT_MODE && (
+                  <div>
+                    <span className="block text-sm text-fn-text-secondary mb-1">Subscription</span>
+                    <p className="text-fn-text-primary capitalize">{session.subscriptionStatus}</p>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

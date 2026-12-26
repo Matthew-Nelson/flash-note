@@ -1,8 +1,22 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Footer } from './Footer';
 
+const mockConfig = vi.hoisted(() => ({ PILOT_MODE: false }));
+vi.mock('@/server/db/config', () => ({ config: mockConfig }));
+
 describe('Footer', () => {
+  afterEach(() => {
+    mockConfig.PILOT_MODE = false;
+  });
+
+  it('omits the pricing column in pilot mode', () => {
+    mockConfig.PILOT_MODE = true;
+    render(<Footer />);
+    expect(screen.queryByRole('link', { name: 'Pricing' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Product')).not.toBeInTheDocument();
+  });
+
   it('renders company name "FlashNote"', () => {
     render(<Footer />);
     // The footer heading (not a link)

@@ -1,11 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import PrivacyPolicyPage from './page';
 
+const mockConfig = vi.hoisted(() => ({ PILOT_MODE: false }));
+vi.mock('@/server/db/config', () => ({ config: mockConfig }));
+
 // Mock MarketingNav
 vi.mock('@/components/MarketingNav', () => ({
-  MarketingNav: ({ showDashboardLink }: { showDashboardLink?: boolean }) => (
-    <nav data-testid="marketing-nav" data-show-dashboard={showDashboardLink ?? false} />
+  MarketingNav: ({ showDashboardLink, showPricing }: { showDashboardLink?: boolean; showPricing?: boolean }) => (
+    <nav data-testid="marketing-nav" data-show-dashboard={showDashboardLink ?? false} data-show-pricing={showPricing} />
   ),
 }));
 
@@ -15,6 +18,16 @@ vi.mock('@/components/Footer', () => ({
 }));
 
 describe('PrivacyPolicyPage', () => {
+  afterEach(() => {
+    mockConfig.PILOT_MODE = false;
+  });
+
+  it.each([false, true])('shows the pricing link only outside pilot mode (pilot=%s)', (pilotMode) => {
+    mockConfig.PILOT_MODE = pilotMode;
+    render(<PrivacyPolicyPage />);
+    expect(screen.getByTestId('marketing-nav')).toHaveAttribute('data-show-pricing', String(!pilotMode));
+  });
+
   it('renders MarketingNav component', () => {
     render(<PrivacyPolicyPage />);
     expect(screen.getByTestId('marketing-nav')).toBeInTheDocument();

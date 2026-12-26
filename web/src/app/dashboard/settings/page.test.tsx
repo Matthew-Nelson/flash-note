@@ -5,6 +5,9 @@ import SettingsPage from './page';
 import type { SessionData } from '@/server/types';
 import { createMockSession } from '@/test/factories/session-factory';
 
+const mockConfig = vi.hoisted(() => ({ PILOT_MODE: false }));
+vi.mock('@/server/db/config', () => ({ config: mockConfig }));
+
 // Mock getSession
 const mockGetSession = vi.fn<() => Promise<SessionData | null>>();
 vi.mock('@/server/lib/get-session', () => ({
@@ -73,6 +76,15 @@ describe('SettingsPage', () => {
         },
       ],
     });
+  });
+
+  it.each([false, true])('shows subscription status only outside pilot mode (pilot=%s)', async (pilotMode) => {
+    mockConfig.PILOT_MODE = pilotMode;
+    mockGetSession.mockResolvedValue(createMockSession({ subscriptionStatus: 'trialing' }));
+    render(await SettingsPage());
+    expect(screen.queryAllByText('Subscription')).toHaveLength(pilotMode ? 0 : 1);
+    expect(screen.queryAllByText('trialing')).toHaveLength(pilotMode ? 0 : 1);
+    mockConfig.PILOT_MODE = false;
   });
 
   it('renders NoteStylePreferencesSection (Plan 04-03)', async () => {
