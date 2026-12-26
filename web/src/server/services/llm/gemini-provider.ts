@@ -187,6 +187,8 @@ export class GeminiProvider extends BaseLLMProvider {
           },
           contents: [
             {
+              // Vertex AI rejects a turn without a role. The direct Gemini API allows it.
+              role: 'user',
               parts: [{ text: userPrompt }],
             },
           ],
