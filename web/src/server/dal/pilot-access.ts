@@ -9,13 +9,14 @@ import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
 
 /** Called in the registration transaction after locking the single-use invite. */
-export async function redeemPilotAccess(client: pg.PoolClient, inviteId: string, userId: string): Promise<void> {
-  const result = await client.query(
+export async function redeemPilotAccess(client: pg.PoolClient, inviteId: string, userId: string): Promise<'pt' | 'recruiter'> {
+  const { rows: [grant] } = await client.query<{ tester_role: 'pt' | 'recruiter' }>(
     `UPDATE pilot_access SET user_id = $2, expires_at = NOW() + INTERVAL '7 days'
-     WHERE invite_code_id = $1 AND user_id IS NULL`,
+     WHERE invite_code_id = $1 AND user_id IS NULL RETURNING tester_role`,
     [inviteId, userId],
   );
-  if (result.rowCount !== 1) throw new Error('Pilot access could not be activated');
+  if (!grant) throw new Error('Pilot access could not be activated');
+  return grant.tester_role;
 }
 
 /** Operator-only. Call from a process authorized to administer the database. */

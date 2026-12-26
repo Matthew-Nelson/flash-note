@@ -1,13 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
 
+const mockConfig = vi.hoisted((): Record<string, string | undefined> => ({
+  RESEND_API_KEY: 'test-api-key',
+  WEB_URL: 'https://app.flashnote.test',
+  EMAIL_FROM_NAME: 'FlashNote',
+  EMAIL_FROM_ADDRESS: 'noreply@flashnote.test',
+}));
+
 // Mock config with RESEND_API_KEY set (production-like)
 vi.mock('@/server/db/config', () => ({
-  config: {
-    RESEND_API_KEY: 'test-api-key',
-    WEB_URL: 'https://app.flashnote.test',
-    EMAIL_FROM_NAME: 'FlashNote',
-    EMAIL_FROM_ADDRESS: 'noreply@flashnote.test',
-  },
+  config: mockConfig,
   isDevelopment: false,
   isTest: false,
 }));
@@ -22,7 +24,7 @@ vi.mock('resend', () => ({
   },
 }));
 
-import { sendVerificationEmail, sendPasswordResetEmail } from './email';
+import { sendPilotInviteRedeemedEmail, sendVerificationEmail, sendPasswordResetEmail } from './email';
 
 describe('email service', () => {
   describe('sendVerificationEmail', () => {
@@ -63,6 +65,26 @@ describe('email service', () => {
       expect(call.subject).toContain('Reset your FlashNote password');
       expect(call.html).toContain('reset-token-456');
       expect(call.html).toContain('15 minutes');
+    });
+  });
+
+  describe('sendPilotInviteRedeemedEmail', () => {
+    it('sends the operator the role and user ID', async () => {
+      mockConfig.PILOT_ALERT_EMAIL = 'operator@example.test';
+      mockSend.mockResolvedValueOnce({ error: null });
+
+      await sendPilotInviteRedeemedEmail('pt', 'user-id-1');
+
+      const call = mockSend.mock.calls[0][0] as Record<string, string>;
+      expect(call.to).toBe('operator@example.test');
+      expect(call.text).toContain('A pt pilot invite was redeemed.');
+      expect(call.text).toContain('user-id-1');
+    });
+
+    it('sends nothing when no operator address is set', async () => {
+      delete mockConfig.PILOT_ALERT_EMAIL;
+      await sendPilotInviteRedeemedEmail('pt', 'user-id-1');
+      expect(mockSend).not.toHaveBeenCalled();
     });
   });
 

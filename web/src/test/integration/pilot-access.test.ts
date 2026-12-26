@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TestDbHandle } from '@/test/db-harness';
 
-vi.mock('@/server/services/email', () => ({ sendVerificationEmail: vi.fn() }));
+vi.mock('@/server/services/email', () => ({ sendPilotInviteRedeemedEmail: vi.fn(), sendVerificationEmail: vi.fn() }));
 
 describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', () => {
   let database: TestDbHandle;

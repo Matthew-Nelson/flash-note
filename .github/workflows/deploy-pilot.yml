@@ -30,6 +30,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PILOT_DEPLOY_ENABLED: ${{ vars.PILOT_DEPLOY_ENABLED }}
+          # A secret, not a variable: variables are printed in this public repo's logs.
+          ALERT_EMAIL: ${{ secrets.PILOT_ALERT_EMAIL }}
         run: |
           [[ "$PILOT_DEPLOY_ENABLED" == true ]] || { echo "Pilot deployment is disabled"; exit 1; }
           for workflow in ci.yml e2e.yml; do
@@ -37,7 +39,7 @@ jobs:
               --workflow "$workflow" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
             [[ -n "$run_id" ]] || { echo "Missing successful $workflow run for $GITHUB_SHA. Docs-only commits skip it: dispatch $workflow on main, then retry."; exit 1; }
           done
-          : "${PROJECT:?}" "${REGION:?}" "${RUNTIME_ACCOUNT:?}" "${MIGRATION_ACCOUNT:?}" "${EMAIL_FROM_ADDRESS:?}"
+          : "${PROJECT:?}" "${REGION:?}" "${RUNTIME_ACCOUNT:?}" "${MIGRATION_ACCOUNT:?}" "${EMAIL_FROM_ADDRESS:?}" "${ALERT_EMAIL:?}"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,6 +76,7 @@ jobs:
 
       - name: Deploy and check Cloud Run
         env:
+          ALERT_EMAIL: ${{ secrets.PILOT_ALERT_EMAIL }}
           IMAGE: ${{ steps.image.outputs.reference }}
         run: |
           project_number=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
@@ -83,7 +86,7 @@ jobs:
           gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
             --image "$IMAGE" --service-account "$RUNTIME_ACCOUNT" \
             --ingress all --allow-unauthenticated --cpu-throttling --min-instances 0 --max-instances 1 --memory 1Gi \
-            --set-env-vars "WEB_URL=$web_url,DEPLOY_VERSION=$GITHUB_SHA,TRUSTED_PROXY_COUNT=0,REGISTRATION_MODE=invite,PILOT_MODE=true,GEMINI_USE_ADC=true,GEMINI_API_URL=$gemini_url,EMAIL_FROM_ADDRESS=$EMAIL_FROM_ADDRESS" \
+            --set-env-vars "WEB_URL=$web_url,DEPLOY_VERSION=$GITHUB_SHA,TRUSTED_PROXY_COUNT=0,REGISTRATION_MODE=invite,PILOT_MODE=true,GEMINI_USE_ADC=true,GEMINI_API_URL=$gemini_url,EMAIL_FROM_ADDRESS=$EMAIL_FROM_ADDRESS,PILOT_ALERT_EMAIL=$ALERT_EMAIL" \
             --set-secrets "DATABASE_URL=neon-pooled-url:latest,UPSTASH_REDIS_REST_URL=upstash-redis-rest-url:latest,UPSTASH_REDIS_REST_TOKEN=upstash-redis-rest-token:latest,RESEND_API_KEY=resend-api-key:latest" \
             --quiet
           curl --fail --silent --show-error --max-time 30 "$web_url/api/health" |

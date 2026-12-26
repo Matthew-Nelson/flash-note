@@ -69,7 +69,7 @@ Records:
 - [ ] Avoid deploying while a tester is working. An open tab keeps the old version, a submit from it may fail, and refreshing loses unsaved shorthand.
 - [ ] Add a pre-deploy check that sends the app's real prompt to Vertex AI. The mocked tests did not catch #143.
 - [ ] Verify a sending domain in Resend and update `PILOT_EMAIL_FROM_ADDRESS`. Until then, mail reaches only the Resend account's own address.
-- [ ] Decide whether to email the operator when an invite is redeemed. Redemptions are audited, but nothing sends an alert.
+- [ ] Set the `PILOT_ALERT_EMAIL` secret in the GitHub `pilot` environment, then confirm that redeeming an invite sends the operator an email. Deploys fail without the secret.
 - [x] The operator CLI exits with an error when an ID or email matches nothing.
 - [x] Google Cloud budgets exist for the pilot project: $2 total, $1 for Cloud Run, and $1 for Vertex AI, with alerts at 50%, 80%, and 100% (2026-12-26). They send alerts and do not stop spending; the generation limits and the operator `pause` do that.
 - [ ] Remove the leftover `example.com` test account and its records, or accept keeping it. It has no pilot grant, so it cannot sign in.
