@@ -212,6 +212,7 @@ export async function updateProfile(formData: FormData) {
 }
 ```
 
+- Note, patient and style-preference actions call `guardAction` (`web/src/server/lib/action-guard.ts`) before any data access and return its refusal unchanged
 - Validate with Zod before any DB access
 - Read and validate the session cookie via the DAL
 - Return a discriminated union — `{ success: true, data: T }` or `{ success: false, error: string }` where `error` is an error code, not a raw message (Rule 2 still applies)
@@ -264,6 +265,7 @@ ID fields use `z.guid()`, never `z.uuid()`. The seeded default SOAP template and
 Standard error codes:
 - `unauthenticated` - No valid session
 - `session_expired` - Session timed out or was revoked
+- `email_not_verified` - Signed in, but the email address is not verified yet
 - `invalid_credentials` - Wrong email/password
 - `trial_expired` - Free trial ended
 - `subscription_required` - Payment needed

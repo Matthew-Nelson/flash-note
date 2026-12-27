@@ -34,12 +34,10 @@ import {
 import { getPoolClient } from '@/server/db';
 import { config } from '@/server/db/config';
 import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
-import { isFictionalOnlyUnconfirmed } from '@/server/lib/fictional-only';
-import { getSession } from '@/server/lib/get-session';
+import { guardAction } from '@/server/lib/action-guard';
 import { logger } from '@/server/lib/logger';
 import { getRequestContext } from '@/server/lib/request-context';
 import {
-  apiRateLimit,
   checkRateLimit,
   rateLimitKey,
   generateRateLimit,
@@ -88,20 +86,10 @@ export async function generateNoteAction(
 
   const { noteType, quickNotes, patientContext, modality, duration, templateId, patientId } = parsed.data;
 
-  // 2. Auth check
-  const session = await getSession();
-  if (!session) {
-    return { success: false, error: 'unauthenticated' };
-  }
-
-  // 3. Email verification
-  if (!session.emailVerified) {
-    return { success: false, error: 'email_not_verified' };
-  }
-
-  if (await isFictionalOnlyUnconfirmed(session, 'note_generation')) {
-    return { success: false, error: 'fictional_only_unconfirmed' };
-  }
+  // 2–3. Access checks. No bucket: this action's limit has to follow the subscription check
+  const guard = await guardAction({ resource: 'note_generation', rateLimitBucket: null });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   // Get request context early — needed for audit logging and rate limiting
   const context = await getRequestContext();
@@ -348,13 +336,9 @@ function parseJsonField(
 export async function saveNoteAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `save-note:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'note', rateLimitBucket: 'save-note' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const raw = Object.fromEntries(formData) as Record<string, unknown>;
   try {
@@ -481,13 +465,9 @@ export async function saveNoteAction(
 export async function updateNoteSectionsAction(
   formData: FormData,
 ): Promise<ActionResult<{ note: ClinicalNote }>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `update-note:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'note', rateLimitBucket: 'update-note' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const raw = Object.fromEntries(formData) as Record<string, unknown>;
   try {
@@ -611,16 +591,12 @@ export async function updateNoteSectionsAction(
 export async function archiveNoteAction(
   noteId: string,
 ): Promise<ActionResult<void>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
+  const guard = await guardAction({ resource: 'note', rateLimitBucket: 'archive-note' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const parsedId = noteIdSchema.safeParse(noteId);
   if (!parsedId.success) return { success: false, error: 'validation_error' };
-
-  const rate = await checkRateLimit(apiRateLimit, `archive-note:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
 
   const ctx = await getRequestContext();
   try {
@@ -656,11 +632,9 @@ export async function archiveNoteAction(
 }
 
 export async function loadRecentWork(): Promise<ActionResult<Awaited<ReturnType<typeof findRecentWork>>>> {
-  const session = await getSession();
-  if (!session?.emailVerified) return { success: false, error: 'unauthenticated' };
-  const { userId } = session;
-  const rate = await checkRateLimit(apiRateLimit, `recent:${userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'note', rateLimitBucket: 'recent' });
+  if (!guard.success) return guard;
+  const { userId } = guard.data;
 
   const data = await findRecentWork(userId);
   const { ipAddress, userAgent } = await getRequestContext();
@@ -687,14 +661,11 @@ export async function loadRecentWork(): Promise<ActionResult<Awaited<ReturnType<
 export async function searchNoteList(
   form: FormData,
 ): Promise<ActionResult<ListSearchPage<NoteListItem>>> {
+  const guard = await guardAction({ resource: 'note', rateLimitBucket: 'search-notes' });
+  if (!guard.success) return guard;
+  const { userId } = guard.data;
   const parsed = noteListSearchSchema.safeParse(form instanceof FormData ? Object.fromEntries(form) : null);
   if (!parsed.success) return { success: false, error: 'validation_error' };
-  const session = await getSession();
-  if (!session?.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
-  const { userId } = session;
-  const rate = await checkRateLimit(apiRateLimit, `search-notes:${userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
 
   const { query, page, noteType, patientId } = parsed.data;
   try {

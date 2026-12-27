@@ -12,6 +12,7 @@
 export const PATIENT_ERROR_MESSAGES: Record<string, string> = {
   unauthenticated: 'Please sign in to continue.',
   session_expired: 'Your session has expired. Please sign in again.',
+  email_not_verified: 'Please verify your email to continue.',
   fictional_only_unconfirmed:
     'Please confirm that you’ll use fictional patients first. Open the dashboard in a new tab to do that, then try again here.',
   validation_error: 'Please check the highlighted fields and try again.',

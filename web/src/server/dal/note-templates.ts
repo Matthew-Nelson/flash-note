@@ -3,6 +3,7 @@ import 'server-only';
 import type pg from 'pg';
 
 import { db } from '@/server/db';
+import { scopeWhereClause } from '@/server/dal/scope';
 import type {
   NoteTemplate,
   NoteTemplateSection,
@@ -103,18 +104,13 @@ export async function findBuiltinTemplates(): Promise<NoteTemplateWithSections[]
 export async function findTemplatesByScope(
   scope: QueryScope
 ): Promise<NoteTemplate[]> {
-  const scopeClause =
-    scope.type === 'user'
-      ? `user_id = $1`
-      : `organization_id = $1`;
-  const scopeValue =
-    scope.type === 'user' ? scope.userId : scope.organizationId;
+  const { sql: scopeSql, params } = scopeWhereClause(scope, 1);
 
   const result = await db.query<NoteTemplateRow>(
     `SELECT ${TEMPLATE_COLUMNS} FROM note_templates
-     WHERE archived_at IS NULL AND (is_builtin = TRUE OR ${scopeClause})
+     WHERE archived_at IS NULL AND (is_builtin = TRUE OR ${scopeSql})
      ORDER BY is_builtin DESC, name`,
-    [scopeValue]
+    params
   );
   return result.rows.map((r) => rowToTemplate(r));
 }
