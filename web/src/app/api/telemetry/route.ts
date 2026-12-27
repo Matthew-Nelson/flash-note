@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 
 import { logger } from '@/server/lib/logger';
+import { getEdgeClientIp } from '@/server/lib/edge-client-ip';
 import { createRequestLogger } from '@/server/lib/request-logger';
 import { telemetryRateLimit, checkRateLimit } from '@/server/lib/rate-limit';
 import { config } from '@/server/db/config';
@@ -49,9 +50,13 @@ function toLoggablePath(url: string | undefined): string | undefined {
  * Extract client IP from x-forwarded-for, using TRUSTED_PROXY_COUNT
  * to skip trusted proxy hops from the right.
  *
- * Consistent with request-context.ts IP extraction pattern.
+ * Consistent with request-context.ts IP extraction pattern. An IP vouched for
+ * by our own edge proxy takes precedence (see edge-client-ip.ts).
  */
 function extractIp(request: NextRequest): string {
+  const edgeIp = getEdgeClientIp(request.headers);
+  if (edgeIp) return edgeIp;
+
   const forwarded = request.headers.get('x-forwarded-for');
   if (!forwarded) return 'unknown';
 

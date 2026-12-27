@@ -14,7 +14,7 @@ vi.mock('next/headers', () => ({
 }));
 
 // Start with the load-balanced configuration (TRUSTED_PROXY_COUNT=1).
-const mockConfig = { TRUSTED_PROXY_COUNT: 1 };
+const mockConfig = { TRUSTED_PROXY_COUNT: 1, EDGE_SECRETS: [] as string[] };
 
 vi.mock('@/server/db/config', () => ({
   config: mockConfig,
@@ -25,6 +25,32 @@ const { getRequestContext } = await import('./request-context');
 describe('getRequestContext', () => {
   beforeEach(() => {
     mockConfig.TRUSTED_PROXY_COUNT = 1;
+    mockConfig.EDGE_SECRETS = [];
+  });
+
+  describe('edge proxy', () => {
+    const secret = 'edge-secret-0123456789abcdef-0123456789';
+
+    function arriveThroughEdge(presented: string) {
+      mockConfig.TRUSTED_PROXY_COUNT = 0;
+      mockConfig.EDGE_SECRETS = [secret];
+      const sent: Record<string, string> = {
+        'x-forwarded-for': '203.0.113.9, 198.51.100.7',
+        'x-edge-client-ip': '203.0.113.9',
+        'x-edge-secret': presented,
+      };
+      mockGet.mockImplementation((name) => sent[name] ?? null);
+    }
+
+    it('records the visitor, not the proxy, when the secret matches', async () => {
+      arriveThroughEdge(secret);
+      expect((await getRequestContext()).ipAddress).toBe('203.0.113.9');
+    });
+
+    it('records the connecting address when the secret is wrong', async () => {
+      arriveThroughEdge('guessed-secret-0123456789abcdef-01234567');
+      expect((await getRequestContext()).ipAddress).toBe('198.51.100.7');
+    });
   });
 
   it('uses the Cloud Run peer address for the direct pilot service', async () => {

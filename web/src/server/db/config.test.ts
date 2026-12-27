@@ -455,6 +455,47 @@ describe('Server Config', () => {
     });
   });
 
+  describe('EDGE_SECRETS', () => {
+    const current = 'current-edge-secret-0123456789abcdef';
+    const next = 'next-edge-secret-0123456789abcdefghi';
+
+    beforeEach(() => {
+      env.DATABASE_URL = 'postgres://localhost:5432/flashnote';
+      env.NODE_ENV = 'test';
+      env.USE_MOCK_AI = 'true';
+    });
+
+    it.each([
+      ['unset', undefined, []],
+      ['empty', '', []],
+      ['one secret', current, [current]],
+      ['two secrets for a rotation', `${current}, ${next}`, [current, next]],
+    ])('parses %s', async (_label, value, expected) => {
+      if (value === undefined) delete env.EDGE_SECRETS;
+      else env.EDGE_SECRETS = value;
+
+      expect((await import('./config')).config.EDGE_SECRETS).toEqual(expected);
+    });
+
+    it.each([
+      ['a short secret', 'too-short'],
+      ['a short second secret', `${current},too-short`],
+      ['three secrets', `${current},${next},${current}`],
+    ])('rejects %s without printing it', async (_label, value) => {
+      env.EDGE_SECRETS = value;
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      await expect(import('./config')).rejects.toThrow('process.exit called');
+      const printed = JSON.stringify(consoleError.mock.calls);
+      expect(printed).toContain('EDGE_SECRETS');
+      expect(printed).not.toContain('too-short');
+      expect(printed).not.toContain(current);
+    });
+  });
+
   // `next build` imports server modules in production mode, but Cloud Run
   // supplies secrets only at deploy, so the build environment has none.
   describe('next build phase', () => {

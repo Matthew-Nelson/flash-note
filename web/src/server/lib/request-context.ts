@@ -3,6 +3,7 @@ import 'server-only';
 import { headers } from 'next/headers';
 
 import { config } from '@/server/db/config';
+import { getEdgeClientIp } from './edge-client-ip';
 import { sanitizeIpAddress } from './request-utils';
 import type { SessionContext } from '@/server/types';
 
@@ -20,6 +21,8 @@ import type { SessionContext } from '@/server/types';
  *
  * When fewer entries arrive than expected, the index is clamped to the first
  * available entry.
+ *
+ * An IP vouched for by our own edge proxy takes precedence (see edge-client-ip.ts).
  */
 export async function getRequestContext(): Promise<SessionContext> {
   const headerStore = await headers();
@@ -38,7 +41,7 @@ export async function getRequestContext(): Promise<SessionContext> {
     rawIp = headerStore.get('x-real-ip') ?? undefined;
   }
 
-  const ipAddress = sanitizeIpAddress(rawIp) ?? undefined;
+  const ipAddress = getEdgeClientIp(headerStore) ?? sanitizeIpAddress(rawIp) ?? undefined;
   const userAgent = headerStore.get('user-agent') ?? undefined;
 
   return { ipAddress, userAgent };

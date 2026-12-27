@@ -57,6 +57,14 @@ const baseSchema = z.object({
   // The default of 1 is for deployments with a separate Google load balancer.
   TRUSTED_PROXY_COUNT: z.coerce.number().int().min(0).max(10).default(1),
 
+  // Secrets shared with the edge proxy, comma-separated. A request carrying one
+  // may state the visitor's IP. Two are allowed so a rotation needs no downtime.
+  EDGE_SECRETS: z
+    .string()
+    .default('')
+    .transform((value) => value.split(',').map((secret) => secret.trim()).filter(Boolean))
+    .pipe(z.array(z.string().min(32)).max(2)),
+
   // LLM provider configuration
   LLM_PROVIDER: z.enum(['gemini']).default('gemini'),
   GEMINI_API_KEY: z.string().min(1).optional(),
