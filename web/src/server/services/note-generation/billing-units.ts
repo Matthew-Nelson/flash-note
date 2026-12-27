@@ -8,7 +8,7 @@ const TIMED_CODES = new Set(['97110', '97112', '97116', '97140', '97530', '97535
 /** Eight hours: more than one visit's timed treatment. */
 const MAX_SUMMED_MINUTES = 480;
 
-/** Matching uses whole hundredths of a minute: in floating point, 12.4 + 2.6 is not exactly 15. */
+/** Matching uses whole hundredths of a minute: in floating point, 15 - 12.4 - 2.6 is not 0. */
 const toHundredths = (minutes: number) => Math.round(minutes * 100);
 
 /**
