@@ -10,9 +10,12 @@ import { LIST_PAGE_SIZE } from '@/lib/search-limits';
 import { toNoteListItem } from '@/lib/utils/list-items';
 import type { NoteType } from '@/lib/types';
 import { TopBar } from '@/components/TopBar';
-import { Button } from '@/components/ui';
+import { AnnounceLoading, ListLoadingStatus } from '@/components/ListLoadingStatus';
 import { NoteListTable, NoteListTableSkeleton } from '@/components/notes/NoteListTable';
 import { SearchNotes } from '@/components/notes/SearchNotes';
+
+const PAGER_LINK_CLASSES =
+  'btn-secondary inline-flex min-h-[44px] items-center justify-center px-3 py-1.5 text-sm';
 
 interface Props {
   // Next.js resolves a repeated param (?page=1&page=2) to string[], so this mirrors
@@ -44,28 +47,37 @@ export default async function NotesPage({ searchParams }: Props) {
     <>
       <TopBar title="Notes" />
       <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6">
-        <SearchNotes
-          // New on every server render: a click on the sidebar link for this list
-          // keeps the URL, and must still clear a search. Searching and paging
-          // through results don't render the page, so they never remount this.
-          key={crypto.randomUUID()}
-          noteType={noteType}
-          patientId={patientId}
-          toolbar={
-            <Link href="/dashboard/notes/new" className="btn-primary mb-4 px-4 py-2.5 text-sm">
-              New note
-            </Link>
-          }
-        >
-          <Suspense fallback={<NoteListTableSkeleton />}>
-            <NotesTable
-              userId={session.userId}
-              patientId={patientId}
-              noteType={noteType}
-              page={page}
-            />
-          </Suspense>
-        </SearchNotes>
+        <ListLoadingStatus>
+          <SearchNotes
+            // New on every server render: a click on the sidebar link for this list
+            // keeps the URL, and must still clear a search. Searching and paging
+            // through results don't render the page, so they never remount this.
+            key={crypto.randomUUID()}
+            noteType={noteType}
+            patientId={patientId}
+            toolbar={
+              <Link href="/dashboard/notes/new" className="btn-primary mb-4 px-4 py-2.5 text-sm">
+                New note
+              </Link>
+            }
+          >
+            <Suspense
+              fallback={
+                <>
+                  <AnnounceLoading message="Loading notes" />
+                  <NoteListTableSkeleton />
+                </>
+              }
+            >
+              <NotesTable
+                userId={session.userId}
+                patientId={patientId}
+                noteType={noteType}
+                page={page}
+              />
+            </Suspense>
+          </SearchNotes>
+        </ListLoadingStatus>
       </main>
     </>
   );
@@ -135,17 +147,13 @@ export async function NotesTable({ userId, patientId, noteType, page }: NotesTab
           </p>
           <div className="flex gap-2">
             {page > 1 && (
-              <Link href={pageHref(page - 1)}>
-                <Button variant="secondary" size="sm">
-                  Previous
-                </Button>
+              <Link href={pageHref(page - 1)} className={PAGER_LINK_CLASSES}>
+                Previous
               </Link>
             )}
             {page < totalPages && (
-              <Link href={pageHref(page + 1)}>
-                <Button variant="secondary" size="sm">
-                  Next
-                </Button>
+              <Link href={pageHref(page + 1)} className={PAGER_LINK_CLASSES}>
+                Next
               </Link>
             )}
           </div>

@@ -8,8 +8,14 @@ import { listPageParamsSchema } from '@/lib/schemas';
 import { LIST_PAGE_SIZE } from '@/lib/search-limits';
 import { toPatientListItem } from '@/lib/utils/list-items';
 import { TopBar } from '@/components/TopBar';
+import { AnnounceLoading, ListLoadingStatus } from '@/components/ListLoadingStatus';
 import { PatientListTable, PatientListTableSkeleton } from '@/components/patients/PatientListTable';
 import { SearchPatients } from '@/components/patients/SearchPatients';
+
+const PAGER_CLASSES =
+  'inline-flex items-center justify-center min-h-[44px] px-4 rounded-fn-base border border-fn-border text-fn-base';
+const PAGER_LINK_CLASSES = `${PAGER_CLASSES} hover:bg-fn-bg-secondary cursor-pointer`;
+const PAGER_DISABLED_CLASSES = `${PAGER_CLASSES} opacity-50 cursor-not-allowed`;
 
 interface PatientsPageProps {
   // Next.js resolves a repeated param (?page=1&page=2) to string[]; the schema
@@ -27,21 +33,30 @@ export default async function PatientsPage({ searchParams }: PatientsPageProps) 
     <>
       <TopBar title="Patients" />
       <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6">
-        <SearchPatients
-          // New on every server render: a click on the sidebar link for this list
-          // keeps the URL, and must still clear a search. Searching and paging
-          // through results don't render the page, so they never remount this.
-          key={crypto.randomUUID()}
-          toolbar={
-            <Link href="/dashboard/patients/new" className="btn-primary mb-4 px-4 py-2.5 text-sm">
-              Add patient
-            </Link>
-          }
-        >
-          <Suspense fallback={<PatientListTableSkeleton />}>
-            <PatientsTable userId={session.userId} page={page} />
-          </Suspense>
-        </SearchPatients>
+        <ListLoadingStatus>
+          <SearchPatients
+            // New on every server render: a click on the sidebar link for this list
+            // keeps the URL, and must still clear a search. Searching and paging
+            // through results don't render the page, so they never remount this.
+            key={crypto.randomUUID()}
+            toolbar={
+              <Link href="/dashboard/patients/new" className="btn-primary mb-4 px-4 py-2.5 text-sm">
+                Add patient
+              </Link>
+            }
+          >
+            <Suspense
+              fallback={
+                <>
+                  <AnnounceLoading message="Loading patients" />
+                  <PatientListTableSkeleton />
+                </>
+              }
+            >
+              <PatientsTable userId={session.userId} page={page} />
+            </Suspense>
+          </SearchPatients>
+        </ListLoadingStatus>
       </main>
     </>
   );
@@ -83,37 +98,33 @@ export async function PatientsTable({ userId, page }: PatientsTableProps) {
           aria-label="Pagination"
           className="mt-6 flex items-center justify-between"
         >
-          <Link
-            href={{
-              pathname: '/dashboard/patients',
-              query: hasPrev ? { page: page - 1 } : undefined,
-            }}
-            aria-disabled={!hasPrev}
-            className={`inline-flex items-center justify-center min-h-[44px] px-4 rounded-fn-base border border-fn-border text-fn-base ${
-              hasPrev
-                ? 'hover:bg-fn-bg-secondary cursor-pointer'
-                : 'opacity-50 cursor-not-allowed pointer-events-none'
-            }`}
-          >
-            Previous
-          </Link>
+          {hasPrev ? (
+            <Link
+              href={{ pathname: '/dashboard/patients', query: { page: page - 1 } }}
+              className={PAGER_LINK_CLASSES}
+            >
+              Previous
+            </Link>
+          ) : (
+            <span aria-disabled="true" className={PAGER_DISABLED_CLASSES}>
+              Previous
+            </span>
+          )}
           <span className="text-fn-xs text-fn-text-secondary">
             Page {page} of {totalPages}
           </span>
-          <Link
-            href={{
-              pathname: '/dashboard/patients',
-              query: hasNext ? { page: page + 1 } : undefined,
-            }}
-            aria-disabled={!hasNext}
-            className={`inline-flex items-center justify-center min-h-[44px] px-4 rounded-fn-base border border-fn-border text-fn-base ${
-              hasNext
-                ? 'hover:bg-fn-bg-secondary cursor-pointer'
-                : 'opacity-50 cursor-not-allowed pointer-events-none'
-            }`}
-          >
-            Next
-          </Link>
+          {hasNext ? (
+            <Link
+              href={{ pathname: '/dashboard/patients', query: { page: page + 1 } }}
+              className={PAGER_LINK_CLASSES}
+            >
+              Next
+            </Link>
+          ) : (
+            <span aria-disabled="true" className={PAGER_DISABLED_CLASSES}>
+              Next
+            </span>
+          )}
         </nav>
       )}
     </>
