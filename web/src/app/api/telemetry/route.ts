@@ -50,7 +50,8 @@ function toLoggablePath(url: string | undefined): string | undefined {
  * Extract client IP from x-forwarded-for, using TRUSTED_PROXY_COUNT
  * to skip trusted proxy hops from the right.
  *
- * Consistent with request-context.ts IP extraction pattern.
+ * Consistent with request-context.ts IP extraction pattern. An IP vouched for
+ * by our own edge proxy takes precedence (see edge-client-ip.ts).
  */
 function extractIp(request: NextRequest): string {
   const edgeIp = getEdgeClientIp(request.headers);
