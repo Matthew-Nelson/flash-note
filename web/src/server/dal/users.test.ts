@@ -564,7 +564,7 @@ describe('User Queries', () => {
   describe('recordFailedLoginAttempt', () => {
     it('SQL CASE WHEN contains correct lockout thresholds (structural guard)', async () => {
       // This test verifies the SQL text contains the expected threshold values.
-      // It does NOT test SQL execution — that requires a real PostgreSQL integration test.
+      // It does NOT test SQL execution — account-lockout.test.ts does.
       // Purpose: catch accidental edits to the CASE WHEN expression that would break lockout.
       mockDbQuery.mockResolvedValueOnce({ rows: [{ failed_login_attempts: 1, locked_until: null }] });
 
@@ -576,8 +576,10 @@ describe('User Queries', () => {
       expect(query).toContain("WHEN failed_login_attempts + 1 >= 5 THEN NOW() + INTERVAL '15 minutes'");
       expect(query).toContain("WHEN failed_login_attempts + 1 >= 10 THEN NOW() + INTERVAL '60 minutes'");
       expect(query).toContain("WHEN failed_login_attempts + 1 >= 15 THEN NOW() + INTERVAL '1440 minutes'");
-      expect(query).toContain('WHEN failed_login_attempts + 1 >= 20 THEN NULL');
-      // Still a structural guard only: real CASE evaluation needs a DB integration test.
+      // No step may clear locked_until: that was the old permanent lock.
+      expect(query).not.toContain('THEN NULL');
+      expect(query).toContain('AND (locked_until IS NULL OR locked_until <= NOW())');
+      // Structural guard only: account-lockout.test.ts runs this against PostgreSQL.
     });
   });
 });
