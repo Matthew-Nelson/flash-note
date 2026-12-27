@@ -13,7 +13,7 @@ function ResetPasswordContent() {
   const token = searchParams.get('token');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [status, setStatus] = useState<'validating' | 'ready' | 'submitting' | 'success' | 'invalid'>(
+  const [status, setStatus] = useState<'validating' | 'ready' | 'submitting' | 'success' | 'invalid' | 'unchecked'>(
     () => (token ? 'validating' : 'invalid')
   );
   const [errors, setErrors] = useState<string[]>([]);
@@ -24,6 +24,12 @@ function ResetPasswordContent() {
       const result = await validateResetTokenAction(resetToken);
       if (result.success && result.data?.valid) {
         setStatus('ready');
+      } else if (!result.success && result.error === 'rate_limit_exceeded') {
+        setStatus('unchecked');
+        setErrors(['Too many attempts. Please open your reset link again later.']);
+      } else if (!result.success && result.error === 'service_unavailable') {
+        setStatus('unchecked');
+        setErrors(['Password reset is temporarily unavailable. Please open your reset link again in a few minutes.']);
       } else {
         setStatus('invalid');
       }
@@ -81,6 +87,9 @@ function ResetPasswordContent() {
           case 'rate_limit_exceeded':
             setErrors(['Too many attempts. Please try again later.']);
             break;
+          case 'service_unavailable':
+            setErrors(['Password reset is temporarily unavailable. Please try again in a few minutes.']);
+            break;
           default:
             setErrors(['Failed to reset password. The link may have expired.']);
         }
@@ -128,6 +137,14 @@ function ResetPasswordContent() {
             </Link>
           </div>
         </div>
+      </AuthLayout>
+    );
+  }
+
+  if (status === 'unchecked') {
+    return (
+      <AuthLayout title="Create a new password">
+        <Alert variant="error">{errors[0]}</Alert>
       </AuthLayout>
     );
   }

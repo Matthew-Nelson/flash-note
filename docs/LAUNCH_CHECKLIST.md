@@ -62,7 +62,7 @@ On dispatch, the workflow checks both CI runs for the release commit before buil
 
 Sessions do not carry over from the `run.app` address, so testers sign in again. That address keeps working.
 
-To replace the secret, set `edge-secrets` to `old,new` and run Deploy Pilot, change the Worker's `EDGE_SECRET` to the new one, then set `edge-secrets` to the new one alone and deploy again.
+To replace the secret, set `edge-secrets` to `old,new` and run Deploy Pilot, change the Worker's `EDGE_SECRET` to the new one, then set `edge-secrets` to the new one alone and deploy again. If the secrets stop matching at any point, visitors arriving through the Worker share a few IP buckets, so the login limits can block all of them.
 
 To go back to `run.app`, set `web_url` in the workflow to the service URL and run Deploy Pilot, then point the links in `site/public/index.html` back to it. The Worker keeps forwarding until you delete it in Cloudflare. Deleting it stops pilot traffic through Cloudflare, and breaks links in emails already sent with the new address.
 

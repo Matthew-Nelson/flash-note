@@ -212,6 +212,32 @@ describe('ResetPasswordPage', () => {
     });
   });
 
+  it('should not blame the link when the reset is refused with service_unavailable', async () => {
+    const user = userEvent.setup();
+    render(<ResetPasswordPage />);
+    mockResetPasswordAction.mockResolvedValueOnce({ success: false, error: 'service_unavailable' });
+
+    await user.type(await screen.findByLabelText('New password'), 'Password1');
+    await user.type(screen.getByLabelText('Confirm new password'), 'Password1');
+    await user.click(screen.getByRole('button', { name: 'Reset password' }));
+
+    expect(await screen.findByText('Password reset is temporarily unavailable. Please try again in a few minutes.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['service_unavailable', 'Password reset is temporarily unavailable. Please open your reset link again in a few minutes.'],
+    ['rate_limit_exceeded', 'Too many attempts. Please open your reset link again later.'],
+  ])('should not call the link invalid when checking it returns %s', async (error, message) => {
+    mockValidateResetTokenAction.mockReset();
+    mockValidateResetTokenAction.mockResolvedValueOnce({ success: false, error });
+
+    render(<ResetPasswordPage />);
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByText('Invalid or Expired Link')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+  });
+
   it('should show curated error on unexpected exception', async () => {
     const user = userEvent.setup();
     render(<ResetPasswordPage />);

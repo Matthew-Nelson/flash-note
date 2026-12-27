@@ -16,11 +16,13 @@ import {
 } from '@/lib/schemas/auth';
 import { getSession } from '@/server/lib/get-session';
 import { getRequestContext } from '@/server/lib/request-context';
+import { ipNetwork } from '@/server/lib/request-utils';
 import { setSessionCookie, clearSessionCookie } from '@/server/lib/session-cookie';
 import {
   apiRateLimit,
   checkRateLimit,
   rateLimitKey,
+  loginIpRateLimit,
   loginRateLimit,
   registerRateLimit,
   verificationCompleteRateLimit,
@@ -29,6 +31,7 @@ import {
   passwordResetCompleteRateLimit,
   passwordResetValidateRateLimit,
   inviteCodeValidateRateLimit,
+  type RateLimitResult,
 } from '@/server/lib/rate-limit';
 import { config } from '@/server/db/config';
 import { login, register, completePasswordReset, confirmFictionalOnly, verifyEmail } from '@/server/services/auth';
@@ -43,6 +46,11 @@ import { logger } from '@/server/lib/logger';
 import { AuditAction } from '@/server/types';
 import type { ActionResult } from '@/lib/types/actions';
 
+/** Refusal for a denied rate limit check, so an outage is not reported to the user as too many attempts. */
+function rateLimitRefusal(result: RateLimitResult): { success: false; error: string } {
+  return { success: false, error: result.unavailable ? 'service_unavailable' : 'rate_limit_exceeded' };
+}
+
 // --- Actions ---
 
 export async function loginAction(formData: FormData): Promise<ActionResult<{ user: SanitizedUser; emailVerificationRequired: boolean }>> {
@@ -55,10 +63,19 @@ export async function loginAction(formData: FormData): Promise<ActionResult<{ us
   const { email, password } = parsed.data;
   const context = await getRequestContext();
 
+  const ip = context.ipAddress ?? 'unknown';
+
   // Rate limit by IP:email (normalize to prevent case-variant bypass)
-  const rl = await checkRateLimit(loginRateLimit, rateLimitKey(context.ipAddress ?? 'unknown', email.toLowerCase().trim()));
+  const rl = await checkRateLimit(loginRateLimit, rateLimitKey(ip, email.toLowerCase().trim()));
   if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
+    return rateLimitRefusal(rl);
+  }
+
+  // Then by IP alone, which stops one IP trying a password on many accounts. Second, so that
+  // retries on one blocked account do not use up the attempts of everyone sharing the IP.
+  const ipRl = await checkRateLimit(loginIpRateLimit, ipNetwork(ip));
+  if (!ipRl.success) {
+    return rateLimitRefusal(ipRl);
   }
 
   const result = await login(email, password, context);
@@ -99,9 +116,9 @@ export async function registerAction(formData: FormData): Promise<ActionResult<{
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(registerRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(registerRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
+    return rateLimitRefusal(rl);
   }
 
   // Registration gating
@@ -209,9 +226,9 @@ export async function requestPasswordResetAction(formData: FormData): Promise<Ac
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(passwordResetRequestRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(passwordResetRequestRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
+    return rateLimitRefusal(rl);
   }
 
   // Anti-enumeration: always return success regardless of whether user exists
@@ -252,9 +269,9 @@ export async function resetPasswordAction(formData: FormData): Promise<ActionRes
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(passwordResetCompleteRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(passwordResetCompleteRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
+    return rateLimitRefusal(rl);
   }
 
   const result = await completePasswordReset(token, password, context);
@@ -286,9 +303,9 @@ export async function verifyEmailAction(formData: FormData): Promise<ActionResul
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(verificationCompleteRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(verificationCompleteRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
+    return rateLimitRefusal(rl);
   }
 
   const userId = await verifyEmail(token);
@@ -340,9 +357,9 @@ export async function resendVerificationAction(formData: FormData): Promise<Acti
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(verificationResendRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(verificationResendRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
+    return rateLimitRefusal(rl);
   }
 
   // Anti-enumeration: always return success
@@ -381,9 +398,9 @@ export async function validateResetTokenAction(token: string): Promise<ActionRes
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(passwordResetValidateRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(passwordResetValidateRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
+    return rateLimitRefusal(rl);
   }
 
   const valid = await isTokenValid(parsed.data.token, 'password_reset');
@@ -401,9 +418,9 @@ export async function validateInviteCodeAction(formData: FormData): Promise<Acti
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(inviteCodeValidateRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(inviteCodeValidateRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
+    return rateLimitRefusal(rl);
   }
 
   // Only validate codes when registration is in invite mode

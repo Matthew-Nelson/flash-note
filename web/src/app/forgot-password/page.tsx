@@ -38,6 +38,11 @@ export default function ForgotPasswordPage() {
             setStatus('error');
             setErrors(['Too many attempts. Please try again later.']);
             break;
+          case 'service_unavailable':
+            // Refused before any account lookup, so saying so reveals nothing about the email
+            setStatus('error');
+            setErrors(['Password reset is temporarily unavailable. Please try again in a few minutes.']);
+            break;
           default:
             // Anti-enumeration: show success even on server errors to avoid
             // revealing whether the action actually failed vs email not found

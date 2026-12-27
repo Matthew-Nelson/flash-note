@@ -38,6 +38,11 @@ export default function ResendVerificationPage() {
             setStatus('error');
             setErrors(['Too many attempts. Please try again later.']);
             break;
+          case 'service_unavailable':
+            // Refused before any account lookup, so saying so reveals nothing about the email
+            setStatus('error');
+            setErrors(['Email verification is temporarily unavailable. Please try again in a few minutes.']);
+            break;
           default:
             // Anti-enumeration: show success even on unexpected errors
             setStatus('success');

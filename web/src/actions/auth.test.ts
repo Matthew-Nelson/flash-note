@@ -80,6 +80,7 @@ vi.mock('@/server/lib/rate-limit', () => ({
   checkRateLimit: vi.fn(() => Promise.resolve({ success: true, limit: 0, remaining: 0, reset: 0 })),
   rateLimitKey: (ip: string, id?: string) => id ? `${ip}:${id}` : ip,
   apiRateLimit: null,
+  loginIpRateLimit: null,
   loginRateLimit: null,
   registerRateLimit: null,
   verificationCompleteRateLimit: null,

@@ -142,6 +142,19 @@ describe('LoginPage', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it('shows curated error for service_unavailable', async () => {
+    vi.mocked(loginAction).mockResolvedValueOnce({ success: false, error: 'service_unavailable' });
+    const user = userEvent.setup();
+    render(<LoginPage />);
+
+    await user.type(screen.getByLabelText('Email address'), 'test@example.com');
+    await user.type(screen.getByLabelText('Password'), 'Password1');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByText('Sign in is temporarily unavailable. Please try again in a few minutes.')).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it('shows generic error for unknown error codes and never renders the raw server message', async () => {
     // Rule 2: a server string that is not a known code must not reach the UI
     const rawServerMessage = 'Database connection refused at db-internal:5432';
