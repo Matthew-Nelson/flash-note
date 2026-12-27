@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TestDbHandle } from '@/test/db-harness';
 
-type StripeStatus = 'active' | 'trialing' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete';
+type StripeStatus = 'active' | 'trialing' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete' | 'incomplete_expired';
 
 // Stripe's own record of each subscription, which can be ahead of the event being delivered.
 const stripe = vi.hoisted(() => ({
@@ -110,6 +110,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
 
   it.each(['active', 'trialing', 'past_due', 'unpaid'])('blocks a second checkout while %s', async (status) => {
     await store(oldSub, status);
+    stripe.statuses.set(oldSub, status);
     await expect(checkout()).rejects.toBeInstanceOf(billing.SubscriptionExistsError);
   });
 
@@ -177,6 +178,57 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
     await invoice('invoice.payment_failed', newSub);
     await updated(newSub, 'past_due');
     expect(await stored()).toEqual({ id: newSub, status: 'active' });
+  });
+
+  it.each(['past_due', 'unpaid'])('does not give access when invoice.paid arrives while Stripe reports %s', async (status) => {
+    await store(newSub, 'past_due');
+    stripe.statuses.set(newSub, status);
+    await invoice('invoice.paid', newSub);
+    expect(await stored()).toEqual({ id: newSub, status });
+  });
+
+  describe.each([
+    ['a trial user', null, 'trialing'],
+    ['a returning customer', 'old', 'canceled'],
+  ])('when the first payment of %s is incomplete at checkout', (_name, previous, status) => {
+    beforeEach(async () => {
+      await store(previous && oldSub, status);
+      stripe.statuses.set(newSub, 'incomplete');
+      await checkoutCompleted(newSub);
+    });
+
+    it('gives no access and blocks a second checkout while payment is pending', async () => {
+      expect(await stored()).toEqual({ id: newSub, status: 'unpaid' });
+      await expect(checkout()).rejects.toBeInstanceOf(billing.SubscriptionExistsError);
+    });
+
+    it.each<[string, () => Promise<void>]>([
+      ['subscription.updated', () => updated(newSub, 'active')],
+      ['invoice.paid', () => invoice('invoice.paid', newSub)],
+    ])('gives access when %s reports the payment', async (_event, deliver) => {
+      stripe.statuses.set(newSub, 'active');
+      await deliver();
+      expect(await stored()).toEqual({ id: newSub, status: 'active' });
+    });
+
+    it('allows a new checkout after the payment expires, and a late event cannot revive it', async () => {
+      stripe.statuses.set(newSub, 'incomplete_expired');
+      await updated(newSub, 'incomplete_expired');
+      expect(await stored()).toEqual({ id: newSub, status: 'canceled' });
+      await invoice('invoice.paid', newSub);
+      expect(await stored()).toEqual({ id: newSub, status: 'canceled' });
+      await expect(checkout()).resolves.toBeTruthy();
+    });
+
+    it('allows a new checkout after the payment expires even if no event arrives', async () => {
+      stripe.statuses.set(newSub, 'incomplete_expired');
+      await expect(checkout()).resolves.toBeTruthy();
+
+      const retrySub = `sub_retry_${randomUUID()}`;
+      stripe.statuses.set(retrySub, 'active');
+      await checkoutCompleted(retrySub);
+      expect(await stored()).toEqual({ id: retrySub, status: 'active' });
+    });
   });
 
   it('applies events for the stored subscription', async () => {

@@ -16,6 +16,7 @@ import {
 } from '@/server/dal/webhooks';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
+import type { SubscriptionStatus } from '@/server/types';
 
 // ---------------------------------------------------------------------------
 // Typed billing errors — use instanceof in callers, never string matching
@@ -53,6 +54,34 @@ export class BillingError extends Error {
     super(message);
     this.name = 'BillingError';
     this.code = code;
+  }
+}
+
+/**
+ * Map Stripe's status to the one we store. Only 'active' gives access, so anything
+ * unrecognized is stored as 'unpaid': no access, but a later event can restore it.
+ */
+function toStoredStatus(subscription: Stripe.Subscription): SubscriptionStatus {
+  switch (subscription.status) {
+    // A Stripe trial counts as active. Our own 'trialing' is the signup trial, which
+    // ends at trial_ends_at and may already be over.
+    case 'active':
+    case 'trialing':
+      return 'active';
+    case 'past_due':
+      return 'past_due';
+    // Not paid for yet, but still able to become active in Stripe.
+    case 'incomplete':
+    case 'paused':
+    case 'unpaid':
+      return 'unpaid';
+    // Ended for good, so the customer needs a new checkout.
+    case 'canceled':
+    case 'incomplete_expired':
+      return 'canceled';
+    default:
+      logger.error({ source: 'billing_webhook', errorType: 'unknown_subscription_status', subscriptionId: subscription.id, status: subscription.status }, 'Unknown Stripe subscription status received');
+      return 'unpaid';
   }
 }
 
@@ -115,7 +144,12 @@ class BillingService {
     // subscriptions for users in 'past_due' or 'unpaid' states who already
     // have a billing relationship with Stripe. A canceled subscription has ended
     // in Stripe and cannot be resumed, so a new checkout is the only way back.
-    if (user.subscriptionId && user.subscriptionStatus !== 'canceled') throw new SubscriptionExistsError();
+    if (user.subscriptionId && user.subscriptionStatus !== 'canceled') {
+      // Confirm with Stripe before refusing: if the event that ended the subscription
+      // never reached us, the customer would otherwise be blocked for good.
+      const subscription = await this.stripe.subscriptions.retrieve(user.subscriptionId);
+      if (toStoredStatus(subscription) !== 'canceled') throw new SubscriptionExistsError();
+    }
 
     // Reuse existing Stripe customer to avoid orphaned Customer records
     const customerParam: { customer: string } | { customer_email: string } =
@@ -263,8 +297,8 @@ class BillingService {
 
     // Events that arrived before this one were ignored because the ID was not
     // stored yet, so ask Stripe whether the subscription has since ended or lapsed.
-    const { status } = await this.stripe.subscriptions.retrieve(subscriptionId);
-    if (status === 'canceled' || status === 'incomplete_expired') {
+    const status = toStoredStatus(await this.stripe.subscriptions.retrieve(subscriptionId));
+    if (status === 'canceled') {
       this.logIgnoredEvent('checkout.session.completed', userId, subscriptionId);
       return;
     }
@@ -273,7 +307,7 @@ class BillingService {
       userId,
       customerId,
       subscriptionId,
-      status === 'past_due' || status === 'unpaid' ? status : 'active'
+      status
     );
     if (!applied) {
       // Error level: this can be a payment from someone whose account no longer exists.
@@ -304,22 +338,8 @@ class BillingService {
 
     // Stripe does not deliver events in order, so an older event could lock out a
     // customer who has since paid. Use the current status, not the event's.
-    const { status } = await this.stripe.subscriptions.retrieve(subscription.id);
-
-    // Validate Stripe status against known application statuses.
-    // Stripe can send statuses (e.g., 'incomplete', 'incomplete_expired', 'paused')
-    // that our schema doesn't support. Skip unknown statuses with error logging.
-    const validStatuses = new Set(['trialing', 'active', 'canceled', 'past_due', 'unpaid']);
-    if (!validStatuses.has(status)) {
-      logger.error({ source: 'billing_webhook', errorType: 'unknown_subscription_status', subscriptionId: subscription.id, status }, 'Unknown Stripe subscription status received');
-      return;
-    }
-
-    const applied = await updateSubscriptionStatus(
-      userId,
-      subscription.id,
-      status as 'trialing' | 'active' | 'canceled' | 'past_due' | 'unpaid'
-    );
+    const current = await this.stripe.subscriptions.retrieve(subscription.id);
+    const applied = await updateSubscriptionStatus(userId, subscription.id, toStoredStatus(current));
     if (!applied) this.logIgnoredEvent('customer.subscription.updated', userId, subscription.id);
   }
 
@@ -413,14 +433,16 @@ class BillingService {
       return;
     }
 
-    const applied = await updateSubscriptionStatus(userId, subscription.id, 'active');
+    // One paid invoice does not mean the subscription is paid up: another can be open.
+    const status = toStoredStatus(subscription);
+    const applied = await updateSubscriptionStatus(userId, subscription.id, status);
     if (!applied) {
       this.logIgnoredEvent('invoice.paid', userId, subscription.id);
       return;
     }
 
     // Log successful renewal (not initial payment, which is handled by checkout.session.completed)
-    if (invoice.billing_reason === 'subscription_cycle') {
+    if (status === 'active' && invoice.billing_reason === 'subscription_cycle') {
       // Fire-and-forget — auditService.log swallows errors internally (never rejects).
       void auditService.log({
         userId,
@@ -449,9 +471,8 @@ class BillingService {
     );
     if (!userId) return;
 
-    // A late event can describe a payment that has since succeeded.
-    const isPaidUp = subscription.status === 'active' || subscription.status === 'trialing';
-    const applied = !isPaidUp && await updateSubscriptionStatus(userId, subscription.id, 'past_due');
+    // Not always 'past_due': a late event can describe a payment that has since succeeded.
+    const applied = await updateSubscriptionStatus(userId, subscription.id, toStoredStatus(subscription));
     if (!applied) this.logIgnoredEvent('invoice.payment_failed', userId, subscription.id);
 
     // Recorded even when the status stays the same: the payment itself did fail.

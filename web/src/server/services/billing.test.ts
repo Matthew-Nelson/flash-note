@@ -289,6 +289,27 @@ describe('BillingService', () => {
       expect(mockStripeCheckoutCreate).not.toHaveBeenCalled();
     });
 
+    it.each(['canceled', 'incomplete_expired'])('allows checkout when Stripe reports the stored subscription as %s', async (status) => {
+      mockFindUserById.mockResolvedValue(makeUser({ subscriptionStatus: 'unpaid', subscriptionId: 'sub_old' }));
+      mockStripeSubscriptionsRetrieve.mockResolvedValue(makeSubscription({ id: 'sub_old', status }));
+      mockStripeCheckoutCreate.mockResolvedValueOnce({ url: 'https://checkout.stripe.com/session123' });
+
+      await expect(
+        billingService.createCheckoutSession('user-123', 'test@example.com', 'price_monthly')
+      ).resolves.toBe('https://checkout.stripe.com/session123');
+      expect(mockStripeSubscriptionsRetrieve).toHaveBeenCalledWith('sub_old');
+    });
+
+    it('does not start a checkout when Stripe cannot confirm that the stored subscription ended', async () => {
+      mockFindUserById.mockResolvedValue(makeUser({ subscriptionStatus: 'unpaid', subscriptionId: 'sub_old' }));
+      mockStripeSubscriptionsRetrieve.mockRejectedValue(new Error('Stripe unavailable'));
+
+      await expect(
+        billingService.createCheckoutSession('user-123', 'test@example.com', 'price_monthly')
+      ).rejects.toThrow('Stripe unavailable');
+      expect(mockStripeCheckoutCreate).not.toHaveBeenCalled();
+    });
+
     it('throws BillingError when Stripe returns no URL', async () => {
       mockStripeCheckoutCreate.mockResolvedValueOnce({ url: null });
 
@@ -484,9 +505,7 @@ describe('BillingService', () => {
       const invoice = makeInvoice({ billing_reason: 'subscription_cycle' });
       const event = makeEvent('invoice.paid', invoice);
       mockStripeWebhooksConstructEvent.mockReturnValue(event);
-      mockStripeSubscriptionsRetrieve.mockResolvedValue(
-        makeSubscription({ status: 'past_due' })
-      );
+      mockStripeSubscriptionsRetrieve.mockResolvedValue(makeSubscription());
       mockFindUserById.mockResolvedValue(makeUser({ subscriptionId: 'sub-123', subscriptionStatus: 'past_due' }));
       mockUpdateSubscriptionStatus.mockResolvedValue(true);
 
@@ -795,8 +814,8 @@ describe('BillingService', () => {
 
       await billingService.handleWebhook(Buffer.from('{}'), 'sig');
 
+      expect(mockUpdateSubscriptionStatus).toHaveBeenCalledWith(TEST_USER_ID, 'sub-123', 'active');
       expectIgnored('invoice.payment_failed');
-      expect(mockUpdateSubscriptionStatus).not.toHaveBeenCalled();
       expect(mockAuditLog).toHaveBeenCalledWith(expect.objectContaining({ action: 'PAYMENT_FAILED' }));
     });
 
@@ -847,40 +866,81 @@ describe('BillingService', () => {
   });
 
   // -------------------------------------------------------------------------
-  // handleSubscriptionUpdate
+  // Stripe status mapping
   // -------------------------------------------------------------------------
 
-  describe('handleSubscriptionUpdate', () => {
-    it('updates status for valid statuses', async () => {
-      for (const status of ['trialing', 'active', 'canceled', 'past_due', 'unpaid']) {
-        mockUpdateSubscriptionStatus.mockResolvedValue(true);
+  describe('stored status for each Stripe status', () => {
+    const mapping: [string, string][] = [
+      ['active', 'active'],
+      ['trialing', 'active'],
+      ['past_due', 'past_due'],
+      ['unpaid', 'unpaid'],
+      ['incomplete', 'unpaid'],
+      ['paused', 'unpaid'],
+      ['a_status_added_later', 'unpaid'],
+      ['canceled', 'canceled'],
+      ['incomplete_expired', 'canceled'],
+    ];
 
-        const subscription = makeSubscription({ status });
-        const event = makeEvent('customer.subscription.updated', subscription);
-        mockStripeSubscriptionsRetrieve.mockResolvedValue(subscription);
-        mockStripeWebhooksConstructEvent.mockReturnValue(event);
-
-        await billingService.handleWebhook(Buffer.from('{}'), 'sig');
-
-        expect(mockUpdateSubscriptionStatus).toHaveBeenLastCalledWith(TEST_USER_ID, 'sub-123', status);
-      }
-    });
-
-    it('skips unknown Stripe statuses and logs error', async () => {
-      const subscription = makeSubscription({ status: 'paused' });
-      const event = makeEvent('customer.subscription.updated', subscription);
+    it.each(mapping)('subscription.updated stores %s as %s', async (status, expected) => {
+      const subscription = makeSubscription({ status });
+      mockStripeWebhooksConstructEvent.mockReturnValue(makeEvent('customer.subscription.updated', subscription));
       mockStripeSubscriptionsRetrieve.mockResolvedValue(subscription);
-      mockStripeWebhooksConstructEvent.mockReturnValue(event);
+      mockUpdateSubscriptionStatus.mockResolvedValue(true);
 
       await billingService.handleWebhook(Buffer.from('{}'), 'sig');
 
-      expect(mockUpdateSubscriptionStatus).not.toHaveBeenCalled();
+      expect(mockUpdateSubscriptionStatus).toHaveBeenCalledWith(TEST_USER_ID, 'sub-123', expected);
+    });
+
+    it.each(mapping.filter(([, expected]) => expected !== 'canceled'))(
+      'checkout.session.completed stores %s as %s', async (status, expected) => {
+        mockStripeWebhooksConstructEvent.mockReturnValue(makeEvent('checkout.session.completed', {
+          id: 'cs_123', customer: 'cus_123', subscription: 'sub-123', metadata: { userId: TEST_USER_ID },
+        }));
+        mockStripeSubscriptionsRetrieve.mockResolvedValue(makeSubscription({ status }));
+        mockUpdateUserSubscription.mockResolvedValue(true);
+
+        await billingService.handleWebhook(Buffer.from('{}'), 'sig');
+
+        expect(mockUpdateUserSubscription).toHaveBeenCalledWith(TEST_USER_ID, 'cus_123', 'sub-123', expected);
+      }
+    );
+
+    it('logs an error for a status it does not know', async () => {
+      const subscription = makeSubscription({ status: 'a_status_added_later' });
+      mockStripeWebhooksConstructEvent.mockReturnValue(makeEvent('customer.subscription.updated', subscription));
+      mockStripeSubscriptionsRetrieve.mockResolvedValue(subscription);
+      mockUpdateSubscriptionStatus.mockResolvedValue(true);
+
+      await billingService.handleWebhook(Buffer.from('{}'), 'sig');
+
       expect(mockLogger.error).toHaveBeenCalledWith(
         expect.objectContaining({ source: 'billing_webhook', errorType: 'unknown_subscription_status' }),
         expect.stringContaining('Unknown Stripe subscription status')
       );
     });
 
+    it.each(['past_due', 'unpaid'])('invoice.paid does not give access or audit a renewal while Stripe reports %s', async (status) => {
+      mockStripeWebhooksConstructEvent.mockReturnValue(
+        makeEvent('invoice.paid', makeInvoice({ billing_reason: 'subscription_cycle' }))
+      );
+      mockStripeSubscriptionsRetrieve.mockResolvedValue(makeSubscription({ status }));
+      mockFindUserById.mockResolvedValue(makeUser({ subscriptionId: 'sub-123', subscriptionStatus: 'past_due' }));
+      mockUpdateSubscriptionStatus.mockResolvedValue(true);
+
+      await billingService.handleWebhook(Buffer.from('{}'), 'sig');
+
+      expect(mockUpdateSubscriptionStatus).toHaveBeenCalledWith(TEST_USER_ID, 'sub-123', status);
+      expect(mockAuditLog).not.toHaveBeenCalled();
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // handleSubscriptionUpdate
+  // -------------------------------------------------------------------------
+
+  describe('handleSubscriptionUpdate', () => {
     it('skips when userId missing', async () => {
       const subscription = makeSubscription({ metadata: {} });
       const event = makeEvent('customer.subscription.updated', subscription);
