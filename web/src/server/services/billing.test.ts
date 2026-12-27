@@ -47,9 +47,15 @@ const mockLogger = vi.hoisted(() => ({
   child: vi.fn(),
 }));
 
+// The service is built once, at import, so a mock's calls would be reset before the tests run.
+const stripeClientOptions = vi.hoisted((): unknown[] => []);
+
 // Mock Stripe — must use a class to work with `new Stripe()`
 vi.mock('stripe', () => ({
   default: class MockStripe {
+    constructor(_key: string, options: unknown) {
+      stripeClientOptions.push(options);
+    }
     checkout = { sessions: { create: mockStripeCheckoutCreate } };
     billingPortal = { sessions: { create: mockStripeBillingPortalCreate } };
     webhooks = { constructEvent: mockStripeWebhooksConstructEvent };
@@ -160,6 +166,10 @@ describe('getBillingService', () => {
   it('returns the same instance on every call (lazy singleton)', () => {
     expect(getBillingService()).toBe(billingService);
     expect(getBillingService()).toBe(getBillingService());
+  });
+
+  it('limits how long a Stripe request can go without an answer to 10 seconds', () => {
+    expect(stripeClientOptions).toEqual([expect.objectContaining({ timeout: 10_000 })]);
   });
 });
 
