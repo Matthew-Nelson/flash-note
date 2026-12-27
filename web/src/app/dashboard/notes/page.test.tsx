@@ -50,8 +50,10 @@ vi.mock('@/components/notes/NoteRow', () => ({
 }));
 
 vi.mock('@/components/notes/SearchNotes', () => ({
-  SearchNotes: ({ initialQuery }: { initialQuery: string }) => (
-    <div data-testid="search-notes" data-query={initialQuery} />
+  SearchNotes: ({ toolbar, noteType, patientId }: {
+    toolbar: React.ReactNode; noteType?: string; patientId?: string;
+  }) => (
+    <div data-testid="search-notes" data-note-type={noteType} data-patient-id={patientId}>{toolbar}</div>
   ),
 }));
 
@@ -130,17 +132,11 @@ describe('NotesPage', () => {
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content');
   });
 
-  it('seeds SearchNotes with the ?q= param', async () => {
+  // Regression: Next.js resolves a repeated param to string[]. The proxy strips
+  // ?q= from old links; if one still arrives it must not search or be echoed.
+  it('ignores a q param, tolerates repeated params, and gives the filters to search', async () => {
     mockGetSession.mockResolvedValue(createMockSession());
-    render(await NotesPage({ searchParams: makeSearchParams({ q: '  knee  ' }) }));
-    expect(screen.getByTestId('search-notes')).toHaveAttribute('data-query', 'knee');
-  });
-
-  // Regression: Next.js resolves ?q=a&q=b to string[]; sp.q.trim() threw a
-  // TypeError and dropped the whole route into the error boundary.
-  it('renders instead of throwing when params repeat in the URL', async () => {
-    mockGetSession.mockResolvedValue(createMockSession());
-    render(
+    const { container } = render(
       await NotesPage({
         searchParams: makeSearchParams({
           q: ['knee', 'shoulder'],
@@ -150,7 +146,10 @@ describe('NotesPage', () => {
         }),
       }),
     );
-    expect(screen.getByTestId('search-notes')).toHaveAttribute('data-query', 'knee');
+    const search = screen.getByTestId('search-notes');
+    expect(search).toHaveAttribute('data-note-type', 'initial_eval');
+    expect(search).toHaveAttribute('data-patient-id', '00000000-0000-0000-0000-0000000abcde');
+    expect(container.innerHTML).not.toContain('knee');
   });
 
   it('ignores an unknown noteType rather than erroring', async () => {
@@ -159,17 +158,6 @@ describe('NotesPage', () => {
       await NotesPage({ searchParams: makeSearchParams({ noteType: 'bogus' }) }),
     );
     expect(screen.getByRole('main')).toBeInTheDocument();
-  });
-
-  it('bounds an over-long search term before it reaches the page', async () => {
-    mockGetSession.mockResolvedValue(createMockSession());
-    render(
-      await NotesPage({ searchParams: makeSearchParams({ q: 'x'.repeat(500) }) }),
-    );
-    const seeded = screen
-      .getByTestId('search-notes')
-      .getAttribute('data-query');
-    expect(seeded).toHaveLength(100);
   });
 });
 
@@ -182,31 +170,15 @@ describe('NotesTable', () => {
   });
 
   it('calls findClinicalNotesByScope with user scope (Rule 5)', async () => {
-    await NotesTable({ userId: 'user-uuid', q: '', page: 1 });
+    await NotesTable({ userId: 'user-uuid', page: 1 });
     expect(mockFindClinicalNotesByScope).toHaveBeenCalledWith(
       { type: 'user', userId: 'user-uuid' },
       expect.objectContaining({ limit: 50, offset: 0 }),
     );
   });
 
-  it('forwards the search term to the DAL', async () => {
-    await NotesTable({ userId: 'u', q: 'gait training', page: 1 });
-    expect(mockFindClinicalNotesByScope).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ search: 'gait training' }),
-    );
-  });
-
-  it('omits search when the query is empty', async () => {
-    await NotesTable({ userId: 'u', q: '', page: 1 });
-    expect(mockFindClinicalNotesByScope).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ search: undefined }),
-    );
-  });
-
   it('computes offset from the page prop', async () => {
-    await NotesTable({ userId: 'u', q: '', page: 3 });
+    await NotesTable({ userId: 'u', page: 3 });
     expect(mockFindClinicalNotesByScope).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ limit: 50, offset: 100 }),
@@ -214,18 +186,10 @@ describe('NotesTable', () => {
   });
 
   it('renders the default empty state when there are no notes and no query', async () => {
-    render(await NotesTable({ userId: 'u', q: '', page: 1 }));
+    render(await NotesTable({ userId: 'u', page: 1 }));
     expect(
       screen.getByRole('heading', { level: 2, name: /No notes yet/i }),
     ).toBeInTheDocument();
-  });
-
-  it('renders a search-scoped empty state when a query yields nothing', async () => {
-    render(await NotesTable({ userId: 'u', q: 'zebra', page: 1 }));
-    expect(
-      screen.getByRole('heading', { level: 2, name: /No matching notes/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Try a different search term/i)).toBeInTheDocument();
   });
 
   // Regression (PR #118 review B3): a filter that matches nothing is not an
@@ -234,7 +198,7 @@ describe('NotesTable', () => {
     ['noteType', { noteType: 'initial_eval' as const }],
     ['patientId', { patientId: '00000000-0000-0000-0000-000000000001' }],
   ])('renders a filter-scoped empty state when a %s filter yields nothing', async (_name, filter) => {
-    render(await NotesTable({ userId: 'u', q: '', page: 1, ...filter }));
+    render(await NotesTable({ userId: 'u', page: 1, ...filter }));
     expect(
       screen.getByRole('heading', { level: 2, name: /No matching notes/i }),
     ).toBeInTheDocument();
@@ -246,55 +210,36 @@ describe('NotesTable', () => {
       notes: [createMockNote('a'), createMockNote('b'), createMockNote('c')],
       total: 3,
     });
-    render(await NotesTable({ userId: 'u', q: '', page: 1 }));
+    render(await NotesTable({ userId: 'u', page: 1 }));
     expect(screen.getAllByTestId('note-row')).toHaveLength(3);
   });
 
-  it('renders pagination and preserves the query in page links', async () => {
+  it('renders pagination and preserves the filters in page links', async () => {
     mockFindClinicalNotesByScope.mockResolvedValueOnce({
       notes: [createMockNote('a')],
       total: 125,
     });
-    render(await NotesTable({ userId: 'u', q: 'knee', page: 2 }));
+    render(await NotesTable({ userId: 'u', noteType: 'initial_eval', page: 2 }));
     expect(
       screen.getByRole('navigation', { name: /pagination/i }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Page 2 of 3/)).toBeInTheDocument();
     const prev = screen.getByRole('link', { name: /previous/i });
-    expect(prev).toHaveAttribute('href', '/dashboard/notes?q=knee&page=1');
+    expect(prev).toHaveAttribute('href', '/dashboard/notes?noteType=initial_eval&page=1');
     const next = screen.getByRole('link', { name: /next/i });
-    expect(next).toHaveAttribute('href', '/dashboard/notes?q=knee&page=3');
-  });
-
-  // Regression (High): the search term is PHI by construction — it is matched
-  // against note content. It must never reach the logger, directly or via a
-  // spread of the filter object.
-  it('never logs the search term', async () => {
-    await NotesTable({ userId: 'u', q: 'Marjorie knee replacement', page: 1 });
-
-    expect(mockLogger.info).toHaveBeenCalledTimes(1);
-    const [context] = mockLogger.info.mock.calls[0] as [Record<string, unknown>];
-    expect(JSON.stringify(context)).not.toContain('Marjorie');
-    expect(context).not.toHaveProperty('search');
-    expect(context).toMatchObject({
-      source: 'page_notes_list',
-      userId: 'u',
-      hasSearch: true,
-      resultCount: 0,
-    });
+    expect(next).toHaveAttribute('href', '/dashboard/notes?noteType=initial_eval&page=3');
   });
 
   it('never logs the patient id, only whether one was filtered on', async () => {
     await NotesTable({
       userId: 'u',
       patientId: '00000000-0000-0000-0000-0000000abcde',
-      q: '',
       page: 1,
     });
 
     const [context] = mockLogger.info.mock.calls[0] as [Record<string, unknown>];
     expect(JSON.stringify(context)).not.toContain('0000000abcde');
-    expect(context).toMatchObject({ filteredByPatient: true, hasSearch: false });
+    expect(context).toMatchObject({ filteredByPatient: true });
   });
 
   it('omits pagination when everything fits on one page', async () => {
@@ -302,7 +247,7 @@ describe('NotesTable', () => {
       notes: [createMockNote('a')],
       total: 1,
     });
-    render(await NotesTable({ userId: 'u', q: '', page: 1 }));
+    render(await NotesTable({ userId: 'u', page: 1 }));
     expect(
       screen.queryByRole('navigation', { name: /pagination/i }),
     ).not.toBeInTheDocument();

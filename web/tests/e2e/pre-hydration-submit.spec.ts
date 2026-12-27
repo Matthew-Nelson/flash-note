@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Request } from '@playwright/test';
 
-import { SHARED_USER_STATE } from './fixtures/web';
+import { recordUrls, SHARED_USER_STATE } from './fixtures/web';
 
 /**
  * A form submitted before React hydrates falls back to the browser's native
@@ -100,4 +100,21 @@ test.describe('PHI forms submitted before hydration', () => {
 
     expectPostWithoutQuery(await submitNatively(page, 'Save patient'), '/dashboard/patients/new');
   });
+
+  for (const [path, label] of [
+    ['/dashboard/patients', 'Search patients'],
+    ['/dashboard/notes', 'Search notes'],
+  ] as const) {
+    test(`pressing Enter in ${path} search submits nothing`, async ({ page }) => {
+      await page.goto(path);
+      const urls = recordUrls(page);
+      const search = page.getByLabel(label);
+      await search.fill('Prehydration Probe');
+      await search.press('Enter');
+      // Long enough for a native submission to start navigating
+      await page.waitForTimeout(500);
+      await expect(page).toHaveURL(path);
+      expect(urls.filter((url) => url.includes('Probe'))).toEqual([]);
+    });
+  }
 });

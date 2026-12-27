@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { NoteRow } from './NoteRow';
-import type { ClinicalNoteWithPatient } from '@/lib/types';
+import type { ClinicalNoteWithPatient, NoteListItem } from '@/lib/types';
+import { toNoteListItem } from '@/lib/utils/list-items';
 
-function note(overrides: Partial<ClinicalNoteWithPatient> = {}): ClinicalNoteWithPatient {
-  return {
+function note(overrides: Partial<ClinicalNoteWithPatient> = {}): NoteListItem {
+  return toNoteListItem({
     id: '55555555-5555-5555-5555-555555555555',
     userId: 'user-1',
     organizationId: null,
@@ -30,7 +31,7 @@ function note(overrides: Partial<ClinicalNoteWithPatient> = {}): ClinicalNoteWit
     patientFirstName: 'Jane',
     patientLastName: 'Doe',
     ...overrides,
-  };
+  });
 }
 
 function renderInTable(rowElement: React.ReactElement) {

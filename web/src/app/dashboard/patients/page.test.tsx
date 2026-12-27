@@ -36,17 +36,23 @@ vi.mock('@/components/TopBar', () => ({
 
 // The real SearchPatients and PatientRow are Client Components; avoid Next's
 // client-only runtime in a Server Component test by swapping them for stubs.
-vi.mock('@/components/patients', () => ({
-  SearchPatients: ({ initialQuery }: { initialQuery: string }) => (
-    <div data-testid="search-patients" data-query={initialQuery} />
+vi.mock('@/components/patients/SearchPatients', () => ({
+  SearchPatients: ({ toolbar }: { toolbar: React.ReactNode }) => (
+    <div data-testid="search-patients">{toolbar}</div>
   ),
-  PatientRow: ({ patient }: { patient: { id: string; firstName: string; lastName: string } }) => (
-    <tr data-testid={`patient-row-${patient.id}`}>
-      <td>
-        {patient.firstName} {patient.lastName}
-      </td>
-    </tr>
-  ),
+}));
+const patientRowProps = vi.hoisted(() => vi.fn());
+vi.mock('@/components/patients/PatientRow', () => ({
+  PatientRow: ({ patient }: { patient: { id: string; firstName: string; lastName: string } }) => {
+    patientRowProps(patient);
+    return (
+      <tr data-testid={`patient-row-${patient.id}`}>
+        <td>
+          {patient.firstName} {patient.lastName}
+        </td>
+      </tr>
+    );
+  },
 }));
 
 import PatientsPage, { PatientsTable } from './page';
@@ -96,30 +102,17 @@ describe('PatientsPage', () => {
     expect(h1s[0]).toHaveTextContent('Patients');
   });
 
-  // Regression: Next.js resolves ?q=a&q=b to string[]; sp.q.trim() threw a
-  // TypeError and dropped the route into the error boundary.
-  it('renders instead of throwing when q and page repeat in the URL', async () => {
+  // Regression: Next.js resolves ?page=2&page=7 to string[]. The proxy strips
+  // ?q= from old links; if one still arrives it must not search or be echoed.
+  it('ignores a q param and tolerates repeated params', async () => {
     mockGetSession.mockResolvedValue(session());
-    render(
+    const { container } = render(
       await PatientsPage({
         searchParams: Promise.resolve({ q: ['doe', 'smith'], page: ['2', '7'] }),
       }),
     );
-    expect(screen.getByTestId('search-patients')).toHaveAttribute(
-      'data-query',
-      'doe',
-    );
-  });
-
-  it('passes q to SearchPatients', async () => {
-    mockGetSession.mockResolvedValue(session());
-    render(
-      await PatientsPage({ searchParams: Promise.resolve({ q: 'doe' }) }),
-    );
-    expect(screen.getByTestId('search-patients')).toHaveAttribute(
-      'data-query',
-      'doe',
-    );
+    expect(screen.getByTestId('search-patients')).toBeInTheDocument();
+    expect(container.innerHTML).not.toContain('doe');
   });
 });
 
@@ -132,7 +125,7 @@ describe('PatientsTable', () => {
   });
 
   it('calls DAL with user scope', async () => {
-    await PatientsTable({ userId: 'abc', q: '', page: 1 });
+    await PatientsTable({ userId: 'abc', page: 1 });
     expect(mockFindPatientsByScope).toHaveBeenCalledWith(
       { type: 'user', userId: 'abc' },
       expect.objectContaining({ limit: 50, offset: 0 }),
@@ -141,7 +134,7 @@ describe('PatientsTable', () => {
 
   it('renders empty state when no patients AND no search query', async () => {
     mockFindPatientsByScope.mockResolvedValueOnce({ patients: [], total: 0 });
-    render(await PatientsTable({ userId: 'u', q: '', page: 1 }));
+    render(await PatientsTable({ userId: 'u', page: 1 }));
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
       'No patients yet',
     );
@@ -151,20 +144,23 @@ describe('PatientsTable', () => {
     expect(screen.queryByRole('link', { name: /add patient/i })).not.toBeInTheDocument();
   });
 
-  it('renders search-scoped empty state when query yields no results', async () => {
-    mockFindPatientsByScope.mockResolvedValueOnce({ patients: [], total: 0 });
-    render(await PatientsTable({ userId: 'u', q: 'zelda', page: 1 }));
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'No patients match "zelda"',
-    );
+  // PatientRow is a Client Component, so its props are sent to the browser.
+  it('sends rows without contact details or context', async () => {
+    mockFindPatientsByScope.mockResolvedValueOnce({
+      patients: [createMockPatient({ id: 'p1', phone: '555-0100', context: 'private context' })],
+      total: 1,
+    });
+    render(await PatientsTable({ userId: 'u', page: 1 }));
+    const [props] = patientRowProps.mock.calls[0] as [object];
+    expect(props).not.toHaveProperty('phone');
+    expect(props).not.toHaveProperty('context');
   });
 
-  it('forwards search query to DAL', async () => {
-    await PatientsTable({ userId: 'u', q: 'doe', page: 1 });
-    expect(mockFindPatientsByScope).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ search: 'doe' }),
-    );
+  it('page links carry only the page number', async () => {
+    mockFindPatientsByScope.mockResolvedValueOnce({ patients: [createMockPatient()], total: 125 });
+    render(await PatientsTable({ userId: 'u', page: 2 }));
+    expect(screen.getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/dashboard/patients?page=1');
+    expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/dashboard/patients?page=3');
   });
 
   it('renders PatientRow for each patient', async () => {
@@ -175,7 +171,7 @@ describe('PatientsTable', () => {
       ],
       total: 2,
     });
-    render(await PatientsTable({ userId: 'u', q: '', page: 1 }));
+    render(await PatientsTable({ userId: 'u', page: 1 }));
     expect(screen.getByTestId('patient-row-p1')).toBeInTheDocument();
     expect(screen.getByTestId('patient-row-p2')).toBeInTheDocument();
   });
@@ -191,7 +187,7 @@ describe('PatientsTable', () => {
       ),
       total: 125,
     });
-    render(await PatientsTable({ userId: 'u', q: '', page: 2 }));
+    render(await PatientsTable({ userId: 'u', page: 2 }));
     expect(
       screen.getByRole('navigation', { name: /pagination/i }),
     ).toBeInTheDocument();
@@ -205,14 +201,14 @@ describe('PatientsTable', () => {
       ],
       total: 1,
     });
-    render(await PatientsTable({ userId: 'u', q: '', page: 1 }));
+    render(await PatientsTable({ userId: 'u', page: 1 }));
     expect(
       screen.queryByRole('navigation', { name: /pagination/i }),
     ).not.toBeInTheDocument();
   });
 
   it('page offset is computed from the page prop', async () => {
-    await PatientsTable({ userId: 'u', q: '', page: 3 });
+    await PatientsTable({ userId: 'u', page: 3 });
     expect(mockFindPatientsByScope).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ limit: 50, offset: 100 }),

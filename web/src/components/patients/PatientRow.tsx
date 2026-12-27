@@ -6,19 +6,11 @@ import Link from 'next/link';
 import { ConfirmDialog } from '@/components/ui';
 import { archivePatientAction } from '@/actions/patients';
 import { formatCalendarDate } from '@/lib/utils/calendar-date';
-import type { Patient } from '@/lib/types';
+import type { PatientListItem } from '@/lib/types';
 import { mapPatientError } from './error-messages';
 
 interface PatientRowProps {
-  patient: Patient;
-}
-
-function formatAdded(date: Date): string {
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  patient: PatientListItem;
 }
 
 /**
@@ -62,7 +54,7 @@ export function PatientRow({ patient }: PatientRowProps): React.ReactElement {
         {patient.pronoun ?? '—'}
       </td>
       <td className="px-3 py-3 text-fn-base text-fn-text-secondary tabular-nums">
-        {formatAdded(patient.createdAt)}
+        {patient.addedOn}
       </td>
       <td className="px-3 py-3 text-right">
         <button

@@ -102,6 +102,7 @@ vi.mock('next/navigation', () => ({
 import {
   createPatientAction,
   searchNotePatients,
+  searchPatientList,
   loadNotePatient,
   updatePatientAction,
   archivePatientAction,
@@ -744,18 +745,77 @@ describe('note patient lookup', () => {
   });
 });
 
+describe('searchPatientList', () => {
+  const form = (overrides: Record<string, string> = {}) => toFormData({ query: 'Marjorie', page: '1', ...overrides });
+
+  it.each([
+    ['blank term', form({ query: ' ' })],
+    ['over-long term', form({ query: 'x'.repeat(101) })],
+    ['bad page', form({ page: '0' })],
+    ['non-FormData argument', { query: 'Marjorie', page: 1 } as unknown as FormData],
+  ])('rejects a %s before querying', async (_name, input) => {
+    expect(await searchPatientList(input)).toEqual({ success: false, error: 'validation_error' });
+    expect(h.findPatientsByScope).not.toHaveBeenCalled();
+  });
+
+  it('requires a session with a verified email', async () => {
+    h.getSession.mockResolvedValueOnce(null).mockResolvedValueOnce(validSession({ emailVerified: false }));
+    expect(await searchPatientList(form())).toEqual({ success: false, error: 'unauthenticated' });
+    expect(await searchPatientList(form())).toEqual({ success: false, error: 'unauthenticated' });
+    expect(h.findPatientsByScope).not.toHaveBeenCalled();
+  });
+
+  it('is rate limited per user, apart from patient saves', async () => {
+    h.checkRateLimit.mockResolvedValueOnce({ success: false });
+    expect(await searchPatientList(form())).toEqual({ success: false, error: 'rate_limit_exceeded' });
+    expect(h.checkRateLimit).toHaveBeenCalledWith(expect.anything(), `search-patients:${USER_ID}`);
+    expect(h.findPatientsByScope).not.toHaveBeenCalled();
+  });
+
+  it("returns one page of the user's matches with only the fields the list shows", async () => {
+    const patient = createMockPatient({
+      id: PATIENT_ID, phone: '555-0100', context: 'private context', createdAt: new Date(2026, 0, 1, 12),
+    });
+    h.findPatientsByScope.mockResolvedValue({ patients: [patient], total: 51 });
+    expect(await searchPatientList(form({ query: ' Marjorie ', page: '2' }))).toEqual({
+      success: true,
+      data: {
+        total: 51,
+        items: [{
+          id: PATIENT_ID, firstName: patient.firstName, lastName: patient.lastName,
+          dateOfBirth: patient.dateOfBirth, pronoun: patient.pronoun, addedOn: 'Jan 1, 2026',
+        }],
+      },
+    });
+    expect(h.findPatientsByScope).toHaveBeenCalledWith(
+      { type: 'user', userId: USER_ID }, { search: 'Marjorie', limit: 50, offset: 50 },
+    );
+  });
+
+  it('returns a generic error and never logs the term', async () => {
+    h.findPatientsByScope.mockRejectedValue(new Error('db down'));
+    expect(await searchPatientList(form())).toEqual({ success: false, error: 'internal_error' });
+    expect(h.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'action_search_patients', userId: USER_ID }), 'Patient search failed',
+    );
+    expect(JSON.stringify(h.logger.error.mock.calls)).not.toContain('Marjorie');
+  });
+});
+
 describe('before a pilot account confirms fictional patients only', () => {
   it.each([
     ['createPatientAction', () => createPatientAction(new FormData())],
     ['updatePatientAction', () => updatePatientAction('any-id', new FormData())],
     ['archivePatientAction', () => archivePatientAction('any-id')],
     ['updatePatientContextAction', () => updatePatientContextAction('any-id', 'text')],
+    ['searchPatientList', () => searchPatientList(toFormData({ query: 'name', page: '1' }))],
   ])('%s is refused and audited without touching the database', async (_name, call) => {
     h.getSession.mockResolvedValue(createMockSession({ mustConfirmFictionalOnly: true }));
     h.getRequestContext.mockResolvedValue({ ipAddress: '127.0.0.1', userAgent: 'TestAgent/1.0' });
 
     expect(await call()).toEqual({ success: false, error: 'fictional_only_unconfirmed' });
     expect(h.getPoolClient).not.toHaveBeenCalled();
+    expect(h.findPatientsByScope).not.toHaveBeenCalled();
     expect(h.auditLog).toHaveBeenCalledWith(expect.objectContaining({
       action: 'ACCESS_DENIED', status: 'FAILURE',
       metadata: expect.objectContaining({ reason: 'fictional_only_unconfirmed' }),

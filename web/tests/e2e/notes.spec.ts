@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
-import { fill, signInNewUser } from './fixtures/web';
-import { createNote, uniqueWord } from './helpers/db';
+import { fill, recordUrls, signInNewUser } from './fixtures/web';
+import { createNote, createPatient, uniqueWord } from './helpers/db';
 
 /**
  * Note workflows: generation (USE_MOCK_AI on the e2e server), subscription
@@ -266,6 +266,7 @@ test.describe('Saved notes', () => {
     await createNote(user.id, { subjective: `Reports ${knee} pain after stairs.` });
     await createNote(user.id, { subjective: `Reports ${shoulder} stiffness on waking.` });
 
+    const urls = recordUrls(page);
     await page.goto('/dashboard/notes');
     const table = page.getByRole('table', { name: 'Your notes' });
     await expect(table.getByText(knee)).toBeVisible();
@@ -273,12 +274,55 @@ test.describe('Saved notes', () => {
 
     const search = page.getByLabel('Search notes');
     await fill(search, knee);
-    await expect(page).toHaveURL(new RegExp(`q=${knee}`));
+    await expect(page.getByRole('status').filter({ hasText: '1 note found' })).toBeAttached();
     await expect(table.getByText(knee)).toBeVisible();
     await expect(table.getByText(shoulder)).toHaveCount(0);
 
-    await fill(search, uniqueWord('nomatch'));
+    const absent = uniqueWord('nomatch');
+    await fill(search, absent);
     await expect(page.getByRole('heading', { name: 'No matching notes' })).toBeVisible();
+
+    await expect(page).toHaveURL('/dashboard/notes');
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.filter((url) => url.includes(knee) || url.includes(absent))).toEqual([]);
+  });
+
+  test('the sidebar link for the current list clears a search', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'notes-sidebar' });
+    const knee = uniqueWord('knee');
+    const shoulder = uniqueWord('shoulder');
+    await createNote(user.id, { subjective: `Reports ${knee} pain.` });
+    await createNote(user.id, { subjective: `Reports ${shoulder} pain.` });
+    await page.goto('/dashboard/notes');
+    const search = page.getByLabel('Search notes');
+    await fill(search, knee);
+    await expect(page.getByText(knee)).toBeVisible();
+    await expect(page.getByText(shoulder)).toHaveCount(0);
+
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notes', exact: true }).click();
+    await expect(search).toHaveValue('');
+    await expect(page.getByText(knee)).toBeVisible();
+    await expect(page.getByText(shoulder)).toBeVisible();
+  });
+
+  test("search stays within the page's patient filter until the filter is dropped", async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'notes-filter' });
+    const patient = await createPatient(user.id, { firstName: 'Pat', lastName: uniqueWord('Filter') });
+    const term = uniqueWord('knee');
+    await createNote(user.id, { subjective: `Linked ${term} pain.`, patientId: patient.id });
+    await createNote(user.id, { subjective: `Unlinked ${term} pain.` });
+
+    await page.goto(`/dashboard/notes?patientId=${patient.id}`);
+    await fill(page.getByLabel('Search notes'), term);
+    await expect(page.getByRole('status').filter({ hasText: '1 note found' })).toBeAttached();
+    await expect(page.getByText(`Linked ${term} pain.`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`Unlinked ${term} pain.`)).toHaveCount(0);
+
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notes', exact: true }).click();
+    await expect(page).toHaveURL('/dashboard/notes');
+    await expect(page.getByLabel('Search notes')).toHaveValue('');
+    await expect(page.getByText(`Linked ${term} pain.`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`Unlinked ${term} pain.`)).toBeVisible();
   });
 
   test('editing a section saves it and records a version', async ({ page }) => {

@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   MAX_SEARCH_LENGTH,
-  searchListParamsSchema,
+  listPageParamsSchema,
+  listSearchSchema,
   singleParam,
 } from './list-params';
-import { notesListParamsSchema } from './notes';
+import { noteListSearchSchema, notesListParamsSchema } from './notes';
 import { z } from 'zod';
 
 describe('singleParam', () => {
@@ -21,38 +22,49 @@ describe('singleParam', () => {
   });
 });
 
-describe('searchListParamsSchema', () => {
-  it('trims the search term', () => {
-    expect(searchListParamsSchema.parse({ q: '  knee  ' }).q).toBe('knee');
+describe('listPageParamsSchema', () => {
+  it('defaults to page 1', () => {
+    expect(listPageParamsSchema.parse({})).toEqual({ page: 1 });
   });
 
-  it('defaults to an empty term and page 1', () => {
-    expect(searchListParamsSchema.parse({})).toEqual({ q: '', page: 1 });
-  });
-
-  // Regression: ?q=a&q=b previously threw TypeError (sp.q.trim is not a
-  // function) and dropped the route into the error boundary.
-  it('does not throw on a repeated q param', () => {
-    expect(searchListParamsSchema.parse({ q: ['a', 'b'] }).q).toBe('a');
+  // Search terms used to be in ?q=; an old link must not carry one into the page.
+  it('drops a q param', () => {
+    expect(listPageParamsSchema.parse({ q: 'Jane', page: '2' })).toEqual({ page: 2 });
   });
 
   it('does not throw on a repeated page param', () => {
-    expect(searchListParamsSchema.parse({ page: ['2', '5'] }).page).toBe(2);
-  });
-
-  it('truncates an over-long term to the SQL bound', () => {
-    const parsed = searchListParamsSchema.parse({ q: 'x'.repeat(500) });
-    expect(parsed.q).toHaveLength(MAX_SEARCH_LENGTH);
+    expect(listPageParamsSchema.parse({ page: ['2', '5'] }).page).toBe(2);
   });
 
   it('falls back to page 1 for junk, zero, and negative pages', () => {
-    expect(searchListParamsSchema.parse({ page: 'abc' }).page).toBe(1);
-    expect(searchListParamsSchema.parse({ page: '0' }).page).toBe(1);
-    expect(searchListParamsSchema.parse({ page: '-3' }).page).toBe(1);
+    expect(listPageParamsSchema.parse({ page: 'abc' }).page).toBe(1);
+    expect(listPageParamsSchema.parse({ page: '0' }).page).toBe(1);
+    expect(listPageParamsSchema.parse({ page: '-3' }).page).toBe(1);
   });
 
   it('coerces a numeric page string', () => {
-    expect(searchListParamsSchema.parse({ page: '4' }).page).toBe(4);
+    expect(listPageParamsSchema.parse({ page: '4' }).page).toBe(4);
+  });
+});
+
+describe('listSearchSchema', () => {
+  it('trims the term and coerces the page', () => {
+    expect(listSearchSchema.parse({ query: '  knee  ', page: '2' })).toEqual({ query: 'knee', page: 2 });
+  });
+
+  it('accepts a term at the SQL bound', () => {
+    expect(listSearchSchema.safeParse({ query: 'x'.repeat(MAX_SEARCH_LENGTH), page: '1' }).success).toBe(true);
+  });
+
+  it.each([
+    ['a blank term', { query: '   ', page: '1' }],
+    ['an over-long term', { query: 'x'.repeat(MAX_SEARCH_LENGTH + 1), page: '1' }],
+    ['a missing term', { page: '1' }],
+    ['a missing page', { query: 'knee' }],
+    ['page zero', { query: 'knee', page: '0' }],
+    ['a fractional page', { query: 'knee', page: '1.5' }],
+  ])('rejects %s', (_name, input) => {
+    expect(listSearchSchema.safeParse(input).success).toBe(false);
   });
 });
 
@@ -60,13 +72,11 @@ describe('notesListParamsSchema', () => {
   it('accepts the full filter set', () => {
     expect(
       notesListParamsSchema.parse({
-        q: 'knee',
         page: '2',
         noteType: 'initial_eval',
         patientId: '00000000-0000-0000-0000-0000000abcde',
       }),
     ).toEqual({
-      q: 'knee',
       page: 2,
       noteType: 'initial_eval',
       patientId: '00000000-0000-0000-0000-0000000abcde',
@@ -86,16 +96,28 @@ describe('notesListParamsSchema', () => {
   it('survives every param arriving as an array', () => {
     expect(
       notesListParamsSchema.parse({
-        q: ['knee', 'shoulder'],
         page: ['3'],
         noteType: ['discharge'],
         patientId: ['00000000-0000-0000-0000-0000000abcde'],
       }),
     ).toEqual({
-      q: 'knee',
       page: 3,
       noteType: 'discharge',
       patientId: '00000000-0000-0000-0000-0000000abcde',
     });
+  });
+});
+
+describe('noteListSearchSchema', () => {
+  const search = { query: 'knee', page: '1' };
+
+  it('accepts the page filters, including the non-RFC seeded id shape', () => {
+    const filters = { noteType: 'initial_eval', patientId: '00000000-0000-0000-0000-0000000abcde' };
+    expect(noteListSearchSchema.parse({ ...search, ...filters })).toEqual({ query: 'knee', page: 1, ...filters });
+  });
+
+  // Dropping a bad filter would widen the search beyond the list on screen.
+  it.each([{ noteType: 'not_a_type' }, { patientId: 'nope' }])('rejects %o instead of dropping it', (filter) => {
+    expect(noteListSearchSchema.safeParse({ ...search, ...filter }).success).toBe(false);
   });
 });

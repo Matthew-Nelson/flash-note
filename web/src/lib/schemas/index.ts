@@ -18,15 +18,15 @@ export type {
 
 export {
   MAX_SEARCH_LENGTH,
-  searchListParamsSchema,
+  listPageParamsSchema,
+  listSearchSchema,
   singleParam,
 } from './list-params';
-
-export type { SearchListParams } from './list-params';
 
 export {
   generateNoteSchema,
   noteIdSchema,
+  noteListSearchSchema,
   notesListParamsSchema,
   saveNoteSchema,
   updateNoteSectionsSchema,

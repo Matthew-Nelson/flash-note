@@ -246,6 +246,31 @@ describe('Proxy', () => {
     });
   });
 
+  describe('old search links', () => {
+    const cookies = { session_id: 'abc123' };
+
+    it.each([
+      ['/dashboard/patients?q=Jane%20Doe', '/dashboard/patients'],
+      ['/dashboard/patients?q=Jane&q=Doe&page=2', '/dashboard/patients?page=2'],
+      ['/dashboard/notes?noteType=initial_eval&q=knee', '/dashboard/notes?noteType=initial_eval'],
+    ])('redirects %s to %s', (from, to) => {
+      vi.stubEnv('NODE_ENV', 'production');
+      const response = proxy(createRequest(`https://flashnote.co${from}`, { cookies }));
+      expect(response.status).toBe(307);
+      expect(response.headers.get('Location')).toBe(`https://flashnote.co${to}`);
+      expect(response.headers.has('Content-Security-Policy')).toBe(true);
+    });
+
+    it.each(['/dashboard/patients?page=2', '/dashboard/notes', '/dashboard/settings?q=x'])('leaves %s alone', (path) => {
+      expect(proxy(createRequest(`https://flashnote.co${path}`, { cookies })).status).toBe(200);
+    });
+
+    it('drops the term when signed out too', () => {
+      const response = proxy(createRequest('https://flashnote.co/dashboard/patients?q=Jane'));
+      expect(response.headers.get('Location')).toBe('https://flashnote.co/login');
+    });
+  });
+
   describe('matcher config', () => {
     it('should have exclusion pattern for static files and API routes', () => {
       const source = config.matcher[0].source;

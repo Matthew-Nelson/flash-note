@@ -54,3 +54,18 @@ export async function fill(locator: Locator, value: string): Promise<void> {
   );
   await locator.fill(value);
 }
+
+/**
+ * Record every URL the page requests or shows from now on. A search term is PHI,
+ * and URLs end up in request logs, the CDN and browser history.
+ */
+export function recordUrls(page: Page): string[] {
+  const urls: string[] = [];
+  page.on('request', (request) => {
+    urls.push(request.url());
+    const referer = request.headers()['referer'];
+    if (referer) urls.push(referer);
+  });
+  page.on('framenavigated', (frame) => urls.push(frame.url()));
+  return urls;
+}
