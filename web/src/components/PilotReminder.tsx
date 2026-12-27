@@ -18,7 +18,7 @@ export function PilotReminder({ id, className = '' }: { id: string; className?: 
   return (
     <p
       id={id}
-      className={`rounded-fn-base border-l-4 border-fn-info bg-fn-info-light px-3 py-2 text-fn-sm font-medium text-fn-info-dark ${className}`}
+      className={`rounded-fn-base bg-fn-primary-50 px-3 py-2 text-fn-sm text-fn-text-primary ${className}`}
     >
       {PILOT_REMINDER}
     </p>

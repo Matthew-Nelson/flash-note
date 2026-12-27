@@ -52,7 +52,7 @@ export const registerSchema = z.object({
 });
 
 const fictionalOnlySchema = z.literal(true, {
-  error: 'You must confirm that you will enter only fictional patients',
+  error: 'Please confirm that you’ll use made-up patients',
 });
 
 /** Registration in pilot mode: no legal terms, because no approved text exists yet */

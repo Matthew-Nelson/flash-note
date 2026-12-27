@@ -24,7 +24,7 @@ describe.each([true, false])('fictional patients reminder (pilot=%s)', (pilotMod
     expect(screen.queryAllByText(PILOT_REMINDER)).toHaveLength(pilotMode ? 1 : 0);
   const expectDescribed = (field: HTMLElement) => {
     if (pilotMode) expect(field).toHaveAccessibleDescription(expect.stringContaining(PILOT_REMINDER));
-    else expect(field).not.toHaveAccessibleDescription(expect.stringContaining('fictional'));
+    else expect(field).not.toHaveAccessibleDescription(expect.stringContaining('made-up'));
   };
 
   it('is beside the shorthand box, and appears once while a patient is being added there', async () => {

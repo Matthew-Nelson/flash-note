@@ -35,12 +35,12 @@ describe('ConfirmFictionalOnlyPage', () => {
     const user = userEvent.setup();
     render(await ConfirmFictionalOnlyPage());
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Before you continue' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'One quick thing' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox')).not.toBeChecked();
 
     await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Tick the box to confirm before you continue.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Please tick the box to continue.');
     expect(mockConfirm).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('checkbox'));

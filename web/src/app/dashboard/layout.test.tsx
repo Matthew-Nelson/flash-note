@@ -68,7 +68,7 @@ describe('DashboardLayout', () => {
     render(await DashboardLayout({ children: <PilotReminder id="reminder" /> }));
     mockConfig.PILOT_MODE = false;
 
-    expect(screen.queryAllByText(/fictional patients only/i)).toHaveLength(count);
+    expect(screen.queryAllByText(/made-up patients and visits only/)).toHaveLength(count);
   });
 
   it('renders DashboardShell with user email from session', async () => {

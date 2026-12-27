@@ -5,7 +5,7 @@ import { AuthLayout, LogoutButton } from '@/components/auth';
 import { getSession } from '@/server/lib/get-session';
 import { ConfirmFictionalOnlyForm } from './ConfirmFictionalOnlyForm';
 
-export const metadata: Metadata = { title: 'Confirm fictional patients only | FlashNote' };
+export const metadata: Metadata = { title: 'Confirm made-up patients only | FlashNote' };
 
 /**
  * Pilot accounts that haven't accepted the current statement are sent here by
@@ -19,8 +19,8 @@ export default async function ConfirmFictionalOnlyPage() {
 
   return (
     <AuthLayout
-      title="Before you continue"
-      subtitle="Confirm how you will use the pilot. You only need to do this once."
+      title="One quick thing"
+      subtitle="Please confirm this once before you continue."
       footer={<LogoutButton />}
     >
       <ConfirmFictionalOnlyForm />
