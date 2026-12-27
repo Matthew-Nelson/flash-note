@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { redirect } from 'next/navigation';
 import type { SessionData } from '@/server/types';
 import { createMockSession } from '@/test/factories/session-factory';
@@ -49,11 +49,17 @@ vi.mock('@/components/notes/NoteRow', () => ({
   ),
 }));
 
+// The unsearched list (the Suspense boundary) is rendered only on request: most
+// tests would otherwise suspend on the async NotesTable.
+const search = vi.hoisted(() => ({ showList: false }));
 vi.mock('@/components/notes/SearchNotes', () => ({
-  SearchNotes: ({ toolbar, noteType, patientId }: {
-    toolbar: React.ReactNode; noteType?: string; patientId?: string;
+  SearchNotes: ({ toolbar, noteType, patientId, children }: {
+    toolbar: React.ReactNode; noteType?: string; patientId?: string; children: React.ReactNode;
   }) => (
-    <div data-testid="search-notes" data-note-type={noteType} data-patient-id={patientId}>{toolbar}</div>
+    <div data-testid="search-notes" data-note-type={noteType} data-patient-id={patientId}>
+      {toolbar}
+      {search.showList && children}
+    </div>
   ),
 }));
 
@@ -90,6 +96,7 @@ function createMockNote(id = 'n1'): ClinicalNoteWithPatient {
 
 describe('NotesPage', () => {
   beforeEach(() => {
+    search.showList = false;
     vi.mocked(redirect).mockImplementation((): never => {
       throw new Error('NEXT_REDIRECT');
     });
@@ -124,6 +131,20 @@ describe('NotesPage', () => {
     render(await NotesPage({ searchParams: makeSearchParams() }));
     const link = screen.getByRole('link', { name: /New note/i });
     expect(link).toHaveAttribute('href', '/dashboard/notes/new');
+  });
+
+  // SearchNotes is remounted on every page render, and a region inserted along
+  // with its text announces nothing.
+  it('announces the list loading in a status region outside the search box', async () => {
+    mockGetSession.mockResolvedValue(createMockSession());
+    mockFindClinicalNotesByScope.mockReturnValue(new Promise(() => {}));
+    search.showList = true;
+    const page = await NotesPage({ searchParams: makeSearchParams({ page: '2' }) });
+    await act(() => Promise.resolve(render(page)));
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Loading notes');
+    expect(screen.getByTestId('search-notes')).not.toContainElement(status);
   });
 
   it('renders main#main-content', async () => {
@@ -228,6 +249,37 @@ describe('NotesTable', () => {
     expect(prev).toHaveAttribute('href', '/dashboard/notes?noteType=initial_eval&page=1');
     const next = screen.getByRole('link', { name: /next/i });
     expect(next).toHaveAttribute('href', '/dashboard/notes?noteType=initial_eval&page=3');
+  });
+
+  it('keeps both filters in the page links', async () => {
+    mockFindClinicalNotesByScope.mockResolvedValueOnce({ notes: [createMockNote('a')], total: 125 });
+    const patientId = '00000000-0000-0000-0000-0000000abcde';
+    render(await NotesTable({ userId: 'u', patientId, noteType: 'initial_eval', page: 2 }));
+    expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute(
+      'href',
+      `/dashboard/notes?patientId=${patientId}&noteType=initial_eval&page=3`,
+    );
+  });
+
+  // A button inside a link is two tab stops for one control.
+  it('makes each pager control a single link with no button inside', async () => {
+    mockFindClinicalNotesByScope.mockResolvedValueOnce({ notes: [createMockNote('a')], total: 125 });
+    render(await NotesTable({ userId: 'u', page: 2 }));
+    const pager = screen.getByRole('navigation', { name: /pagination/i });
+    expect(within(pager).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(pager).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Previous',
+      'Next',
+    ]);
+  });
+
+  it.each([
+    [1, 'Previous'],
+    [3, 'Next'],
+  ])('on page %i of 3 has no %s link', async (page, name) => {
+    mockFindClinicalNotesByScope.mockResolvedValueOnce({ notes: [createMockNote('a')], total: 125 });
+    render(await NotesTable({ userId: 'u', page }));
+    expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
   });
 
   it('never logs the patient id, only whether one was filtered on', async () => {
