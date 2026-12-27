@@ -1,5 +1,6 @@
 {
 	// Static page for flashnote.co, deployed separately from the app in web/.
+	// Merging a change under site/ publishes it: docs/LAUNCH_CHECKLIST.md, "How each part deploys".
 	"name": "flashnote-site",
 	"compatibility_date": "2026-12-26",
 	"assets": {

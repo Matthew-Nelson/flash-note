@@ -11,7 +11,7 @@ Business formation, insurance, tax, and marketing tasks are not tracked in this 
 | Part | How it deploys |
 |------|----------------|
 | `web/` (the app) | By hand: run [Deploy Pilot](../.github/workflows/deploy-pilot.yml) from `main` and approve it. |
-| `site/` (`flashnote.co`) | Automatically, when a change under `site/` reaches `main`. Cloudflare Workers Builds runs it. The trigger is set in Cloudflare, on the `flashnote-site` Worker, not in this repo. |
+| `site/` (`flashnote.co`) | Automatically, when a change under `site/` reaches `main`. Cloudflare Workers Builds runs it. The trigger is set in Cloudflare, on the `flashnote-site` Worker, not in this repo. It needs the Cloudflare Workers & Pages GitHub app to have access to this repository. |
 | `edge/` (`pilot.flashnote.co`) | By hand, after merging. See below. |
 
 To deploy a change to `edge/`, log in to Wrangler and run this from an up-to-date `main`:
@@ -58,7 +58,7 @@ On dispatch, the workflow checks both CI runs for the release commit before buil
 - [ ] The `LOGIN` row in `audit_logs` shows your own address, including when you send made-up `x-edge-client-ip` and `X-Forwarded-For` values. A Cloudflare address means the secrets do not match. The logs then show `edge_secret_mismatch`.
 - [x] (2026-12-26) `flashnote.co` requires TLS 1.2 or later in Cloudflare, and a TLS 1.1 request to the pilot is refused.
 - [x] (2026-12-26) Cloudflare Web Analytics is off for `flashnote.co`, so nothing is added to the app's pages.
-- [ ] Links on `flashnote.co` (`site/public/index.html`) point to the new address.
+- [x] (2026-12-26) Links on `flashnote.co` (`site/public/index.html`) point to the new address.
 
 Sessions do not carry over from the `run.app` address, so testers sign in again. That address keeps working.
 
