@@ -63,12 +63,96 @@ describe('countBillingUnits', () => {
     expect(billing).toMatchObject({ totalTimedMinutes: 15, totalUnits: 1 });
   });
 
-  it('accepts a sum that uses the same recorded time more than once', () => {
-    const { billing } = countBillingUnits(
+  it('accepts a sum of equal recorded times', () => {
+    const { billing, alerts } = countBillingUnits(
+      { charges: [charge('97110', 20), charge('97140', 15)] },
+      'squats 10 min, bridges 10 min, step ups 10 min, STM 5 min',
+    );
+    expect(billing).toMatchObject({ totalTimedMinutes: 35, totalUnits: 2 });
+    expect(alerts).toEqual([]);
+  });
+
+  it('does not bill one recorded time twice for the same code', () => {
+    const { billing, alerts } = countBillingUnits({ charges: [charge('97110', 15), charge('97110', 15)] }, 'TE 15 min');
+    expect(billing).toEqual({ charges: [charge('97110', 15)], totalTimedMinutes: 15, totalUnits: 1 });
+    expect(alerts).toEqual([
+      'Minutes for Service 97110 could not be matched to your notes. Add them if you want to bill for it.',
+    ]);
+  });
+
+  it.each(['TE 15 min', 'TE 15'])('gives the one time in "%s" to the first charge and suggests the other code once', (notes) => {
+    const { billing, alerts } = countBillingUnits(
+      { charges: [charge('97140', 15), charge('97110', 15), charge('97110', 15)] },
+      notes,
+    );
+    expect(billing).toEqual({
+      charges: [charge('97140', 15)],
+      totalTimedMinutes: 15,
+      totalUnits: 1,
+      suggestedCodes: [{ cptCode: '97110', description: 'Service 97110' }],
+    });
+    expect(alerts).toHaveLength(2);
+  });
+
+  it('does not suggest a code that a later charge bills', () => {
+    const { billing, alerts } = countBillingUnits({ charges: [charge('97110', 20), charge('97110', 15)] }, 'TE 15 min');
+    expect(billing).toEqual({ charges: [charge('97110', 15)], totalTimedMinutes: 15, totalUnits: 1 });
+    expect(alerts).toHaveLength(1);
+  });
+
+  it('does not reuse a time that is part of a sum', () => {
+    const { billing, alerts } = countBillingUnits(
       { charges: [charge('97110', 30), charge('97140', 25)] },
       'squats 10 min, bridges 10 min, step ups 10 min, STM 5 min',
     );
-    expect(billing).toMatchObject({ totalTimedMinutes: 55, totalUnits: 4 });
+    expect(billing?.charges).toEqual([charge('97110', 30, 2)]);
+    expect(alerts).toHaveLength(1);
+  });
+
+  it('gives a time to the charge for exactly that time before a sum can use it', () => {
+    const { billing } = countBillingUnits(
+      { charges: [charge('97140', 15), charge('97110', 10)] },
+      'STM 10 min, jt mobs 5 min',
+    );
+    expect(billing?.charges).toEqual([charge('97110', 10)]);
+  });
+
+  it.each([
+    ['same code', '97110', '97110', 'squats 15 min, bridges 15 min'],
+    ['different codes', '97110', '97140', 'TE 15, MT 15'],
+    ['a total beside its parts', '97110', '97140', '30 min total: TE 15 min, MT 15 min'],
+    ['one time and one sum', '97110', '97140', 'TE 15 min, STM 10 min, jt mobs 5 min'],
+    ['one time and one sum, codes swapped', '97140', '97110', 'TE 15 min, STM 10 min, jt mobs 5 min'],
+    ['a sum that must leave the time without "min"', '97110', '97140', 'STM 10 min, TE 15, jt mobs 5 min'],
+  ])('counts two services of 15 min: %s', (_case, first, second, notes) => {
+    const { billing, alerts } = countBillingUnits({ charges: [charge(first, 15), charge(second, 15)] }, notes);
+    expect(billing).toMatchObject({ totalTimedMinutes: 30, totalUnits: 2 });
+    expect(alerts).toEqual([]);
+  });
+
+  // 20 could also be 14 + 6, which would leave nothing that adds up to 19.
+  it.each([[[20, 19]], [[19, 20]]])('finds the split that supports every charge: %j', (minutes) => {
+    const { billing, alerts } = countBillingUnits(
+      { charges: minutes.map((m) => charge('97110', m)) },
+      'squats 12 min, bridges 8 min, step ups 14 min, balance 6 min, gait 5 min',
+    );
+    expect(billing).toMatchObject({ totalTimedMinutes: 39 });
+    expect(alerts).toEqual([]);
+  });
+
+  it('finds the split for a long visit whose charges use every recorded time', () => {
+    const { billing, alerts } = countBillingUnits(
+      { charges: [charge('97110', 41), charge('97112', 37), charge('97140', 33), charge('97530', 27)] },
+      [3, 4, 5, 6, 8, 9, 11, 12, 14, 17, 21, 28].map((m) => `${m} min`).join(', '),
+    );
+    expect(billing).toMatchObject({ totalTimedMinutes: 138 });
+    expect(alerts).toEqual([]);
+  });
+
+  it.each([0, -15, 7.5, 1e308])('does not bill %d minutes from the model', (minutes) => {
+    const { billing, alerts } = countBillingUnits({ charges: [charge('97110', minutes)] }, 'pain 0/10. STM 10 min, TE 5 min');
+    expect(billing).toEqual({ suggestedCodes: [{ cptCode: '97110', description: 'Service 97110' }] });
+    expect(alerts).toHaveLength(1);
   });
 
   it('accepts a sum of up to 8 hours and no more', () => {
@@ -111,6 +195,52 @@ describe('countBillingUnits', () => {
     expect(alerts).toHaveLength(charges.length);
     expect(elapsedMs).toBeLessThan(2000);
   }, 180_000);
+
+  it.each([
+    [
+      'equal times, each with its own charge',
+      '1min'.repeat(1250),
+      Array.from({ length: 1250 }, () => charge('97110', 1)),
+      1250,
+    ],
+    [
+      'equal times, and thousands of charges for sums of them',
+      '1min'.repeat(1250),
+      Array.from({ length: 3000 }, () => charge('97110', 2)),
+      1250,
+    ],
+    [
+      'distinct times, and thousands of charges for sums of them',
+      Array.from({ length: 833 }, (_, i) => `${i + 167}min`).join(''),
+      Array.from({ length: 3000 }, (_, i) => charge('97110', 335 + (i % 146))),
+      Array.from({ length: 833 }, (_, i) => i + 167).reduce((sum, m) => sum + m),
+    ],
+    [
+      'small distinct times that make each sum in countless ways',
+      Array.from({ length: 900 }, (_, i) => `${(i % 90) + 10}min`).join('').slice(0, 5000),
+      Array.from({ length: 3000 }, (_, i) => charge('97110', 480 - (i % 300))),
+      Array.from({ length: 900 }, (_, i) => (i % 90) + 10).reduce((sum, m) => sum + m),
+    ],
+  ])('stays fast and never bills more than was recorded on %s', (_case, notes, charges, recordedMinutes) => {
+    expect(notes.length).toBeGreaterThan(4400);
+    expect(notes.length).toBeLessThanOrEqual(5000);
+
+    const start = performance.now();
+    const { billing } = countBillingUnits({ charges }, notes);
+    const elapsedMs = performance.now() - start;
+
+    expect(billing?.totalTimedMinutes ?? 0).toBeLessThanOrEqual(recordedMinutes);
+    expect(elapsedMs).toBeLessThan(2000);
+  }, 180_000);
+
+  it.each([[1250, 1], [625, 2]])('bills all %d charges of %d min when the notes record that much', (count, minutes) => {
+    const { billing, alerts } = countBillingUnits(
+      { charges: Array.from({ length: count }, () => charge('97110', minutes)) },
+      '1min'.repeat(1250),
+    );
+    expect(billing).toMatchObject({ totalTimedMinutes: 1250 });
+    expect(alerts).toEqual([]);
+  });
 
   it('does not bill minutes the therapist did not record', () => {
     const { billing, alerts } = countBillingUnits(
