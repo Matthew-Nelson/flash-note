@@ -212,6 +212,7 @@ export async function updateProfile(formData: FormData) {
 }
 ```
 
+- Note, patient and style-preference actions call `guardAction` (`web/src/server/lib/action-guard.ts`) before any data access and return its refusal unchanged
 - Validate with Zod before any DB access
 - Read and validate the session cookie via the DAL
 - Return a discriminated union — `{ success: true, data: T }` or `{ success: false, error: string }` where `error` is an error code, not a raw message (Rule 2 still applies)

@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionData } from '@/server/types';
 import { resetFakeRedis } from '@/test/fake-redis';
@@ -91,6 +92,14 @@ describe('access checks on Server Actions', () => {
     mockGetSession.mockImplementation(() => Promise.resolve(session));
     mockQuery.mockRejectedValue(new Error('reached the database'));
     mockGetPoolClient.mockRejectedValue(new Error('reached the database'));
+  });
+
+  // A new file fails here until someone decides whether its actions belong in ACTIONS.
+  // Auth and billing run their own checks, covered by their own tests.
+  it('knows every action file', () => {
+    const files = readdirSync(import.meta.dirname, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
+    expect(files.sort()).toEqual(['auth.ts', 'billing.ts', 'notes.ts', 'patients.ts', 'templates.ts']);
   });
 
   it('covers every action in the three files', () => {
