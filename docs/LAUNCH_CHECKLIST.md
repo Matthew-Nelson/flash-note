@@ -35,7 +35,8 @@ On dispatch, the workflow checks both CI runs for the release commit before buil
 - [x] (2026-12-26) Run Deploy Pilot.
 - [x] (2026-12-26) `curl -I http://pilot.flashnote.co/login` redirects to `https`. This relies on Always Use HTTPS, a Cloudflare setting for the whole domain.
 - [x] (2026-12-26) `curl https://pilot.flashnote.co/api/health` prints readable JSON with the database connected. Wrangler's local server returns gzip even to clients that did not ask for it, so confirm the live one does not.
-- [ ] Through `pilot.flashnote.co`: sign in, open a verification or reset email link, and generate and save a fictional note. The address bar stays on `pilot.flashnote.co`.
+- [x] (2026-12-26) Through `pilot.flashnote.co`: sign in, generate a fictional note, and complete a password reset from its email link.
+- [ ] Save a note through `pilot.flashnote.co` and reopen it. The address bar stays on `pilot.flashnote.co`.
 - [x] (2026-12-26) Visitors are identified by their real IP. Five failed sign-ins through the Worker, each with a different made-up `x-edge-client-ip` and `X-Forwarded-For`, counted with a sixth on `run.app`, which was refused. The limit is per IP and email.
 - [ ] The `LOGIN` row in `audit_logs` shows your own address, including when you send made-up `x-edge-client-ip` and `X-Forwarded-For` values. A Cloudflare address means the secrets do not match. The logs then show `edge_secret_mismatch`.
 - [x] (2026-12-26) `flashnote.co` requires TLS 1.2 or later in Cloudflare, and a TLS 1.1 request to the pilot is refused.
