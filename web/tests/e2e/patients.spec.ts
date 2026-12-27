@@ -68,6 +68,8 @@ test.describe('Patients', () => {
     await pager.getByRole('button', { name: 'Next' }).click();
     await expect(pager).toContainText('Page 2 of 2 · 51 patients');
     await expect(page.getByRole('row')).toHaveCount(2);
+    await expect(search).toHaveValue(term);
+    await expect(pager.getByRole('button', { name: 'Next' })).toBeFocused();
     await expect(page).toHaveURL('/dashboard/patients?page=2');
 
     await page.getByRole('row').getByRole('link').click();
@@ -79,6 +81,24 @@ test.describe('Patients', () => {
     // Proves the recorder saw the search requests
     expect(urls.filter((url) => url.endsWith('/dashboard/patients?page=2')).length).toBeGreaterThan(2);
     expect(urls.filter((url) => url.toLowerCase().includes(term.toLowerCase()))).toEqual([]);
+  });
+
+  test('the sidebar link for the current list clears a search', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'patient-search-sidebar' });
+    const match = uniqueWord('Match');
+    const other = uniqueWord('Other');
+    await createPatient(user.id, { firstName: 'Pat', lastName: match });
+    await createPatient(user.id, { firstName: 'Pat', lastName: other });
+    await page.goto('/dashboard/patients');
+    const search = page.getByLabel('Search patients');
+    await fill(search, match);
+    await expect(page.getByRole('link', { name: `Pat ${match}` })).toBeVisible();
+    await expect(page.getByRole('link', { name: `Pat ${other}` })).toHaveCount(0);
+
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Patients' }).click();
+    await expect(search).toHaveValue('');
+    await expect(page.getByRole('link', { name: `Pat ${match}` })).toBeVisible();
+    await expect(page.getByRole('link', { name: `Pat ${other}` })).toBeVisible();
   });
 
   test('an old ?q= link shows the whole list and loses the term', async ({ page }) => {

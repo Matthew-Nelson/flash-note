@@ -37,6 +37,15 @@ interface SearchState<T> {
 
 const DEBOUNCE_MS = 250;
 
+function pageCount(total: number): number {
+  return Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
+}
+
+/** Matches were archived since the last request, so this page no longer exists. */
+function isEmptied({ items, total }: ListSearchPage<unknown>): boolean {
+  return items.length === 0 && total > 0;
+}
+
 /**
  * Search box for a server-rendered list. The unsearched list is passed as
  * `children`; typing swaps it for results from a Server Action.
@@ -47,8 +56,8 @@ const DEBOUNCE_MS = 250;
  * so nothing can submit it natively before hydration. The cost is that a search
  * can't be bookmarked or restored by a refresh or Back.
  *
- * The pages key this component on their URL params, so moving between pages or
- * filters clears the search.
+ * The pages give this component a new key on every server render, so any
+ * navigation to them clears the search.
  */
 export function ListSearch<T>({
   inputId,
@@ -68,6 +77,7 @@ export function ListSearch<T>({
   const [query, setQuery] = useState('');
   const [state, setState] = useState<SearchState<T> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const pagerRef = useRef<HTMLElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Only the latest request may update the results.
   const requestRef = useRef(0);
@@ -85,6 +95,22 @@ export function ListSearch<T>({
     return (): void => cleanup();
   }, []);
 
+  async function fetchPage(term: string, page: number): Promise<ActionResult<ListSearchPage<T>>> {
+    const form = new FormData();
+    form.set('query', term);
+    form.set('page', String(page));
+    for (const [name, value] of Object.entries(filters)) {
+      if (value) form.set(name, value);
+    }
+    try {
+      return await search(form);
+    } catch (error) {
+      // No usable response: the connection dropped or a deploy replaced the action.
+      reportActionFailure(error);
+      return { success: false, error: 'internal_error' };
+    }
+  }
+
   async function run(term: string, page: number): Promise<void> {
     const request = ++requestRef.current;
     // Paging keeps the current rows (and the focused pager button) on screen. A
@@ -92,23 +118,23 @@ export function ListSearch<T>({
     const paging = state?.term === term && state.result !== null;
     setState({ term, page, pending: true, error: null, result: paging ? state.result : null });
 
-    const form = new FormData();
-    form.set('query', term);
-    form.set('page', String(page));
-    for (const [name, value] of Object.entries(filters)) {
-      if (value) form.set(name, value);
-    }
-
-    let response: ActionResult<ListSearchPage<T>>;
-    try {
-      response = await search(form);
-    } catch (error) {
-      // No usable response: the connection dropped or a deploy replaced the action.
-      reportActionFailure(error);
-      response = { success: false, error: 'internal_error' };
-    }
+    let response = await fetchPage(term, page);
     if (request !== requestRef.current) return;
+    if (response.success && isEmptied(response.data)) {
+      // Load the last page that does exist. One attempt only: if that is empty
+      // too, fail with a retry button instead of chasing a changing list.
+      page = pageCount(response.data.total);
+      response = await fetchPage(term, page);
+      if (request !== requestRef.current) return;
+      if (response.success && isEmptied(response.data)) response = { success: false, error: 'internal_error' };
+    }
+    if (response.success && response.data.total === 0) page = 1;
 
+    const pagerStays = response.success && pageCount(response.data.total) > 1;
+    // The focused button is about to unmount; don't drop keyboard focus.
+    if (!pagerStays && pagerRef.current?.contains(document.activeElement)) {
+      inputRef.current?.focus();
+    }
     setState({
       term,
       page,
@@ -140,7 +166,7 @@ export function ListSearch<T>({
   }
 
   const result = state?.result ?? null;
-  const totalPages = result ? Math.max(1, Math.ceil(result.total / LIST_PAGE_SIZE)) : 1;
+  const totalPages = result ? pageCount(result.total) : 1;
   const count = result ? `${result.total} ${result.total === 1 ? noun.one : noun.many}` : '';
 
   let status = '';
@@ -200,8 +226,9 @@ export function ListSearch<T>({
       {state && result && (
         <div aria-busy={state.pending} className={state.pending ? 'opacity-60' : undefined}>
           {result.items.length === 0 ? renderEmpty(state.term) : renderItems(result.items)}
-          {(totalPages > 1 || result.page > 1) && (
+          {totalPages > 1 && (
             <nav
+              ref={pagerRef}
               aria-label="Search results pagination"
               className="mt-4 flex items-center justify-between"
             >

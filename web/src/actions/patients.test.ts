@@ -773,7 +773,9 @@ describe('searchPatientList', () => {
   });
 
   it("returns one page of the user's matches with only the fields the list shows", async () => {
-    const patient = createMockPatient({ id: PATIENT_ID, phone: '555-0100', context: 'private context' });
+    const patient = createMockPatient({
+      id: PATIENT_ID, phone: '555-0100', context: 'private context', createdAt: new Date(2026, 0, 1, 12),
+    });
     h.findPatientsByScope.mockResolvedValue({ patients: [patient], total: 51 });
     expect(await searchPatientList(form({ query: ' Marjorie ', page: '2' }))).toEqual({
       success: true,
@@ -781,7 +783,7 @@ describe('searchPatientList', () => {
         total: 51,
         items: [{
           id: PATIENT_ID, firstName: patient.firstName, lastName: patient.lastName,
-          dateOfBirth: patient.dateOfBirth, pronoun: patient.pronoun, createdAt: patient.createdAt,
+          dateOfBirth: patient.dateOfBirth, pronoun: patient.pronoun, addedOn: 'Jan 1, 2026',
         }],
       },
     });

@@ -13,14 +13,6 @@ interface PatientRowProps {
   patient: PatientListItem;
 }
 
-function formatAdded(date: Date): string {
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
 /**
  * Single row inside the patient list table. Hosts the archive flow (opens
  * the shared ConfirmDialog, dispatches archivePatientAction, then refreshes
@@ -62,7 +54,7 @@ export function PatientRow({ patient }: PatientRowProps): React.ReactElement {
         {patient.pronoun ?? '—'}
       </td>
       <td className="px-3 py-3 text-fn-base text-fn-text-secondary tabular-nums">
-        {formatAdded(patient.createdAt)}
+        {patient.addedOn}
       </td>
       <td className="px-3 py-3 text-right">
         <button

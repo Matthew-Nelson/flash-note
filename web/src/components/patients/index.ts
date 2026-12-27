@@ -10,4 +10,3 @@ export { PatientNotesTable } from './PatientNotesTable';
 export { PatientRow } from './PatientRow';
 export { PatientCreateForm } from './PatientCreateForm';
 export { ClientPatientDetail } from './ClientPatientDetail';
-export { SearchPatients } from './SearchPatients';

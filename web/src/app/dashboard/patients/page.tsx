@@ -28,7 +28,10 @@ export default async function PatientsPage({ searchParams }: PatientsPageProps) 
       <TopBar title="Patients" />
       <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6">
         <SearchPatients
-          key={page}
+          // New on every server render: a click on the sidebar link for this list
+          // keeps the URL, and must still clear a search. Searching and paging
+          // through results don't render the page, so they never remount this.
+          key={crypto.randomUUID()}
           toolbar={
             <Link href="/dashboard/patients/new" className="btn-primary mb-4 px-4 py-2.5 text-sm">
               Add patient

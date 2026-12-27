@@ -13,7 +13,17 @@ describe('toPatientListItem', () => {
     const item = toPatientListItem(createMockPatient({
       phone: '555-0100', email: 'jane@example.com', context: 'Post-op TKA',
     }));
-    expect(Object.keys(item).sort()).toEqual(['createdAt', 'dateOfBirth', 'firstName', 'id', 'lastName', 'pronoun']);
+    expect(Object.keys(item).sort()).toEqual(['addedOn', 'dateOfBirth', 'firstName', 'id', 'lastName', 'pronoun']);
+  });
+});
+
+describe('creation dates', () => {
+  // A Date formatted in the row uses the browser's zone and mismatches the
+  // server's HTML when the two are on different days.
+  it('are already text, so server and browser render the same day', () => {
+    const createdAt = new Date(2026, 3, 18, 12);
+    expect(toPatientListItem(createMockPatient({ createdAt })).addedOn).toBe('Apr 18, 2026');
+    expect(toNoteListItem(note({ createdAt })).createdOn).toBe('Apr 18, 2026');
   });
 });
 

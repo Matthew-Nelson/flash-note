@@ -242,7 +242,77 @@ describe('ListSearch', () => {
     });
   });
 
+  describe('a results page emptied by archiving', () => {
+    async function openPage2(...responses: Response[]) {
+      search.mockResolvedValueOnce(found(['First'], 51));
+      for (const response of responses) search.mockResolvedValueOnce(response);
+      render(view());
+      await searchFor('knee');
+      const next = screen.getByRole('button', { name: 'Next' });
+      next.focus();
+      fireEvent.click(next);
+      await elapse(0);
+    }
+
+    it('loads the last page that still has matches, and keeps keyboard focus', async () => {
+      await openPage2(found([], 50), found(['Still here'], 50));
+      expect(search).toHaveBeenCalledTimes(3);
+      expect(lastForm()).toEqual({ query: 'knee', page: '1' });
+      expect(screen.getByText('Still here')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(/^50 things found$/);
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+      expect(box()).toHaveFocus();
+    });
+
+    it('stops after one more request and offers a retry', async () => {
+      await openPage2(found([], 50), found([], 50));
+      search.mockResolvedValue(found([], 50));
+      await elapse(1000);
+      expect(search).toHaveBeenCalledTimes(3);
+      expect(screen.getByText('Curated internal_error')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    });
+
+    it('shows the empty state without a pager when nothing matches any more', async () => {
+      await openPage2(found([], 0));
+      expect(search).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('heading', { name: 'Nothing matches "knee"' })).toBeInTheDocument();
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+      expect(box()).toHaveFocus();
+    });
+  });
+
   describe('failures', () => {
+    it('moves focus to the input when paging fails, and retries that page', async () => {
+      search.mockResolvedValueOnce(found(['First'], 101));
+      render(view());
+      await searchFor('knee');
+      const next = screen.getByRole('button', { name: 'Next' });
+      next.focus();
+      search.mockResolvedValueOnce({ success: false, error: 'internal_error' });
+      fireEvent.click(next);
+      await elapse(0);
+      expect(screen.queryByText('First')).not.toBeInTheDocument();
+      expect(box()).toHaveFocus();
+
+      search.mockResolvedValueOnce(found(['Second'], 101));
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await elapse(0);
+      expect(lastForm()).toEqual({ query: 'knee', page: '2' });
+      expect(screen.getByText('Second')).toBeInTheDocument();
+    });
+
+    it('does not take focus from somewhere else on the page', async () => {
+      search.mockResolvedValueOnce(found(['First'], 101));
+      render(view());
+      await searchFor('knee');
+      search.mockResolvedValueOnce({ success: false, error: 'internal_error' });
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      screen.getByRole('link', { name: 'Add' }).focus();
+      await elapse(0);
+      expect(screen.getByRole('link', { name: 'Add' })).toHaveFocus();
+    });
+
     it('shows and announces curated copy, and retries the same search', async () => {
       search.mockResolvedValueOnce({ success: false, error: 'rate_limit_exceeded' });
       const { container } = render(view());

@@ -287,7 +287,25 @@ test.describe('Saved notes', () => {
     expect(urls.filter((url) => url.includes(knee) || url.includes(absent))).toEqual([]);
   });
 
-  test("search stays within the page's patient filter", async ({ page }) => {
+  test('the sidebar link for the current list clears a search', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'notes-sidebar' });
+    const knee = uniqueWord('knee');
+    const shoulder = uniqueWord('shoulder');
+    await createNote(user.id, { subjective: `Reports ${knee} pain.` });
+    await createNote(user.id, { subjective: `Reports ${shoulder} pain.` });
+    await page.goto('/dashboard/notes');
+    const search = page.getByLabel('Search notes');
+    await fill(search, knee);
+    await expect(page.getByText(knee)).toBeVisible();
+    await expect(page.getByText(shoulder)).toHaveCount(0);
+
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notes', exact: true }).click();
+    await expect(search).toHaveValue('');
+    await expect(page.getByText(knee)).toBeVisible();
+    await expect(page.getByText(shoulder)).toBeVisible();
+  });
+
+  test("search stays within the page's patient filter until the filter is dropped", async ({ page }) => {
     const user = await signInNewUser(page, { label: 'notes-filter' });
     const patient = await createPatient(user.id, { firstName: 'Pat', lastName: uniqueWord('Filter') });
     const term = uniqueWord('knee');
@@ -299,6 +317,12 @@ test.describe('Saved notes', () => {
     await expect(page.getByRole('status').filter({ hasText: '1 note found' })).toBeAttached();
     await expect(page.getByText(`Linked ${term} pain.`, { exact: true })).toBeVisible();
     await expect(page.getByText(`Unlinked ${term} pain.`)).toHaveCount(0);
+
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notes', exact: true }).click();
+    await expect(page).toHaveURL('/dashboard/notes');
+    await expect(page.getByLabel('Search notes')).toHaveValue('');
+    await expect(page.getByText(`Linked ${term} pain.`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`Unlinked ${term} pain.`)).toBeVisible();
   });
 
   test('editing a section saves it and records a version', async ({ page }) => {

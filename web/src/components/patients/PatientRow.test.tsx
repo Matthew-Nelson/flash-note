@@ -16,7 +16,11 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { PatientRow } from './PatientRow';
+import type { Patient } from '@/lib/types';
+import { toPatientListItem } from '@/lib/utils/list-items';
 import { createMockPatient } from '@/test/factories/patient-factory';
+
+const mockItem = (overrides?: Partial<Patient>) => toPatientListItem(createMockPatient(overrides));
 
 function rowWrap(children: React.ReactNode): React.ReactElement {
   return (
@@ -28,7 +32,7 @@ function rowWrap(children: React.ReactNode): React.ReactElement {
 
 describe('PatientRow', () => {
   it('renders patient name as a link to their detail page', () => {
-    const patient = createMockPatient({
+    const patient = mockItem({
       id: 'pid-1',
       firstName: 'Jane',
       lastName: 'Doe',
@@ -39,7 +43,7 @@ describe('PatientRow', () => {
   });
 
   it('archive button has accessible name including full patient name (Rule 11)', () => {
-    const patient = createMockPatient({
+    const patient = mockItem({
       firstName: 'Jane',
       lastName: 'Doe',
     });
@@ -50,7 +54,7 @@ describe('PatientRow', () => {
   });
 
   it('archive button exposes 44px touch targets', () => {
-    const patient = createMockPatient();
+    const patient = mockItem();
     render(rowWrap(<PatientRow patient={patient} />));
     const btn = screen.getByRole('button', { name: /archive patient/i });
     expect(btn.className).toContain('min-h-[44px]');
@@ -59,7 +63,7 @@ describe('PatientRow', () => {
 
   it('clicking archive opens ConfirmDialog with UI-SPEC copy', async () => {
     const user = userEvent.setup();
-    const patient = createMockPatient({
+    const patient = mockItem({
       firstName: 'Jane',
       lastName: 'Doe',
     });
@@ -85,7 +89,7 @@ describe('PatientRow', () => {
   it('confirming archive fires archivePatientAction and refreshes', async () => {
     const user = userEvent.setup();
     h.archivePatientAction.mockResolvedValueOnce({ success: true });
-    const patient = createMockPatient({ id: 'pid-1' });
+    const patient = mockItem({ id: 'pid-1' });
     render(rowWrap(<PatientRow patient={patient} />));
     await user.click(
       screen.getByRole('button', { name: /archive patient/i }),
@@ -103,7 +107,7 @@ describe('PatientRow', () => {
       success: false,
       error: 'archive_failed',
     });
-    const patient = createMockPatient();
+    const patient = mockItem();
     render(rowWrap(<PatientRow patient={patient} />));
     await user.click(
       screen.getByRole('button', { name: /archive patient/i }),
@@ -119,7 +123,7 @@ describe('PatientRow', () => {
   });
 
   it('renders DOB from string value', () => {
-    const patient = createMockPatient({
+    const patient = mockItem({
       dateOfBirth: '1990-06-20',
     });
     render(rowWrap(<PatientRow patient={patient} />));
@@ -127,7 +131,7 @@ describe('PatientRow', () => {
   });
 
   it('renders em dash for invalid DOB', () => {
-    const patient = createMockPatient({
+    const patient = mockItem({
       dateOfBirth: 'not-a-date',
     });
     render(rowWrap(<PatientRow patient={patient} />));
@@ -136,14 +140,19 @@ describe('PatientRow', () => {
   });
 
   it('renders em dash for null DOB', () => {
-    const patient = createMockPatient({ dateOfBirth: null });
+    const patient = mockItem({ dateOfBirth: null });
     render(rowWrap(<PatientRow patient={patient} />));
     expect(screen.getAllByRole('cell')[1].textContent).toBe('—');
   });
 
+  it('shows the added date exactly as the server formatted it', () => {
+    render(rowWrap(<PatientRow patient={{ ...mockItem(), addedOn: 'Apr 18, 2026' }} />));
+    expect(screen.getAllByRole('cell')[3].textContent).toBe('Apr 18, 2026');
+  });
+
   it('Cancel ("Keep patient") closes the dialog without calling the action', async () => {
     const user = userEvent.setup();
-    const patient = createMockPatient();
+    const patient = mockItem();
     render(rowWrap(<PatientRow patient={patient} />));
     await user.click(
       screen.getByRole('button', { name: /archive patient/i }),

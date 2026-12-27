@@ -29,8 +29,8 @@ interface Props {
  * never one of them (see ListSearch).
  * Pagination: 50 per page. "New note" CTA linked in the header.
  *
- * The key clears a search when the page or filters change, and gives each one a
- * fresh <Suspense> so its skeleton shows.
+ * The key also gives each page and filter a fresh <Suspense>, so its skeleton
+ * shows.
  */
 export default async function NotesPage({ searchParams }: Props) {
   const session = await getSession();
@@ -45,7 +45,10 @@ export default async function NotesPage({ searchParams }: Props) {
       <TopBar title="Notes" />
       <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6">
         <SearchNotes
-          key={`${patientId ?? ''}::${noteType ?? ''}::${page}`}
+          // New on every server render: a click on the sidebar link for this list
+          // keeps the URL, and must still clear a search. Searching and paging
+          // through results don't render the page, so they never remount this.
+          key={crypto.randomUUID()}
           noteType={noteType}
           patientId={patientId}
           toolbar={
