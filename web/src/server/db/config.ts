@@ -53,7 +53,8 @@ const baseSchema = z.object({
   PILOT_MODE: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
 
   // Number of entries to skip after the client IP in x-forwarded-for.
-  // The Cloud Run pilot uses its direct run.app URL and explicitly sets 0.
+  // The Cloud Run pilot sets 0, which is right for its direct run.app URL.
+  // Visitors to pilot.flashnote.co are identified through EDGE_SECRETS instead.
   // The default of 1 is for deployments with a separate Google load balancer.
   TRUSTED_PROXY_COUNT: z.coerce.number().int().min(0).max(10).default(1),
 
