@@ -279,6 +279,27 @@ describe('ListSearch', () => {
       expect(lastForm()).toEqual({ query: 'hip', page: '1' });
       expect(screen.getByText('Match')).toBeInTheDocument();
     });
+
+    it('searches the term typed back before the newer search has rendered', async () => {
+      search.mockImplementation((form) => {
+        const query = form.get('query');
+        return Promise.resolve(found([`Row for ${typeof query === 'string' ? query : ''}`]));
+      });
+      render(view());
+      await searchFor('knee');
+      type('knees');
+      // One act: the debounce fires and the box changes with no render between.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+        type('knee');
+      });
+      await elapse(250);
+      expect(lastForm()).toEqual({ query: 'knee', page: '1' });
+      expect(screen.getByText('Row for knee')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(/^1 thing found$/);
+      // A new search, not a page change.
+      expect(window.scrollTo).not.toHaveBeenCalled();
+    });
   });
 
   describe('pagination', () => {
@@ -319,6 +340,15 @@ describe('ListSearch', () => {
       fireEvent.click(button('Previous'));
       await elapse(0);
       expect(pager()).toHaveTextContent('Page 2 of 3');
+    });
+
+    it('does not scroll for a page that lands after the term has changed', async () => {
+      render(view());
+      await searchFor('knee');
+      fireEvent.click(button('Next'));
+      type('hip');
+      await elapse(0);
+      expect(window.scrollTo).not.toHaveBeenCalled();
     });
 
     it('starts a new term on page 1', async () => {

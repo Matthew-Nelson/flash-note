@@ -81,10 +81,14 @@ export function ListSearch<T>({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Only the latest request may update the results.
   const requestRef = useRef(0);
+  // The term last sent. A ref, because the debounce can send one before a
+  // render, and handlers would still see the previous term in `state`.
+  const searchedRef = useRef<string | null>(null);
 
   const cleanupRef = useRef(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     requestRef.current++;
+    searchedRef.current = null;
     setQuery('');
     setState(null);
   });
@@ -115,7 +119,8 @@ export function ListSearch<T>({
     const request = ++requestRef.current;
     // Paging keeps the current rows (and the focused pager button) on screen. A
     // new term must not show the old term's matches under it.
-    const paging = state?.term === term && state.result !== null;
+    const paging = searchedRef.current === term && state?.term === term && state.result !== null;
+    searchedRef.current = term;
     setState({ term, page, pending: true, error: null, result: paging ? state.result : null });
 
     let response = await fetchPage(term, page);
@@ -143,7 +148,8 @@ export function ListSearch<T>({
       result: response.success ? { ...response.data, page } : null,
     });
     // As a page link would; the pager is below the rows.
-    if (paging && response.success) window.scrollTo(0, 0);
+    // Not if the box has moved on: this page is then hidden.
+    if (paging && response.success && inputRef.current?.value.trim() === term) window.scrollTo(0, 0);
   }
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>): void {
@@ -157,7 +163,7 @@ export function ListSearch<T>({
     setQuery(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     // Same term (e.g. a trailing space): keep the results and their page.
-    if (term === state?.term) return;
+    if (term === searchedRef.current) return;
     debounceRef.current = setTimeout(() => void run(term, 1), DEBOUNCE_MS);
   }
 
