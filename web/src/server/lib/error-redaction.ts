@@ -98,7 +98,9 @@ function cleanCopy(value: unknown, sensitive: Map<string, string>, ancestors: un
   if (isErrorLike(value) && (!isPlainObject(value) || isDatabaseError(value))) {
     return cleanError(value, copy);
   }
-  if (!isPlainObject(value)) return value;
+  if (value instanceof Date) return value;
+  // Anything else may hold connection details or data. pg-pool, for one, attaches its client.
+  if (!isPlainObject(value)) return `[${value.constructor.name}]`;
   return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, copy(child)]));
 }
 

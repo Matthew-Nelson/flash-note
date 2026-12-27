@@ -238,6 +238,15 @@ describe('production error logging', () => {
     expect(lastEntry().err).not.toHaveProperty('raw');
   });
 
+  it('names the client that pg-pool attaches to a dropped connection, and logs none of it', () => {
+    const client = new pg.Client('postgres://db_user:db_password@db.example/flashnote');
+    const at = new Date(0);
+    logger.error({ err: Object.assign(new Error('Connection terminated'), { client, at }) }, 'pool error');
+
+    expect(lines[0]).not.toMatch(/db_user|db_password|db\.example/);
+    expect(lastEntry().err).toMatchObject({ message: 'Connection terminated', client: '[Client]', at: at.toISOString() });
+  });
+
   it('leaves ordinary errors and values intact', () => {
     const err = Object.assign(new Error('write EPIPE'), { code: 'EPIPE', syscall: 'write' });
     logger.error({ err, userId: 'user-1' }, 'Email send failed');
