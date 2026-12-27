@@ -25,7 +25,7 @@ Vitest picks up `src/**/*.test.{ts,tsx}` (`web/vitest.config.ts`). `tests/e2e/**
 
 ### Unit and component tests
 
-- Tests live next to the code they cover. There are 154 `*.test.ts(x)` files under `web/src/` (`find src -name '*.test.ts*'`), 9 of them in `src/test/integration/`.
+- Tests live next to the code they cover. There are 161 `*.test.ts(x)` files under `web/src/` (`find src -name '*.test.ts*'`), 11 of them in `src/test/integration/`.
 - Global setup is `web/src/test/setup.ts`. It loads jest-dom matchers, mocks `server-only` and `next/navigation`, installs a spy-able `sessionStorage`, and runs RTL `cleanup()` after each test (required for React 19).
 - Shared helpers in `web/src/test/`: `dal-helpers.ts` (mock `db.query` / pool client, row builders), `form-data.ts` (`toFormData`), `factories/` (session, patient, clinical note, template, version, style preference), `db-harness.ts` (real-Postgres harness, see below).
 - DAL unit tests use the mocked query helpers in `dal-helpers.ts`.

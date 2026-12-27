@@ -197,7 +197,12 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
     }
 
     await expect(generation.reservePilotAttempt(operatorId)).rejects.toMatchObject({ code: 'pilot_access_required' });
-    await expect(sessions.createSession(operatorId)).rejects.toBeInstanceOf(sessions.SessionAccessDeniedError);
+    const client = await database.pool.connect();
+    try {
+      await expect(sessions.createSession(operatorId, {}, client)).rejects.toBeInstanceOf(sessions.SessionAccessDeniedError);
+    } finally {
+      client.release();
+    }
     const recruiter = await verifiedTester('recruiter@example.test', 'recruiter');
     const firstPt = await verifiedTester('first-pt@example.test', 'pt');
     const secondPt = await verifiedTester('second-pt@example.test', 'pt');

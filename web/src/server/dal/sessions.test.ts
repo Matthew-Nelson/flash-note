@@ -13,7 +13,6 @@ import {
   mockDbQuery,
   mockClientQuery,
   mockGetPoolClient,
-  setupMockClient,
   createMockSessionWithUserRow,
 } from '@/test/dal-helpers';
 import {
@@ -46,31 +45,23 @@ describe('Session DAL', () => {
   // --- createSession ---
 
   describe('createSession', () => {
-    it('should create a session with correct params in own transaction', async () => {
-      const mockClient = setupMockClient();
-      // BEGIN
-      mockClientQuery.mockResolvedValueOnce({ rows: [] });
+    const client = { query: mockClientQuery, release: vi.fn() } as never;
+
+    it('should create a session with correct params', async () => {
       // enforceSessionLimit COUNT query
       mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '0' }] });
       // INSERT RETURNING
       mockClientQuery.mockResolvedValueOnce({ rows: [{ id: 'new-session-id' }] });
-      // COMMIT
-      mockClientQuery.mockResolvedValueOnce({ rows: [] });
 
       const result = await createSession('user-123', {
         ipAddress: '192.168.1.1',
         userAgent: 'Mozilla/5.0',
-      });
+      }, client);
 
       expect(result.id).toBe('new-session-id');
       expect(result.userId).toBe('user-123');
       expect(result.token).toBe('test-uuid-token');
       expect(result.expiresAt).toBeInstanceOf(Date);
-
-      // Verify BEGIN/COMMIT
-      expect(mockClientQuery).toHaveBeenCalledWith('BEGIN');
-      expect(mockClientQuery).toHaveBeenCalledWith('COMMIT');
-      expect(mockClient.release).toHaveBeenCalled();
 
       // Verify INSERT stores the SHA-256 hash in the token_hash position, never the raw token
       const insertCall = mockClientQuery.mock.calls.find(
@@ -89,26 +80,20 @@ describe('Session DAL', () => {
     });
 
     it('should return raw token for cookie (not hash)', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] }); // BEGIN
       mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '0' }] });
       mockClientQuery.mockResolvedValueOnce({ rows: [{ id: 'sess-id' }] });
-      mockClientQuery.mockResolvedValueOnce({ rows: [] }); // COMMIT
-      setupMockClient();
 
-      const result = await createSession('user-123');
+      const result = await createSession('user-123', {}, client);
       expect(result.token).toBe('test-uuid-token');
       // Token should NOT be a hash
       expect(result.token).not.toMatch(/^[a-f0-9]{64}$/);
     });
 
     it('should sanitize IP address before INSERT', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] }); // BEGIN
       mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '0' }] });
       mockClientQuery.mockResolvedValueOnce({ rows: [{ id: 'sess-id' }] });
-      mockClientQuery.mockResolvedValueOnce({ rows: [] }); // COMMIT
-      setupMockClient();
 
-      await createSession('user-123', { ipAddress: 'not-an-ip' });
+      await createSession('user-123', { ipAddress: 'not-an-ip' }, client);
 
       // sanitizeIpAddress returns null for invalid IPs
       const insertCall = mockClientQuery.mock.calls.find(
@@ -117,36 +102,27 @@ describe('Session DAL', () => {
       expect((insertCall![1] as unknown[])[3]).toBeNull(); // ip_address param
     });
 
-    it('should use external client when provided (no own transaction)', async () => {
+    it('should leave the transaction to the caller', async () => {
       mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '0' }] });
       mockClientQuery.mockResolvedValueOnce({ rows: [{ id: 'sess-id' }] });
 
-      const externalClient = { query: mockClientQuery, release: vi.fn() } as never;
-      const result = await createSession('user-123', {}, externalClient);
+      await createSession('user-123', {}, client);
 
-      expect(result.id).toBe('sess-id');
-      // Should NOT call BEGIN/COMMIT — caller manages transaction
-      const beginCalls = mockClientQuery.mock.calls.filter(
-        (call) => call[0] === 'BEGIN'
-      );
-      expect(beginCalls).toHaveLength(0);
-      // Should NOT call getPoolClient
+      const statements = mockClientQuery.mock.calls.map(([sql]) => String(sql));
+      expect(statements).toHaveLength(2);
+      expect(statements.join()).not.toMatch(/BEGIN|COMMIT|ROLLBACK/);
       expect(mockGetPoolClient).not.toHaveBeenCalled();
     });
 
-    it('should enforce session limit within transaction', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] }); // BEGIN
+    it('should enforce session limit before inserting', async () => {
       // Session count at limit
       mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '5' }] });
       // Delete oldest
       mockClientQuery.mockResolvedValueOnce({ rows: [{ id: 'old-sess' }] });
       // INSERT
       mockClientQuery.mockResolvedValueOnce({ rows: [{ id: 'new-sess' }] });
-      mockClientQuery.mockResolvedValueOnce({ rows: [] }); // COMMIT
 
-      setupMockClient();
-
-      await createSession('user-123');
+      await createSession('user-123', {}, client);
 
       // Verify delete query was called
       const deleteCall = mockClientQuery.mock.calls.find(
@@ -156,33 +132,19 @@ describe('Session DAL', () => {
     });
 
     it('should throw when INSERT returns no rows (Rule 10)', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] }); // BEGIN
       mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '0' }] });
       mockClientQuery.mockResolvedValueOnce({ rows: [] }); // Empty RETURNING (INSERT)
-      // ROLLBACK will also be called
-      mockClientQuery.mockResolvedValueOnce({ rows: [] });
-      setupMockClient();
 
       await expect(
-        createSession('user-123')
+        createSession('user-123', {}, client)
       ).rejects.toThrow('Session insert returned no rows');
-      expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
-      expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
     });
 
-    it('should ROLLBACK on error and release client', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] }); // BEGIN
+    it('should pass a database error to the caller', async () => {
       mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '0' }] }); // COUNT
       mockClientQuery.mockRejectedValueOnce(new Error('DB error')); // INSERT fails
-      mockClientQuery.mockResolvedValueOnce({ rows: [] }); // ROLLBACK
 
-      const mockClient = setupMockClient();
-
-      await expect(createSession('user-123')).rejects.toThrow('DB error');
-      expect(mockClientQuery).toHaveBeenCalledWith('BEGIN');
-      expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
-      expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
-      expect(mockClient.release).toHaveBeenCalled();
+      await expect(createSession('user-123', {}, client)).rejects.toThrow('DB error');
     });
   });
 

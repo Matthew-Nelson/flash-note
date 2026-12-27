@@ -117,10 +117,10 @@ describe('auth service', () => {
       });
       mockResetFailedAttempts.mockResolvedValueOnce(undefined);
 
-      // createSession: getPoolClient + BEGIN + count + insert + COMMIT
       const mockClient = setupMockClient();
       mockClientQuery
         .mockResolvedValueOnce({ rows: [] })  // BEGIN
+        .mockResolvedValueOnce({ rows: [{ id: 'test-user-id' }] })  // Lock user, password unchanged
         .mockResolvedValueOnce({ rows: [{ count: '0' }] })  // COUNT sessions
         .mockResolvedValueOnce({ rows: [{ id: 'session-1' }] })  // INSERT session
         .mockResolvedValueOnce({ rows: [] }); // COMMIT
@@ -133,7 +133,32 @@ describe('auth service', () => {
         token: expect.any(String),
         emailVerificationRequired: false,
       });
+      expect(mockClientQuery.mock.calls[0][0]).toBe('BEGIN');
+      expect(mockClientQuery.mock.calls[4][0]).toBe('COMMIT');
       expect(mockClient.release).toHaveBeenCalled();
+    });
+
+    it('issues no session when the password changed after it was checked', async () => {
+      mockDbQuery.mockResolvedValueOnce({ rows: [createMockUserRow()] });
+      vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never);
+      mockGetAccountLockoutStatus.mockResolvedValueOnce({ isLocked: false });
+      const mockClient = setupMockClient();
+      mockClientQuery
+        .mockResolvedValueOnce({ rows: [] })  // BEGIN
+        .mockResolvedValueOnce({ rows: [] })  // Lock user: hash no longer matches
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
+      await expect(login('test@example.com', 'Password1', context)).resolves.toEqual({
+        success: false, error: 'invalid_credentials',
+      });
+      expect(mockClientQuery).not.toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO sessions'), expect.anything(),
+      );
+      expect(mockClient.release).toHaveBeenCalled();
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        userId: 'test-user-id', action: 'LOGIN_FAILED',
+        metadata: { emailProvided: true, reason: 'credentials_changed' },
+      }));
     });
 
     it.each([true, false])('handles session denial=%s without issuing a token', async (denied) => {
@@ -142,7 +167,9 @@ describe('auth service', () => {
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never);
       mockGetAccountLockoutStatus.mockResolvedValueOnce({ isLocked: false });
       setupMockClient();
-      mockClientQuery.mockResolvedValueOnce({ rows: [] });
+      mockClientQuery
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ id: 'test-user-id' }] });
       if (denied) {
         mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '0', pilot_access_denied: true }] });
         await expect(login('test@example.com', 'Password1', context)).resolves.toEqual({
@@ -287,6 +314,7 @@ describe('auth service', () => {
       setupMockClient();
       mockClientQuery
         .mockResolvedValueOnce({ rows: [] })  // BEGIN
+        .mockResolvedValueOnce({ rows: [{ id: 'test-user-id' }] })
         .mockResolvedValueOnce({ rows: [{ count: '0' }] })
         .mockResolvedValueOnce({ rows: [{ id: 'session-1' }] })
         .mockResolvedValueOnce({ rows: [] }); // COMMIT
@@ -308,6 +336,7 @@ describe('auth service', () => {
       setupMockClient();
       mockClientQuery
         .mockResolvedValueOnce({ rows: [] })  // BEGIN
+        .mockResolvedValueOnce({ rows: [{ id: 'test-user-id' }] })
         .mockResolvedValueOnce({ rows: [{ count: '0' }] })
         .mockResolvedValueOnce({ rows: [{ id: 'session-1' }] })
         .mockResolvedValueOnce({ rows: [] }); // COMMIT
@@ -333,6 +362,7 @@ describe('auth service', () => {
       setupMockClient();
       mockClientQuery
         .mockResolvedValueOnce({ rows: [] })  // BEGIN
+        .mockResolvedValueOnce({ rows: [{ id: 'test-user-id' }] })
         .mockResolvedValueOnce({ rows: [{ count: '0' }] })
         .mockResolvedValueOnce({ rows: [{ id: 'session-1' }] })
         .mockResolvedValueOnce({ rows: [] }); // COMMIT
@@ -361,6 +391,7 @@ describe('auth service', () => {
       setupMockClient();
       mockClientQuery
         .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ id: 'test-user-id' }] })
         .mockResolvedValueOnce({ rows: [{ count: '0' }] })
         .mockResolvedValueOnce({ rows: [{ id: 'session-1' }] })
         .mockResolvedValueOnce({ rows: [] });

@@ -185,6 +185,7 @@ describe('auth service integration', () => {
       mockGetPoolClient.mockResolvedValue(mockClient);
       mockClientQuery
         .mockResolvedValueOnce({ rows: [] })               // BEGIN
+        .mockResolvedValueOnce({ rows: [{ id: 'test-user-id' }] }) // lock user
         .mockResolvedValueOnce({ rows: [{ count: '0' }] }) // session count
         .mockResolvedValueOnce({ rows: [{ id: 'sess-1' }] }) // session insert
         .mockResolvedValueOnce({ rows: [] });               // COMMIT
