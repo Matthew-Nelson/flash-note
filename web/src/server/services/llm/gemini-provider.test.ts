@@ -11,7 +11,7 @@ import {
   OutputTruncatedError,
   NetworkError,
 } from './errors';
-import type { LLMRequestConfig, LLMRetryConfig } from './types';
+import { DEFAULT_RETRY_CONFIG, type LLMRequestConfig, type LLMRetryConfig } from './types';
 
 // Mock logger
 const mockLogger = vi.hoisted(() => ({
@@ -1059,6 +1059,8 @@ describe('GeminiProvider time budget', () => {
   it.each([
     ['seconds', '3600'],
     ['an HTTP date', 'Thu, 01 Jan 2099 00:00:00 GMT'],
+    // Would still leave time for another call, so only the delay limit refuses it.
+    ['just over the limit', '40'],
   ])('fails at once when Retry-After in %s is over the limit', async (_form, retryAfter) => {
     mockFetch.mockResolvedValue(httpError(429, retryAfter));
 
@@ -1115,14 +1117,14 @@ describe('GeminiProvider time budget', () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it('does not reserve a retry when the token refresh leaves too little time', async () => {
+  it('reports the rate limit when the token refresh leaves no time for its retry', async () => {
     const token = (expiresIn: number) => ({
       ok: true,
       json: () => Promise.resolve({ access_token: 'token', expires_in: expiresIn }),
     });
     mockFetch
       .mockResolvedValueOnce(token(90))
-      .mockImplementationOnce(after(48_000, httpError(500)))
+      .mockImplementationOnce(after(48_000, httpError(429)))
       .mockImplementationOnce(after(4_000, token(3600)));
     const beforeAttempt = vi.fn().mockResolvedValue(undefined);
     const provider = new GeminiProvider({ ...providerConfig, useADC: true });
@@ -1132,8 +1134,35 @@ describe('GeminiProvider time budget', () => {
     );
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(state.error).toBeInstanceOf(TimeoutError);
+    expect(state.error).toBeInstanceOf(RateLimitError);
     expect(beforeAttempt).toHaveBeenCalledTimes(1);
     expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('caps the token fetch at the time left', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    mockFetch
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ access_token: 't', expires_in: 3600 }) })
+      .mockResolvedValueOnce(success);
+    const provider = new GeminiProvider({
+      ...providerConfig,
+      useADC: true,
+      retryConfig: { ...DEFAULT_RETRY_CONFIG, totalBudgetMs: 2_000, minAttemptMs: 1_000 },
+    });
+
+    await provider.generatePTNote('s', 'u', requestConfig);
+
+    expect(timeout).toHaveBeenCalledWith(2_000);
+  });
+
+  it('leaves no timer running after a reservation and a call', async () => {
+    mockFetch.mockResolvedValueOnce(success);
+
+    await new GeminiProvider(providerConfig).generatePTNote('s', 'u', {
+      ...requestConfig,
+      beforeAttempt: () => Promise.resolve(),
+    });
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

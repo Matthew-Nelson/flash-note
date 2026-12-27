@@ -563,7 +563,7 @@ describe('generateNote (environment-dependent configuration)', () => {
     await expect(mod.generateNote(buildInput(), 'pilot-id')).resolves.toMatchObject({
       metadata: { model: 'mock-gemini' },
     });
-    expect(mockReservePilotAttempt).toHaveBeenCalledWith('pilot-id');
+    expect(mockReservePilotAttempt).toHaveBeenCalledWith('pilot-id', undefined);
   });
 
   it.each([

@@ -186,6 +186,11 @@ export class TimeoutError extends LLMError {
 }
 
 /**
+ * The generation's time budget ran out before another call could start.
+ */
+export class OutOfTimeError extends TimeoutError {}
+
+/**
  * Network error - connection issues, retryable.
  */
 export class NetworkError extends LLMError {

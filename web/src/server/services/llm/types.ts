@@ -24,7 +24,11 @@ export interface LLMRequestConfig {
   timeoutMs: number;
   /** Gemini 3 and later only. Earlier Gemini models reject it. */
   thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH';
-  beforeAttempt?: () => Promise<void>;
+  /**
+   * Runs before each model call. Resolves false, having reserved nothing, when
+   * it could not finish by latestStartMs.
+   */
+  beforeAttempt?: (latestStartMs?: number) => Promise<boolean | void>;
 }
 
 // Retry configuration

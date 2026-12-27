@@ -4,7 +4,12 @@ import { mockClientQuery, mockDbQuery, setupMockClient } from '@/test/dal-helper
 vi.mock('@/server/services/audit', () => ({ auditService: { logWithClient: vi.fn() } }));
 
 import { auditService } from '@/server/services/audit';
-import { getPilotGenerationStatus, reservePilotAttempt, updatePilotGeneration } from './pilot-generation';
+import {
+  getPilotGenerationStatus,
+  PilotReservationExpired,
+  reservePilotAttempt,
+  updatePilotGeneration,
+} from './pilot-generation';
 
 describe('pilot generation transactions', () => {
   it('commits a reservation before allowing generation', async () => {
@@ -36,6 +41,35 @@ describe('pilot generation transactions', () => {
     await expect(reservePilotAttempt('pilot-id')).rejects.toThrow(message);
     expect(mockClientQuery).toHaveBeenLastCalledWith('ROLLBACK');
     expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
+  });
+
+  it('rolls back a reservation that is too late by the time it would commit', async () => {
+    setupMockClient();
+    vi.useFakeTimers({ now: 1_000 });
+    mockClientQuery.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ cycle: 3, paused: false }] })
+      .mockResolvedValueOnce({ rows: [{ tester_role: 'pt' }] })
+      .mockImplementationOnce(() => {
+        vi.setSystemTime(2_001);
+        return Promise.resolve({ rows: [], rowCount: 1 });
+      })
+      .mockResolvedValue({ rows: [] });
+
+    await expect(reservePilotAttempt('pilot-id', 2_000)).rejects.toBeInstanceOf(PilotReservationExpired);
+    expect(mockClientQuery).toHaveBeenLastCalledWith('ROLLBACK');
+    expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
+    vi.useRealTimers();
+  });
+
+  it('gives up without counting an attempt when the lock arrives too late', async () => {
+    setupMockClient();
+    mockClientQuery.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ cycle: 3, paused: false }] })
+      .mockResolvedValue({ rows: [] });
+
+    await expect(reservePilotAttempt('pilot-id', Date.now() - 1)).rejects.toBeInstanceOf(PilotReservationExpired);
+    expect(mockClientQuery).toHaveBeenCalledTimes(3);
+    expect(mockClientQuery).toHaveBeenLastCalledWith('ROLLBACK');
   });
 
   it('fails closed when committing the last reservation is uncertain', async () => {

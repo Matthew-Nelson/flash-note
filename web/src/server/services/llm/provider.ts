@@ -16,7 +16,7 @@ import type {
   PTNoteResult,
 } from './types';
 import { DEFAULT_RETRY_CONFIG } from './types';
-import { LLMError, TimeoutError } from './errors';
+import { LLMError, OutOfTimeError } from './errors';
 
 /**
  * Interface for LLM providers.
@@ -89,12 +89,19 @@ export abstract class BaseLLMProvider implements LLMProvider {
    * Uses exponential backoff with jitter and respects retry-after headers.
    */
   protected async withRetry<T>(fn: () => Promise<T>, deadline: number): Promise<T> {
+    let lastError: LLMError | undefined;
+
     for (let attempt = 0; attempt <= this.retryConfig.maxRetries; attempt++) {
       try {
         return await fn();
       } catch (error) {
         if (!(error instanceof LLMError)) {
           throw error;
+        }
+
+        // Running out of time says less than the failure that led to the retry.
+        if (error instanceof OutOfTimeError) {
+          throw lastError ?? error;
         }
 
         if (!this.isRetryable(error.code) || attempt === this.retryConfig.maxRetries) {
@@ -114,6 +121,7 @@ export abstract class BaseLLMProvider implements LLMProvider {
         // SECURITY: Log retry attempt without PHI
         logger.warn({ source: 'llm_service', provider: this.name, attempt: attempt + 1, maxRetries: this.retryConfig.maxRetries, errorCode: error.code, delayMs: delay }, 'LLM retry attempt');
 
+        lastError = error;
         await this.sleep(delay);
       }
     }
@@ -141,7 +149,7 @@ export abstract class BaseLLMProvider implements LLMProvider {
 
   protected assertTimeForAttempt(deadline: number): void {
     if (deadline - Date.now() < this.retryConfig.minAttemptMs) {
-      throw new TimeoutError(this.name, this.retryConfig.totalBudgetMs);
+      throw new OutOfTimeError(this.name, this.retryConfig.totalBudgetMs);
     }
   }
 
@@ -153,7 +161,7 @@ export abstract class BaseLLMProvider implements LLMProvider {
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const expired = new Promise<never>((_resolve, reject) => {
       timeoutId = setTimeout(
-        () => reject(new TimeoutError(this.name, this.retryConfig.totalBudgetMs)),
+        () => reject(new OutOfTimeError(this.name, this.retryConfig.totalBudgetMs)),
         deadline - Date.now(),
       );
     });

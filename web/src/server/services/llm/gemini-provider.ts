@@ -18,6 +18,7 @@ import {
   ContentBlockedError,
   OutputTruncatedError,
   TimeoutError,
+  OutOfTimeError,
   NetworkError,
   ProviderError,
   ParseError,
@@ -181,7 +182,11 @@ export class GeminiProvider extends BaseLLMProvider {
     // Checked before beforeAttempt, which spends one of a pilot user's attempts.
     this.assertTimeForAttempt(deadline);
     if (config.beforeAttempt) {
-      await this.withinDeadline(config.beforeAttempt(), deadline);
+      const latestStartMs = deadline - this.retryConfig.minAttemptMs;
+      const reserved = await this.withinDeadline(config.beforeAttempt(latestStartMs), deadline);
+      if (reserved === false) {
+        throw new OutOfTimeError(this.name, this.retryConfig.totalBudgetMs);
+      }
     }
     const timeoutMs = Math.min(config.timeoutMs, deadline - Date.now());
     const controller = new AbortController();

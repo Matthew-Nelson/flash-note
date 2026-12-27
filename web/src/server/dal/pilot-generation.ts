@@ -16,7 +16,17 @@ export class PilotGenerationControlMissing extends Error {
   }
 }
 
-export async function reservePilotAttempt(userId: string): Promise<void> {
+export class PilotReservationExpired extends Error {
+  constructor() {
+    super('Pilot reservation came too late to be used');
+  }
+}
+
+export async function reservePilotAttempt(userId: string, latestStartMs = Infinity): Promise<void> {
+  // An attempt counted after this could not be used for a model call.
+  const assertStillUseful = () => {
+    if (Date.now() > latestStartMs) throw new PilotReservationExpired();
+  };
   const client = await getPoolClient();
   try {
     await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
@@ -26,6 +36,8 @@ export async function reservePilotAttempt(userId: string): Promise<void> {
       'SELECT cycle, paused FROM pilot_generation_control WHERE singleton FOR UPDATE',
     );
     if (!control) throw new PilotGenerationControlMissing();
+    // Waiting for the lock is where a reservation can stall.
+    assertStillUseful();
     if (control.paused) throw new PilotGenerationDenied('pilot_generation_paused');
 
     const { rows: [grant] } = await client.query<{ tester_role: 'pt' | 'recruiter' }>(
@@ -47,6 +59,7 @@ export async function reservePilotAttempt(userId: string): Promise<void> {
       [control.cycle, userId, grant.tester_role === 'pt' ? 50 : 5],
     );
     if (result.rowCount !== 1) throw new PilotGenerationDenied('pilot_generation_limit');
+    assertStillUseful();
     await client.query('COMMIT');
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
