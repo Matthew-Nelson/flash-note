@@ -146,6 +146,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
 
       const issued = issue(operatorId);
       expect(issued.status).toBe(0);
+      expect(issued.stdout).toContain('fictional patients and visits only');
       expect((await stat(output)).mode & 0o777).toBe(0o600);
       const saved = await readFile(output, 'utf8');
       expect(saved.trim()).not.toBe('');

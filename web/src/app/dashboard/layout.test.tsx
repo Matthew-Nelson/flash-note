@@ -4,6 +4,10 @@ import { redirect } from 'next/navigation';
 import DashboardLayout from './layout';
 import type { SessionData } from '@/server/types';
 import { createMockSession } from '@/test/factories/session-factory';
+import { PilotReminder } from '@/components/PilotReminder';
+
+const mockConfig = vi.hoisted(() => ({ PILOT_MODE: false }));
+vi.mock('@/server/db/config', () => ({ config: mockConfig }));
 
 // Mock getSession
 const mockGetSession = vi.fn<() => Promise<SessionData | null>>();
@@ -41,6 +45,30 @@ describe('DashboardLayout', () => {
       DashboardLayout({ children: <div>child</div> })
     ).rejects.toThrow('NEXT_REDIRECT');
     expect(redirect).toHaveBeenCalledWith('/resend-verification');
+  });
+
+  it('redirects a pilot account that has not confirmed fictional patients only', async () => {
+    mockGetSession.mockResolvedValue(createMockSession({ mustConfirmFictionalOnly: true }));
+
+    await expect(DashboardLayout({ children: <div>child</div> })).rejects.toThrow('NEXT_REDIRECT');
+    expect(redirect).toHaveBeenCalledWith('/confirm-fictional-only');
+  });
+
+  it('sends an unverified pilot account to verification before the confirmation', async () => {
+    mockGetSession.mockResolvedValue(createMockSession({ emailVerified: false, mustConfirmFictionalOnly: true }));
+
+    await expect(DashboardLayout({ children: <div>child</div> })).rejects.toThrow('NEXT_REDIRECT');
+    expect(redirect).toHaveBeenCalledWith('/resend-verification');
+  });
+
+  it.each([[true, 1], [false, 0]])('turns reminders on only in pilot mode (pilot=%s)', async (pilotMode, count) => {
+    mockConfig.PILOT_MODE = pilotMode;
+    mockGetSession.mockResolvedValue(createMockSession());
+
+    render(await DashboardLayout({ children: <PilotReminder id="reminder" /> }));
+    mockConfig.PILOT_MODE = false;
+
+    expect(screen.queryAllByText(/fictional patients and visits only/)).toHaveLength(count);
   });
 
   it('renders DashboardShell with user email from session', async () => {

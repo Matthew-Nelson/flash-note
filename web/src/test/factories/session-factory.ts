@@ -13,6 +13,7 @@ export function createMockSession(overrides: Partial<SessionData> = {}): Session
     trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
     emailVerified: true,
     organizationId: null,
+    mustConfirmFictionalOnly: false,
     ...overrides,
   };
 }

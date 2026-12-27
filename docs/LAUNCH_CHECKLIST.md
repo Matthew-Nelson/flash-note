@@ -97,7 +97,7 @@ Records:
 1. Check that [Before inviting a physical therapist](#before-inviting-a-physical-therapist) is done.
 2. Run `issue` with the `pt` role and their email address. The code works only with that address and expires in 7 days. The app does not send it.
 3. Send them the signup link and the code yourself, with these ground rules:
-   - Fictional patients only. Never enter anything about a real one.
+   - We’re still in pilot, so please use fictional patients and visits only. If you enter real details by mistake, stop and tell me.
    - Check every number and unit against your shorthand. The note is a draft.
    - Access lasts 7 days from signup and can be extended. It allows 50 attempts at generating a note. Automatic retries count as attempts, so expect somewhat fewer than 50 notes.
    - The review screen lists degrees, strength grades out of 5, minutes, and percentages that are in the draft but not in the shorthand or patient context. It does not check other numbers, such as pain scores, reps, or distances, or whether a number is used correctly: "15 reps" in the shorthand hides a wrong "15°". An empty list does not mean the note is right.
@@ -155,6 +155,39 @@ GROUP BY p.user_id, p.tester_role, p.expires_at, p.disabled_at;
 ```
 
 The limits are 50 attempts for `pt` and 5 for `recruiter`. Each attempt is counted before it is sent to Vertex AI, including automatic retries and attempts that fail. `reset` is the only way to give an account more, and it resets every account.
+
+### If real patient data is entered
+
+The pilot is not approved for real patient information. Signup and the in-app reminders ask for fictional patients, but nothing stops someone typing real details. These steps limit the exposure. They are not legal advice and do not make the pilot HIPAA compliant.
+
+1. Tell the tester to stop, close the app, and not send you the details, a screenshot, or a copy of the note.
+2. Run [`disable`](#operator-reference) with their user ID. It ends their sessions and blocks sign-in, and deletes nothing. If other testers may be affected, `pause` generation too.
+3. Do not open, copy, paste, export, or screenshot the data. Do not put it in a GitHub issue, an email, a chat, or an AI tool.
+4. Write down only facts that identify no patient: when you were told, the tester's user ID, the IDs of the notes and patients involved, roughly when it was entered, whether a note was generated or saved, and what you have done since. Keep this outside the public repo.
+5. Do not delete anything, including Neon branches and snapshots, and do not run `enable` for that account. Get privacy or legal advice first. It should cover whether anyone must be notified, by when, and what has to be kept.
+6. Delete only once that advice says to, and plan for every place below.
+
+**Where the data could be**
+
+| Place | What it could hold |
+|-------|--------------------|
+| Neon tables | `patients` (name, date of birth, phone, email, context), `clinical_notes` (note text, original shorthand, patient context), and `note_versions` (the text of every saved section). Archiving a note or patient only hides it. |
+| Neon history, branches, and snapshots | Earlier states of those tables. The repo does not record the history window or whether other branches or snapshots exist, so check the Neon project. |
+| Vertex AI | Each generation sends the shorthand and patient context to Google, and automatic retries send them again, even if the note was never saved. The app does not control what Google keeps. Check Google's current data governance terms for Vertex AI, including caching and abuse monitoring. |
+| Cloud Run logs | The app avoids logging patient data and redacts known fields (`web/src/server/lib/logger.ts`), but that does not prove the logs are clean. Searching for a patient's name puts it in a query, so get advice first. |
+| `audit_logs` | Record IDs, times, and IP addresses. It is not meant to hold patient details, and its rows cannot be changed or deleted. |
+| The tester's device | An open tab, the clipboard, and anything they copied elsewhere. |
+
+**What removal would involve**
+
+This has not been tested, and there is no script for it. The app cannot do it: it archives instead of deleting, and editing a note adds a version while keeping the old one.
+
+- Triggers from migration 002 reject every update and delete on `note_versions`. Someone with the table owner's credentials would have to disable the delete trigger, remove the rows, and enable it again in one transaction.
+- Foreign keys fix the order: `note_versions`, then `clinical_notes`, then `patients`.
+- The rows would still exist in Neon's history until its window passes, and in any branch or snapshot made earlier.
+- Text already sent to Vertex AI or written to logs needs its own handling.
+
+Before using it on the pilot, write the procedure down and rehearse it with a fictional note in a disposable database.
 
 ## Infrastructure (Terraform in `infra/`)
 

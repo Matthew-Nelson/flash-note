@@ -17,6 +17,7 @@ import { loadNotePatient, searchNotePatients } from '@/actions/patients';
 import { PatientTypeahead } from '@/components/patients/PatientTypeahead';
 import { PatientCreateForm } from '@/components/patients/PatientCreateForm';
 import { PatientContextPreview } from './PatientContextPreview';
+import { PilotReminder, usePilotMode } from '../PilotReminder';
 import { mapNoteError } from './error-messages';
 
 export const NOTE_ERROR_MESSAGES: Record<string, string> = {
@@ -130,6 +131,7 @@ export function NoteGenerationForm({
   initialPatientId = null,
 }: NoteGenerationFormProps = {}) {
   const [selectedPatient, setSelectedPatient] = useState(initialPatient);
+  const pilotMode = usePilotMode();
   const [picker, setPicker] = useState<'search' | 'create' | 'loading' | null>(null);
   const [lookupFailed, setLookupFailed] = useState(false);
   const patientId = selectedPatient === undefined ? initialPatientId : selectedPatient?.id;
@@ -598,6 +600,8 @@ export function NoteGenerationForm({
                   {wordCount} {wordCount === 1 ? 'word' : 'words'}
                 </span>
               </div>
+              {/* The new patient form above shows its own */}
+              {picker !== 'create' && <PilotReminder id="session-notes-reminder" className="mb-3" />}
               <textarea
                 ref={quickNotesRef}
                 id="quickNotes"
@@ -613,7 +617,10 @@ export function NoteGenerationForm({
                 aria-invalid={!!fieldErrors?.quickNotes}
                 required
                 aria-required="true"
-                aria-describedby={fieldErrors?.quickNotes ? 'quickNotes-error' : undefined}
+                aria-describedby={[
+                  pilotMode && 'session-notes-reminder',
+                  fieldErrors?.quickNotes && 'quickNotes-error',
+                ].filter(Boolean).join(' ') || undefined}
                 maxLength={5000}
                 rows={9}
                 placeholder="Pt reports decreased L knee pain 5/10, AROM flexion 95deg, performed manual therapy and therapeutic exercise..."

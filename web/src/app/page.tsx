@@ -75,7 +75,9 @@ export default function Home() {
               </p>
               <div className="flex flex-wrap gap-x-5 text-sm text-fn-primary mt-5">
                 <Link href="/privacy" className="py-3 underline underline-offset-4">Data privacy</Link>
-                <Link href="/baa" className="py-3 underline underline-offset-4">Business Associate Agreement</Link>
+                {!config.PILOT_MODE && (
+                  <Link href="/baa" className="py-3 underline underline-offset-4">Business Associate Agreement</Link>
+                )}
               </div>
             </div>
             <div>

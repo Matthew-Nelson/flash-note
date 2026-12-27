@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { MarketingNav } from '@/components/MarketingNav';
 import { Footer } from '@/components/Footer';
 import { config } from '@/server/db/config';
@@ -9,9 +10,12 @@ export const metadata: Metadata = {
 };
 
 export default function BaaPage() {
+  // The pilot takes no real patient data, so it must not invite BAA requests
+  if (config.PILOT_MODE) redirect('/');
+
   return (
     <div className="min-h-screen bg-fn-bg-primary">
-      <MarketingNav showPricing={!config.PILOT_MODE} />
+      <MarketingNav />
 
       {/* Content */}
       <main id="main-content" tabIndex={-1} className="container mx-auto px-6 py-12 leading-relaxed">

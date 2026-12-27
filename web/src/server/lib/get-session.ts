@@ -76,6 +76,7 @@ export const getSession = cache(async function getSession(): Promise<SessionData
       trialEndsAt: session.trial_ends_at,
       emailVerified: session.email_verified,
       organizationId: session.organization_id,
+      mustConfirmFictionalOnly: session.must_confirm_fictional_only,
     };
   } catch (error) {
     // Fail-closed: DB errors → null → user redirected to login

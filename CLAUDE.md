@@ -150,7 +150,7 @@ infra/                    # Terraform (Cloud Run, Cloud SQL, ALB, Secret Manager
 
 ## Database Schema
 
-20 tables. Migrations live in `web/src/server/db/migrations/` (`001_initial_schema.sql`, `002_phi_storage.sql`, `003_seed_soap_prompts.sql`, `004_clinical_note_clock.sql`, `005_visit_date.sql`, `006_pilot_access.sql`, `007_pilot_generation.sql`, `008_supported_claims_prompts.sql`).
+20 tables. Migrations live in `web/src/server/db/migrations/` (`001_initial_schema.sql`, `002_phi_storage.sql`, `003_seed_soap_prompts.sql`, `004_clinical_note_clock.sql`, `005_visit_date.sql`, `006_pilot_access.sql`, `007_pilot_generation.sql`, `008_supported_claims_prompts.sql`, `009_fictional_only_acceptance.sql`).
 
 Accounts, auth, and billing:
 - `users` - User accounts, subscription info, org membership, email verification, lockout state
@@ -160,7 +160,7 @@ Accounts, auth, and billing:
 - `email_tokens` - Email verification and password reset tokens (hashed, typed, with expiry)
 - `organizations` - Clinic/team management with seat limits
 - `organization_members` - Membership records with soft-delete
-- `legal_acceptances` - Terms of Service / BAA consent tracking (per document version)
+- `legal_acceptances` - Terms of Service / BAA consent and the pilot's fictional-patients confirmation (per document version)
 - `invite_codes` - Personal or clinic-based invitation codes with expiry
 - `processed_webhook_events` - Stripe webhook deduplication (idempotency)
 

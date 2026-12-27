@@ -208,6 +208,42 @@ describe('SignupPage', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it('asks a pilot tester only to confirm fictional patients, and blocks signup until they do', async () => {
+    mockConfig.PILOT_MODE = true;
+    vi.mocked(registerAction).mockResolvedValueOnce({ success: false, error: 'registration_failed' });
+    const user = userEvent.setup();
+    render(<SignupPage />);
+    mockConfig.PILOT_MODE = false;
+
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'I’ll use fictional patients during the pilot. FlashNote isn’t ready for real patient information yet.',
+    });
+    expect(checkbox).not.toBeChecked();
+    expect(checkbox).toBeRequired();
+    expect(screen.queryByText(/Business Associate Agreement|Terms of Service|Privacy Policy/)).not.toBeInTheDocument();
+
+    await fillForm(user, { skipLegal: true });
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByText('Please confirm that you’ll use fictional patients')).toBeInTheDocument();
+    expect(checkbox).toHaveAttribute('aria-invalid', 'true');
+    expect(registerAction).not.toHaveBeenCalled();
+
+    await user.click(checkbox);
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(registerAction).toHaveBeenCalledTimes(1));
+    const formData = vi.mocked(registerAction).mock.calls[0][0];
+    expect(formData.get('fictionalOnly')).toBe('true');
+    expect(formData.has('acceptedLegalTerms')).toBe(false);
+  });
+
+  it('keeps the legal agreement outside pilot mode', () => {
+    render(<SignupPage />);
+    expect(screen.getByRole('checkbox', {
+      name: /^I agree to the Business Associate Agreement\s?, Terms of Service\s?, and Privacy Policy$/,
+    })).not.toBeChecked();
+    expect(screen.queryByText(/fictional/i)).not.toBeInTheDocument();
+  });
+
   it('renders "Already have an account? Sign in" link pointing to /login', () => {
     render(<SignupPage />);
 

@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 import {
   loginSchema,
   registerSchema,
+  pilotRegisterSchema,
+  confirmFictionalOnlySchema,
   verifyEmailSchema,
   resendVerificationSchema,
   requestPasswordResetSchema,
@@ -16,6 +18,7 @@ import { getSession } from '@/server/lib/get-session';
 import { getRequestContext } from '@/server/lib/request-context';
 import { setSessionCookie, clearSessionCookie } from '@/server/lib/session-cookie';
 import {
+  apiRateLimit,
   checkRateLimit,
   rateLimitKey,
   loginRateLimit,
@@ -28,7 +31,7 @@ import {
   inviteCodeValidateRateLimit,
 } from '@/server/lib/rate-limit';
 import { config } from '@/server/db/config';
-import { login, register, completePasswordReset, verifyEmail } from '@/server/services/auth';
+import { login, register, completePasswordReset, confirmFictionalOnly, verifyEmail } from '@/server/services/auth';
 import type { SanitizedUser } from '@/server/services/auth';
 import { isTokenValid, findUserIdFromToken, createToken } from '@/server/services/token';
 import { sendVerificationEmail, sendPasswordResetEmail } from '@/server/services/email';
@@ -81,12 +84,13 @@ export async function loginAction(formData: FormData): Promise<ActionResult<{ us
 
 export async function registerAction(formData: FormData): Promise<ActionResult<{ user: SanitizedUser }>> {
   const raw = Object.fromEntries(formData);
-  // FormData values are strings — convert boolean field before Zod parsing
+  // FormData values are strings — convert boolean fields before Zod parsing
   const input = {
     ...raw,
     acceptedLegalTerms: raw.acceptedLegalTerms === 'true' ? true : raw.acceptedLegalTerms,
+    fictionalOnly: raw.fictionalOnly === 'true' ? true : raw.fictionalOnly,
   };
-  const parsed = registerSchema.safeParse(input);
+  const parsed = (config.PILOT_MODE ? pilotRegisterSchema : registerSchema).safeParse(input);
   if (!parsed.success) {
     return { success: false, error: 'validation_error', fieldErrors: parsed.error.flatten().fieldErrors };
   }
@@ -139,6 +143,28 @@ export async function registerAction(formData: FormData): Promise<ActionResult<{
   await setSessionCookie(result.token);
 
   return { success: true, data: { user: result.user } };
+}
+
+/** For pilot accounts created before signup asked for this confirmation. */
+export async function confirmFictionalOnlyAction(formData: FormData): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: 'unauthenticated' };
+
+  const rl = await checkRateLimit(apiRateLimit, `confirm-fictional-only:${session.userId}`);
+  if (!rl.success) return { success: false, error: 'rate_limit_exceeded' };
+
+  const parsed = confirmFictionalOnlySchema.safeParse({ fictionalOnly: formData.get('fictionalOnly') === 'true' });
+  if (!parsed.success) return { success: false, error: 'validation_error' };
+
+  if (!session.mustConfirmFictionalOnly) return { success: true };
+
+  try {
+    await confirmFictionalOnly(session.userId, await getRequestContext());
+  } catch (error) {
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_confirm_fictional_only', errorType: 'confirmation_failed', userId: session.userId }, 'Failed to record the fictional-only confirmation');
+    return { success: false, error: 'internal_error' };
+  }
+  return { success: true };
 }
 
 export async function logoutAction(): Promise<void> {

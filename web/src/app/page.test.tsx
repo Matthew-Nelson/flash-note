@@ -103,6 +103,13 @@ describe('Home (landing page)', () => {
     expect(screen.getByRole('link', { name: 'Business Associate Agreement' })).toHaveAttribute('href', '/baa');
   });
 
+  it('omits only the business associate agreement link in pilot mode', () => {
+    mockConfig.PILOT_MODE = true;
+    render(<Home />);
+    expect(screen.queryByRole('link', { name: 'Business Associate Agreement' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Data privacy' })).toBeInTheDocument();
+  });
+
   it('identifies the clinical audience', () => {
     render(<Home />);
     expect(screen.getByText('Built for Physical Therapists')).toBeInTheDocument();

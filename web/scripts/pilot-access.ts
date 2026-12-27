@@ -1,6 +1,7 @@
 /* eslint-disable no-console -- operator-facing CLI */
 import { open, unlink } from 'node:fs/promises';
 import { z } from 'zod';
+import { PILOT_REMINDER } from '../src/lib/pilot';
 
 const operatorId = z.guid();
 const command = z.union([
@@ -40,6 +41,7 @@ async function main() {
         });
       }
       console.log('Pilot invite written to the private output file.');
+      console.log(`Include this when you send it: "${PILOT_REMINDER}"`);
     } else if (action === 'revoke') {
       const [, actor, email] = command.data;
       const revoked = await revokePilotInvites(actor, email);

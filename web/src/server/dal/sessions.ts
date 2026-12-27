@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 
 import type pg from 'pg';
 
+import { FICTIONAL_ONLY } from '@/lib/pilot';
 import type { SessionWithUserRow } from '@/lib/types/database';
 import { db, getPoolClient } from '@/server/db';
 import { config, MAX_SESSIONS_PER_USER, SESSION_IDLE_TTL_MS } from '@/server/db/config';
@@ -85,6 +86,7 @@ export async function createSession(
  * Returns null if the session is expired, the user is soft-deleted, or the
  * user's pilot grant is disabled or expired. In pilot mode a user without a
  * grant also gets null. Unverified users get a row: callers check email_verified.
+ * must_confirm_fictional_only is always false outside pilot mode.
  */
 export async function findSessionByTokenHash(
   tokenHash: string
@@ -102,7 +104,11 @@ export async function findSessionByTokenHash(
        u.subscription_status,
        u.trial_ends_at,
        u.email_verified,
-       u.organization_id
+       u.organization_id,
+       ($2::boolean AND NOT EXISTS (
+         SELECT 1 FROM legal_acceptances l
+         WHERE l.user_id = u.id AND l.document_type = $3 AND l.document_version = $4
+       )) AS must_confirm_fictional_only
      FROM sessions s
      JOIN users u ON s.user_id = u.id
      LEFT JOIN pilot_access p ON p.user_id = u.id
@@ -111,7 +117,7 @@ export async function findSessionByTokenHash(
        AND NOT u.is_deleted
        AND (CASE WHEN p.user_id IS NULL THEN NOT $2::boolean
                  ELSE p.disabled_at IS NULL AND p.expires_at > NOW() END)`,
-    [tokenHash, config.PILOT_MODE]
+    [tokenHash, config.PILOT_MODE, FICTIONAL_ONLY.documentType, FICTIONAL_ONLY.version]
   );
 
   return result.rows.length > 0 ? result.rows[0] : null;

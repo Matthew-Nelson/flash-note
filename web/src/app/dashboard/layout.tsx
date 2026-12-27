@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
 
 import { getSession } from '@/server/lib/get-session';
+import { config } from '@/server/db/config';
 import { DashboardShell } from '@/components/DashboardShell';
+import { PilotModeProvider } from '@/components/PilotReminder';
 
 export default async function DashboardLayout({
   children,
@@ -18,9 +20,15 @@ export default async function DashboardLayout({
     redirect('/resend-verification');
   }
 
+  if (session.mustConfirmFictionalOnly) {
+    redirect('/confirm-fictional-only');
+  }
+
   return (
-    <DashboardShell user={{ email: session.email }}>
-      {children}
-    </DashboardShell>
+    <PilotModeProvider value={config.PILOT_MODE}>
+      <DashboardShell user={{ email: session.email }}>
+        {children}
+      </DashboardShell>
+    </PilotModeProvider>
   );
 }

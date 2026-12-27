@@ -123,6 +123,8 @@ export interface SessionData {
   trialEndsAt: Date;
   emailVerified: boolean;
   organizationId: string | null;
+  /** Pilot mode only: the user has not accepted the current fictional-patients statement. */
+  mustConfirmFictionalOnly: boolean;
 }
 
 export interface SessionContext {

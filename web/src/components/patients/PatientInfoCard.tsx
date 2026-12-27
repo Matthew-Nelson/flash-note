@@ -6,6 +6,7 @@ import { updatePatientAction } from '@/actions/patients';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import type { Patient, Pronoun } from '@/lib/types';
 import { formatPhoneDisplay, formatPhoneInput } from '@/lib/utils/phone';
+import { PilotReminder } from '../PilotReminder';
 import { mapPatientError } from './error-messages';
 
 interface PatientInfoCardProps {
@@ -141,6 +142,7 @@ export function PatientInfoCard({ patient }: PatientInfoCardProps): React.ReactE
           </div>
         ) : (
           <form onSubmit={handleSave} noValidate className="space-y-4">
+            <PilotReminder id={`patient-info-reminder-${patient.id}`} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
                 label="First name *"

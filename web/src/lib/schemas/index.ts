@@ -3,6 +3,7 @@ export {
   loginSchema,
   passwordSchema,
   registerSchema,
+  pilotRegisterSchema,
   resetPasswordSchema,
   getValidationError,
   validateLogin,

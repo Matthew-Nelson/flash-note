@@ -52,11 +52,13 @@ export function Footer() {
                   Terms of Service
                 </Link>
               </li>
-              <li>
-                <Link href="/baa" className="inline-flex items-center min-h-[44px] hover:text-white transition-colors">
-                  BAA
-                </Link>
-              </li>
+              {!config.PILOT_MODE && (
+                <li>
+                  <Link href="/baa" className="inline-flex items-center min-h-[44px] hover:text-white transition-colors">
+                    BAA
+                  </Link>
+                </li>
+              )}
             </ul>
           </div>
         </div>
