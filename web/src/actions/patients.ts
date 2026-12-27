@@ -16,6 +16,9 @@ import {
   updatePatientContextSchema,
   patientIdSchema,
 } from '@/lib/schemas/patients';
+import { listSearchSchema } from '@/lib/schemas/list-params';
+import { LIST_PAGE_SIZE } from '@/lib/search-limits';
+import { toPatientListItem } from '@/lib/utils/list-items';
 import { isFictionalOnlyUnconfirmed } from '@/server/lib/fictional-only';
 import { getSession } from '@/server/lib/get-session';
 import { apiRateLimit, checkRateLimit } from '@/server/lib/rate-limit';
@@ -26,7 +29,7 @@ import { logger } from '@/server/lib/logger';
 import { sanitizeFieldErrors } from '@/server/lib/validation';
 import { getPoolClient } from '@/server/db';
 import type { ActionResult } from '@/lib/types/actions';
-import type { NotePatient, Patient, PatientMatch } from '@/lib/types';
+import type { ListSearchPage, NotePatient, Patient, PatientListItem, PatientMatch } from '@/lib/types';
 
 /**
  * Allowed field names that may appear in Server Action field-error payloads.
@@ -446,4 +449,41 @@ export async function loadNotePatient(form: FormData): Promise<ActionResult<Note
   if (!patient) return { success: false, error: 'patient_not_found' };
   const { firstName, lastName, dateOfBirth, context } = patient;
   return { success: true, data: { id: patient.id, firstName, lastName, dateOfBirth, context } };
+}
+
+/**
+ * Search behind /dashboard/patients. Like the unsearched list, it writes no
+ * audit entry; opening a record does.
+ */
+export async function searchPatientList(
+  form: FormData,
+): Promise<ActionResult<ListSearchPage<PatientListItem>>> {
+  const parsed = listSearchSchema.safeParse(form instanceof FormData ? Object.fromEntries(form) : null);
+  if (!parsed.success) return { success: false, error: 'validation_error' };
+  const session = await getSession();
+  if (!session?.emailVerified) return { success: false, error: 'unauthenticated' };
+  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
+  // Its own bucket, so typing in the search box can't block saving a patient.
+  const rate = await checkRateLimit(apiRateLimit, `search-patients:${session.userId}`);
+  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+
+  const { query, page } = parsed.data;
+  try {
+    const { patients, total } = await findPatientsByScope(
+      { type: 'user', userId: session.userId },
+      { search: query, limit: LIST_PAGE_SIZE, offset: (page - 1) * LIST_PAGE_SIZE },
+    );
+    return { success: true, data: { items: patients.map(toPatientListItem), total } };
+  } catch (err) {
+    logger.error(
+      {
+        err: err instanceof Error ? err : new Error(String(err)),
+        source: 'action_search_patients',
+        errorType: 'search_patients_failed',
+        userId: session.userId,
+      },
+      'Patient search failed',
+    );
+    return { success: false, error: 'internal_error' };
+  }
 }

@@ -10,6 +10,8 @@ const VALID_SESSION_END_REASONS: ReadonlySet<string> = new Set([
   'session_revoked',
 ] satisfies readonly SessionEndReason[]);
 
+const LIST_PATHS: ReadonlySet<string> = new Set(['/dashboard/patients', '/dashboard/notes']);
+
 export function proxy(request: NextRequest) {
   const nonce = crypto.randomUUID();
   const isDev = process.env.NODE_ENV === 'development';
@@ -52,6 +54,17 @@ export function proxy(request: NextRequest) {
   // Redirect unauthenticated users away from /dashboard/*
   if (pathname.startsWith('/dashboard') && !hasSession) {
     const response = NextResponse.redirect(new URL('/login', request.url));
+    response.headers.set(cspHeaderName, cspHeader);
+    return response;
+  }
+
+  // Search terms (often patient names) used to be in `?q=`. Drop one from an old
+  // link: Server Actions POST to the page's current URL, so it would otherwise be
+  // sent again with every action on the page.
+  if (LIST_PATHS.has(pathname) && request.nextUrl.searchParams.has('q')) {
+    const url = request.nextUrl.clone();
+    url.searchParams.delete('q');
+    const response = NextResponse.redirect(url);
     response.headers.set(cspHeaderName, cspHeader);
     return response;
   }

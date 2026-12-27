@@ -13,7 +13,7 @@
  * must not impact the user experience.
  *
  * PHI: only `location.pathname` is reported. Query strings can contain PHI
- * (patient search puts the typed name in `?q=`).
+ * (an old patient search link has the typed name in `?q=`).
  */
 
 const TELEMETRY_URL = '/api/telemetry';

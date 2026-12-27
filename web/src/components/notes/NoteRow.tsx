@@ -1,7 +1,7 @@
 import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import Link from 'next/link';
 
-import type { ClinicalNoteWithPatient } from '@/lib/types';
+import type { NoteListItem } from '@/lib/types';
 
 const NOTE_TYPE_LABELS: Record<string, string> = {
   daily_note: 'Daily Note',
@@ -10,22 +10,8 @@ const NOTE_TYPE_LABELS: Record<string, string> = {
   discharge: 'Discharge',
 };
 
-function formatDate(date: Date): string {
-  return new Date(date).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-function firstSectionPreview(content: ClinicalNoteWithPatient['content']): string {
-  const first = content[0]?.content ?? '';
-  if (first.length <= 100) return first;
-  return `${first.slice(0, 97)}…`;
-}
-
 interface NoteRowProps {
-  note: ClinicalNoteWithPatient;
+  note: NoteListItem;
 }
 
 /**
@@ -36,10 +22,6 @@ interface NoteRowProps {
  * (typically Subjective).
  */
 export function NoteRow({ note }: NoteRowProps) {
-  const patientName = note.patientFirstName
-    ? `${note.patientFirstName} ${note.patientLastName ?? ''}`.trim()
-    : null;
-
   return (
     <tr className="border-b border-fn-border last:border-b-0 hover:bg-fn-bg-primary">
       <td className="px-3 py-3 align-top text-fn-base">
@@ -48,19 +30,19 @@ export function NoteRow({ note }: NoteRowProps) {
           className="text-fn-primary hover:underline"
         >
           {note.visitDate && <span className="block">Visit {formatCalendarDate(note.visitDate)}</span>}
-          Created {formatDate(note.createdAt)}
+          Created {note.createdOn}
         </Link>
       </td>
       <td className="px-3 py-3 align-top text-fn-base text-fn-text-primary">
         {NOTE_TYPE_LABELS[note.noteType] ?? note.noteType}
       </td>
       <td className="px-3 py-3 align-top text-fn-base">
-        {patientName && note.patientId ? (
+        {note.patientName && note.patientId ? (
           <Link
             href={`/dashboard/patients/${note.patientId}`}
             className="text-fn-primary hover:underline"
           >
-            {patientName}
+            {note.patientName}
           </Link>
         ) : (
           <span className="text-fn-text-secondary">—</span>
@@ -70,7 +52,7 @@ export function NoteRow({ note }: NoteRowProps) {
         {note.modality?.replace('_', ' ') ?? '—'}
       </td>
       <td className="px-3 py-3 align-top text-fn-base text-fn-text-secondary max-w-[300px]">
-        <span className="line-clamp-2">{firstSectionPreview(note.content)}</span>
+        <span className="line-clamp-2">{note.preview}</span>
       </td>
     </tr>
   );

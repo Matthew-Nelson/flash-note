@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import { fill, signInNewUser } from './fixtures/web';
+import { fill, recordUrls, signInNewUser } from './fixtures/web';
 import { createNote, createPatient, uniqueWord } from './helpers/db';
 
 /**
@@ -40,11 +40,86 @@ test.describe('Patients', () => {
 
     await page.goto('/dashboard/patients');
     const search = page.getByLabel('Search patients');
+    await expect(page.getByRole('link', { name: `Pat ${other}` })).toBeVisible();
     await fill(search, match);
-    await expect(page).toHaveURL(new RegExp(`q=${match}`));
 
+    await expect(page.getByRole('status').filter({ hasText: '1 patient found' })).toBeAttached();
     await expect(page.getByRole('link', { name: `Pat ${match}` })).toBeVisible();
     await expect(page.getByRole('link', { name: `Pat ${other}` })).toHaveCount(0);
+    await expect(search).toBeFocused();
+
+    await search.fill('');
+    await expect(page.getByRole('link', { name: `Pat ${other}` })).toBeVisible();
+  });
+
+  test('a search term never reaches a URL, including while paging, and is gone on Back', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'patient-search-url' });
+    const term = uniqueWord('Paged');
+    for (let i = 0; i < 51; i++) await createPatient(user.id, { firstName: 'Pat', lastName: `${term}${i}` });
+    const urls = recordUrls(page);
+
+    await page.goto('/dashboard/patients?page=2');
+    const search = page.getByLabel('Search patients');
+    await fill(search, term);
+    await search.press('Enter');
+    const pager = page.getByRole('navigation', { name: 'Search results pagination' });
+    await expect(pager).toContainText('Page 1 of 2 · 51 patients');
+    await expect(page.getByRole('row')).toHaveCount(51); // header + 50
+    await pager.getByRole('button', { name: 'Next' }).click();
+    await expect(pager).toContainText('Page 2 of 2 · 51 patients');
+    await expect(page.getByRole('row')).toHaveCount(2);
+    await expect(page).toHaveURL('/dashboard/patients?page=2');
+
+    await page.getByRole('row').getByRole('link').click();
+    await expect(page).toHaveURL(/\/dashboard\/patients\/[0-9a-f-]{36}$/);
+    await page.goBack();
+    await expect(page).toHaveURL('/dashboard/patients?page=2');
+    await expect(search).toHaveValue('');
+
+    // Proves the recorder saw the search requests
+    expect(urls.filter((url) => url.endsWith('/dashboard/patients?page=2')).length).toBeGreaterThan(2);
+    expect(urls.filter((url) => url.toLowerCase().includes(term.toLowerCase()))).toEqual([]);
+  });
+
+  test('an old ?q= link shows the whole list and loses the term', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'patient-old-link' });
+    const lastName = uniqueWord('Listed');
+    await createPatient(user.id, { firstName: 'Pat', lastName });
+
+    await page.goto(`/dashboard/patients?q=${uniqueWord('Absent')}`);
+    await expect(page).toHaveURL('/dashboard/patients');
+    await expect(page.getByRole('link', { name: `Pat ${lastName}` })).toBeVisible();
+    await expect(page.getByLabel('Search patients')).toHaveValue('');
+  });
+
+  test('signing out clears a search before the session ends (Rule 4)', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'patient-search-logout' });
+    const lastName = uniqueWord('Private');
+    await createPatient(user.id, { firstName: 'Pat', lastName });
+    await page.goto('/dashboard/patients');
+    const search = page.getByLabel('Search patients');
+    await fill(search, lastName);
+    const status = page.getByRole('status').filter({ hasText: 'patient found' });
+    await expect(status).toBeAttached();
+
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('flashnote:logout')));
+    await expect(search).toHaveValue('');
+    await expect(status).toHaveCount(0);
+  });
+
+  test('archiving a patient from search results removes them', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'patient-search-archive' });
+    const lastName = uniqueWord('Archived');
+    await createPatient(user.id, { firstName: 'Alan', lastName });
+    await createPatient(user.id, { firstName: 'Kept', lastName });
+    await page.goto('/dashboard/patients');
+    await fill(page.getByLabel('Search patients'), lastName);
+    await expect(page.getByRole('status').filter({ hasText: '2 patients found' })).toBeAttached();
+
+    await page.getByRole('button', { name: `Archive patient Alan ${lastName}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Archive patient' }).click();
+    await expect(page.getByRole('link', { name: `Alan ${lastName}` })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: `Kept ${lastName}` })).toBeVisible();
   });
 
   test.describe('linking a patient in a Pacific browser', () => {

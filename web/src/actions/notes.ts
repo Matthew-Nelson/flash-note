@@ -5,7 +5,10 @@ import {
   saveNoteSchema,
   updateNoteSectionsSchema,
   noteIdSchema,
+  noteListSearchSchema,
 } from '@/lib/schemas/notes';
+import { LIST_PAGE_SIZE } from '@/lib/search-limits';
+import { toNoteListItem } from '@/lib/utils/list-items';
 import type { ActionResult } from '@/lib/types/actions';
 import type { BillingSummary, GoalsTracking } from '@/server/services/llm';
 import {
@@ -21,6 +24,7 @@ import {
   findPatientById,
   createClinicalNote,
   findClinicalNoteById,
+  findClinicalNotesByScope,
   findRecentWork,
   updateClinicalNoteContent,
   archiveClinicalNote,
@@ -46,7 +50,7 @@ import { incrementUsage } from '@/server/dal/usage';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
 import { sanitizeFieldErrors } from '@/server/lib/validation';
-import type { ClinicalNote, HallucinationIssue, NoteSection, QueryScope } from '@/lib/types';
+import type { ClinicalNote, HallucinationIssue, ListSearchPage, NoteListItem, NoteSection, QueryScope } from '@/lib/types';
 
 export interface GenerateNoteResponse {
   /** The template the note was generated from; saveNoteAction needs it. */
@@ -674,4 +678,56 @@ export async function loadRecentWork(): Promise<ActionResult<Awaited<ReturnType<
     metadata: { source: 'dashboard', noteIds: data.notes.map(note => note.id) },
   });
   return { success: true, data };
+}
+
+/**
+ * Search behind /dashboard/notes, within the page's own filters. Like the
+ * unsearched list, it writes no audit entry; opening a note does.
+ */
+export async function searchNoteList(
+  form: FormData,
+): Promise<ActionResult<ListSearchPage<NoteListItem>>> {
+  const parsed = noteListSearchSchema.safeParse(form instanceof FormData ? Object.fromEntries(form) : null);
+  if (!parsed.success) return { success: false, error: 'validation_error' };
+  const session = await getSession();
+  if (!session?.emailVerified) return { success: false, error: 'unauthenticated' };
+  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
+  const { userId } = session;
+  const rate = await checkRateLimit(apiRateLimit, `search-notes:${userId}`);
+  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+
+  const { query, page, noteType, patientId } = parsed.data;
+  try {
+    const { notes, total } = await findClinicalNotesByScope(
+      { type: 'user', userId },
+      { patientId, noteType, search: query, limit: LIST_PAGE_SIZE, offset: (page - 1) * LIST_PAGE_SIZE },
+    );
+    // The term is deliberately NOT logged, and the parsed input is never spread
+    // in here. It is matched against note content, so it is PHI by construction:
+    // a patient name, a diagnosis, a body part. Same for the patient id: a boolean
+    // is enough to debug the filter path.
+    logger.info(
+      {
+        source: 'action_search_notes',
+        userId,
+        page,
+        noteType,
+        filteredByPatient: patientId !== undefined,
+        resultCount: notes.length,
+      },
+      'Notes list searched',
+    );
+    return { success: true, data: { items: notes.map(toNoteListItem), total } };
+  } catch (err) {
+    logger.error(
+      {
+        err: err instanceof Error ? err : new Error(String(err)),
+        source: 'action_search_notes',
+        errorType: 'search_notes_failed',
+        userId,
+      },
+      'Note search failed',
+    );
+    return { success: false, error: 'internal_error' };
+  }
 }

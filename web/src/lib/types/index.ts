@@ -119,6 +119,8 @@ export interface Patient {
 
 export type PatientMatch = Pick<Patient, 'id' | 'firstName' | 'lastName' | 'dateOfBirth'>;
 export type NotePatient = PatientMatch & Pick<Patient, 'context'>;
+/** What a patient list row shows. Contact details and context stay on the server. */
+export type PatientListItem = PatientMatch & Pick<Patient, 'pronoun' | 'createdAt'>;
 
 export interface ClinicalNote {
   id: string;
@@ -142,6 +144,20 @@ export interface ClinicalNote {
 export interface ClinicalNoteWithPatient extends ClinicalNote {
   patientFirstName: string | null;
   patientLastName: string | null;
+}
+
+/** What a note list row shows. The full note stays on the server. */
+export interface NoteListItem
+  extends Pick<ClinicalNote, 'id' | 'patientId' | 'visitDate' | 'noteType' | 'modality'> {
+  createdOn: string;
+  patientName: string | null;
+  preview: string;
+}
+
+/** One page of list search results; `total` counts every match. */
+export interface ListSearchPage<T> {
+  items: T[];
+  total: number;
 }
 
 export interface NoteVersion {

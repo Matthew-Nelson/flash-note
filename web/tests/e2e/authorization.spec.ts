@@ -47,14 +47,16 @@ test.describe('Cross-account access', () => {
   test("the owner's records never appear in another account's lists or search", async ({ page }) => {
     await signInNewUser(page, { label: 'intruder' });
 
-    await page.goto(`/dashboard/notes?q=${ownerNote.marker}`);
-    await expect(page.getByRole('heading', { name: 'No matching notes' })).toBeVisible();
-
     await page.goto('/dashboard/notes');
     await expect(page.getByRole('heading', { name: 'No notes yet' })).toBeVisible();
+    await fill(page.getByLabel('Search notes'), ownerNote.marker);
+    await expect(page.getByRole('heading', { name: 'No matching notes' })).toBeVisible();
 
     await page.goto('/dashboard/patients');
-    await expect(page.getByText(ownerPatient.name)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'No patients yet' })).toBeVisible();
+    await fill(page.getByLabel('Search patients'), ownerPatient.name);
+    await expect(page.getByRole('heading', { name: `No patients match "${ownerPatient.name}"` })).toBeVisible();
+    await expect(page.getByRole('link', { name: ownerPatient.name })).toHaveCount(0);
   });
 
   test('patient lookup in the editor cannot expose another account', async ({ page }) => {
@@ -93,5 +95,12 @@ test.describe('Cross-account access', () => {
     await expect(page.getByText(ownerNote.marker)).toBeVisible();
     await page.goto(`/dashboard/patients/${ownerPatient.id}`);
     await expect(page.getByRole('main').getByRole('heading', { name: ownerPatient.name })).toBeVisible();
+
+    await page.goto('/dashboard/notes');
+    await fill(page.getByLabel('Search notes'), ownerNote.marker);
+    await expect(page.getByRole('status').filter({ hasText: '1 note found' })).toBeAttached();
+    await page.goto('/dashboard/patients');
+    await fill(page.getByLabel('Search patients'), ownerPatient.name);
+    await expect(page.getByRole('status').filter({ hasText: '1 patient found' })).toBeAttached();
   });
 });

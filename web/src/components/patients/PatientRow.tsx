@@ -6,11 +6,11 @@ import Link from 'next/link';
 import { ConfirmDialog } from '@/components/ui';
 import { archivePatientAction } from '@/actions/patients';
 import { formatCalendarDate } from '@/lib/utils/calendar-date';
-import type { Patient } from '@/lib/types';
+import type { PatientListItem } from '@/lib/types';
 import { mapPatientError } from './error-messages';
 
 interface PatientRowProps {
-  patient: Patient;
+  patient: PatientListItem;
 }
 
 function formatAdded(date: Date): string {

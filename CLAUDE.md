@@ -602,6 +602,7 @@ The proxy (`proxy.ts`) runs on every matched request on the Node.js runtime. Kee
 - Generate CSP nonces and set `Content-Security-Policy` headers
 - Read the session cookie and redirect unauthenticated users away from `/dashboard/*` (optimistic check — cookie exists)
 - Redirect users with a session cookie away from `/login` and `/signup` to `/dashboard`, unless the URL carries a known session-end `?reason=`, in which case the stale cookie is cleared
+- Redirect old `/dashboard/patients` and `/dashboard/notes` links to drop a `?q=` search term (search terms are PHI and are only sent in a request body)
 - Pass every other route through untouched (there is no public-route allowlist; only `/dashboard/*` is gated)
 - Skip `/api/*` entirely (excluded by the matcher), so Route Handlers get no proxy-set CSP header
 

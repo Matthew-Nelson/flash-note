@@ -34,7 +34,7 @@ const OK_RESPONSE = { ok: true };
 
 /**
  * Reduce a client-reported URL to its pathname. Query strings and fragments
- * can carry PHI (e.g. patient search `?q=<name>`) and must never be logged.
+ * can carry PHI (e.g. an old patient search link, `?q=<name>`) and must never be logged.
  * Path segments are route names and UUIDs only. Unparseable input is dropped.
  */
 function toLoggablePath(url: string | undefined): string | undefined {

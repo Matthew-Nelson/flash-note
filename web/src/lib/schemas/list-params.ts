@@ -2,21 +2,18 @@ import { z } from 'zod';
 import { MAX_SEARCH_LENGTH } from '@/lib/search-limits';
 
 /**
- * URL search-param schemas for list pages — Rule 3 boundary.
+ * Input schemas for the list pages and their searches — Rule 3 boundary.
  *
- * Two hazards these exist to absorb:
+ * URL params: Next.js resolves a repeated query param (`?page=1&page=2`) to
+ * `string[]`, not `string`. A hand-typed or shared link must not throw, so
+ * every field is normalized through `singleParam` before validation. First
+ * occurrence wins. Every field degrades to its default instead of throwing: a
+ * malformed param yields the unfiltered list, never a 500. That is safe because
+ * the DAL scopes every row to the caller regardless of what the URL asked for.
  *
- *  1. Next.js resolves a repeated query param (`?q=a&q=b`) to `string[]`, not
- *     `string`. A hand-typed or shared link must not throw, so every field is
- *     normalized through `singleParam` before validation. First occurrence
- *     wins.
- *  2. A search term reaches SQL as an unindexed leading-wildcard ILIKE that
- *     runs in both the count and the list query, so it is length-capped here
- *     rather than trusted from the URL.
- *
- * Every field degrades to its default instead of throwing: a malformed param
- * yields the unfiltered list, never a 500. That is safe because the DAL scopes
- * every row to the caller regardless of what the URL asked for.
+ * A search term is often a patient's name, so it is never a URL param: request
+ * logs, the CDN and browser history all record URLs. It goes to a Server Action
+ * in the request body.
  */
 
 export { MAX_SEARCH_LENGTH };
@@ -34,17 +31,16 @@ export function singleParam<T extends z.ZodType>(
   );
 }
 
-/**
- * `?q=` + `?page=` — the shape shared by /dashboard/notes and
- * /dashboard/patients. Over-long terms are truncated rather than rejected so
- * the user sees results for what they typed instead of a silently empty or
- * silently unfiltered list.
- */
-export const searchListParamsSchema = z.object({
-  q: singleParam(
-    z.string().transform((value) => value.trim().slice(0, MAX_SEARCH_LENGTH))
-  ).catch(''),
+/** `?page=` — the param shared by /dashboard/notes and /dashboard/patients. */
+export const listPageParamsSchema = z.object({
   page: singleParam(z.coerce.number().int().min(1)).catch(1),
 });
 
-export type SearchListParams = z.infer<typeof searchListParamsSchema>;
+/**
+ * Body of a list search. The term reaches SQL as an unindexed leading-wildcard
+ * ILIKE that runs in both the count and the list query, so it is length-capped.
+ */
+export const listSearchSchema = z.object({
+  query: z.string().trim().min(1).max(MAX_SEARCH_LENGTH),
+  page: z.coerce.number().int().min(1),
+});
