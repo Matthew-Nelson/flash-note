@@ -47,6 +47,8 @@ export const PHI_REDACT_PATHS = [
   // so a term is PHI by construction. Never log one — this is the backstop.
   'search',
   '*.search',
+  'query',
+  '*.query',
 ];
 
 // Read NODE_ENV directly -- not from config.ts to avoid circular dependency.
