@@ -113,7 +113,7 @@ describe('auth service', () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [userRow] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never);
       mockGetAccountLockoutStatus.mockResolvedValueOnce({
-        isLocked: false, failedAttempts: 0, isPermanentlyLocked: false, lockedUntil: null,
+        isLocked: false, failedAttempts: 0, lockedUntil: null,
       });
       mockResetFailedAttempts.mockResolvedValueOnce(undefined);
 
@@ -163,9 +163,7 @@ describe('auth service', () => {
       // findUserByEmail returns null
       mockDbQuery.mockResolvedValueOnce({ rows: [] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(false as never);
-      mockRecordFailedAttempt.mockResolvedValueOnce({
-        isLocked: false, failedAttempts: 0, isPermanentlyLocked: false, lockedUntil: null,
-      });
+      mockRecordFailedAttempt.mockResolvedValueOnce(undefined);
 
       const result = await login('nobody@example.com', 'password123', context);
 
@@ -187,9 +185,7 @@ describe('auth service', () => {
       const userRow = createMockUserRow();
       mockDbQuery.mockResolvedValueOnce({ rows: [userRow] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(false as never);
-      mockRecordFailedAttempt.mockResolvedValueOnce({
-        isLocked: false, failedAttempts: 1, isPermanentlyLocked: false, lockedUntil: null,
-      });
+      mockRecordFailedAttempt.mockResolvedValueOnce(undefined);
 
       const result = await login('test@example.com', 'wrong', context);
 
@@ -208,7 +204,7 @@ describe('auth service', () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [userRow] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never);
       mockGetAccountLockoutStatus.mockResolvedValueOnce({
-        isLocked: true, failedAttempts: 5, isPermanentlyLocked: false,
+        isLocked: true, failedAttempts: 5,
         lockedUntil: new Date(Date.now() + 15 * 60 * 1000),
       });
 
@@ -261,7 +257,7 @@ describe('auth service', () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [userRow] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never); // correct password
       mockGetAccountLockoutStatus.mockResolvedValueOnce({
-        isLocked: true, failedAttempts: 5, isPermanentlyLocked: false,
+        isLocked: true, failedAttempts: 5,
         lockedUntil: new Date(Date.now() + 15 * 60 * 1000),
       });
 
@@ -284,7 +280,7 @@ describe('auth service', () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [userRow] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never);
       mockGetAccountLockoutStatus.mockResolvedValueOnce({
-        isLocked: false, failedAttempts: 3, isPermanentlyLocked: false, lockedUntil: null,
+        isLocked: false, failedAttempts: 3, lockedUntil: null,
       });
       mockResetFailedAttempts.mockResolvedValueOnce(undefined);
 
@@ -305,7 +301,7 @@ describe('auth service', () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [userRow] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never);
       mockGetAccountLockoutStatus.mockResolvedValueOnce({
-        isLocked: false, failedAttempts: 0, isPermanentlyLocked: false, lockedUntil: null,
+        isLocked: false, failedAttempts: 0, lockedUntil: null,
       });
       mockResetFailedAttempts.mockResolvedValueOnce(undefined);
 
@@ -329,7 +325,7 @@ describe('auth service', () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [userRow] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never);
       mockGetAccountLockoutStatus.mockResolvedValueOnce({
-        isLocked: false, failedAttempts: 2, isPermanentlyLocked: false, lockedUntil: null,
+        isLocked: false, failedAttempts: 2, lockedUntil: null,
       });
       const resetErr = new Error('lockout db unavailable');
       mockResetFailedAttempts.mockRejectedValueOnce(resetErr);
@@ -358,7 +354,7 @@ describe('auth service', () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [createMockUserRow()] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never);
       mockGetAccountLockoutStatus.mockResolvedValueOnce({
-        isLocked: false, failedAttempts: 0, isPermanentlyLocked: false, lockedUntil: null,
+        isLocked: false, failedAttempts: 0, lockedUntil: null,
       });
       mockResetFailedAttempts.mockRejectedValueOnce('redis timeout');
 

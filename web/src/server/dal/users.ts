@@ -218,7 +218,6 @@ export async function clearUserOrganization(
 export interface LockoutFields {
   failedLoginAttempts: number;
   lockedUntil: Date | null;
-  lastFailedLoginAt: Date | null;
 }
 
 export interface LockoutUpdateResult {
@@ -234,9 +233,8 @@ export async function getLockoutFields(userId: string): Promise<LockoutFields | 
   const result = await db.query<{
     failed_login_attempts: number;
     locked_until: Date | null;
-    last_failed_login_at: Date | null;
   }>(
-    `SELECT failed_login_attempts, locked_until, last_failed_login_at
+    `SELECT failed_login_attempts, locked_until
      FROM users WHERE id = $1 AND NOT is_deleted`,
     [userId]
   );
@@ -246,7 +244,6 @@ export async function getLockoutFields(userId: string): Promise<LockoutFields | 
   return {
     failedLoginAttempts: row.failed_login_attempts,
     lockedUntil: row.locked_until,
-    lastFailedLoginAt: row.last_failed_login_at,
   };
 }
 
@@ -255,7 +252,12 @@ export async function getLockoutFields(userId: string): Promise<LockoutFields | 
  * Uses CASE WHEN to set lockout duration based on threshold in a single UPDATE,
  * preventing race conditions where concurrent requests could bypass lockout.
  *
- * Returns null if user not found.
+ * Attempts made during an active lock are not counted: otherwise anyone who knows
+ * an email could keep its owner locked out. A concurrent attempt waits for the row
+ * and PostgreSQL rechecks the WHERE clause, so it sees a lock that just started.
+ *
+ * Returns null if the attempt was not counted: the account is already locked, or
+ * there is no such user. Callers must not read null as "not locked".
  */
 export async function recordFailedLoginAttempt(
   userId: string
@@ -269,13 +271,13 @@ export async function recordFailedLoginAttempt(
          last_failed_login_at = NOW(),
          updated_at = NOW(),
          locked_until = CASE
-           WHEN failed_login_attempts + 1 >= 20 THEN NULL
            WHEN failed_login_attempts + 1 >= 15 THEN NOW() + INTERVAL '1440 minutes'
            WHEN failed_login_attempts + 1 >= 10 THEN NOW() + INTERVAL '60 minutes'
            WHEN failed_login_attempts + 1 >= 5 THEN NOW() + INTERVAL '15 minutes'
            ELSE locked_until
          END
      WHERE id = $1 AND NOT is_deleted
+       AND (locked_until IS NULL OR locked_until <= NOW())
      RETURNING failed_login_attempts, locked_until`,
     [userId]
   );

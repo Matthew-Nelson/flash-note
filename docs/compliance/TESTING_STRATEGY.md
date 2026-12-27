@@ -25,7 +25,7 @@ Vitest picks up `src/**/*.test.{ts,tsx}` (`web/vitest.config.ts`). `tests/e2e/**
 
 ### Unit and component tests
 
-- Tests live next to the code they cover. There are 139 `*.test.ts(x)` files under `web/src/` (`find src -name '*.test.ts*'`), 5 of them in `src/test/integration/`.
+- Tests live next to the code they cover. There are 154 `*.test.ts(x)` files under `web/src/` (`find src -name '*.test.ts*'`), 9 of them in `src/test/integration/`.
 - Global setup is `web/src/test/setup.ts`. It loads jest-dom matchers, mocks `server-only` and `next/navigation`, installs a spy-able `sessionStorage`, and runs RTL `cleanup()` after each test (required for React 19).
 - Shared helpers in `web/src/test/`: `dal-helpers.ts` (mock `db.query` / pool client, row builders), `form-data.ts` (`toFormData`), `factories/` (session, patient, clinical note, template, version, style preference), `db-harness.ts` (real-Postgres harness, see below).
 - DAL unit tests use the mocked query helpers in `dal-helpers.ts`.
@@ -43,6 +43,7 @@ For mocks referenced inside `vi.mock` factories, use `vi.hoisted(() => vi.fn())`
 | File | Needs a database | Behavior |
 |------|------------------|----------|
 | `auth-lifecycle.test.ts` | No | Real auth, lockout and token services and DAL against a mocked DB driver. Email and audit are mocked. `BCRYPT_ROUNDS` is mocked to 1 for speed. |
+| `account-lockout.test.ts` | Yes | Real login, lockout and audit code: progressive steps, guesses during a lock, the 24-hour cap, expiry and parallel guesses. |
 | `note-generation-access.test.ts` | No | Real `checkSubscriptionAccess` behind `generateNoteAction`. Session, org DAL, LLM, usage, audit, request context and rate limiter are mocked. |
 | `db-config.test.ts` | No | Pool TLS configuration across `NODE_ENV` / `DATABASE_URL` values. |
 | `phi-lifecycle.test.ts` | Yes | `describe.skipIf(!hasTestDb)`, gated on `DATABASE_URL_TEST`. |
