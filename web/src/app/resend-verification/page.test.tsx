@@ -85,6 +85,18 @@ describe('ResendVerificationPage', () => {
     });
   });
 
+  it('should not claim an email was sent on service_unavailable', async () => {
+    mockResendVerificationAction.mockResolvedValueOnce({ success: false, error: 'service_unavailable' });
+    const user = userEvent.setup();
+    render(<ResendVerificationPage />);
+
+    await user.type(screen.getByLabelText('Email address'), 'test@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send verification email' }));
+
+    expect(await screen.findByText('Email verification is temporarily unavailable. Please try again in a few minutes.')).toBeInTheDocument();
+    expect(screen.queryByText('Check your email')).not.toBeInTheDocument();
+  });
+
   it('should show success for non-rate-limit errors (anti-enumeration)', async () => {
     mockResendVerificationAction.mockResolvedValueOnce({ success: false, error: 'some_other_error' });
     const user = userEvent.setup();

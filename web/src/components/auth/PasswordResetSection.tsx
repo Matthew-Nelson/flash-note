@@ -23,6 +23,9 @@ export function PasswordResetSection({ email }: { email: string }) {
           case 'rate_limit_exceeded':
             setError('Too many requests. Please try again later.');
             break;
+          case 'service_unavailable':
+            setError('Password reset is temporarily unavailable. Please try again in a few minutes.');
+            break;
           default:
             setError('Failed to send password reset email. Please try again.');
         }

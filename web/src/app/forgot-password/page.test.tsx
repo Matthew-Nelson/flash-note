@@ -85,6 +85,18 @@ describe('ForgotPasswordPage', () => {
     });
   });
 
+  it('should not claim an email was sent on service_unavailable', async () => {
+    mockRequestPasswordResetAction.mockResolvedValueOnce({ success: false, error: 'service_unavailable' });
+    const user = userEvent.setup();
+    render(<ForgotPasswordPage />);
+
+    await user.type(screen.getByLabelText('Email address'), 'test@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send reset link' }));
+
+    expect(await screen.findByText('Password reset is temporarily unavailable. Please try again in a few minutes.')).toBeInTheDocument();
+    expect(screen.queryByText('Check your email')).not.toBeInTheDocument();
+  });
+
   it('should show success for non-rate-limit errors (anti-enumeration)', async () => {
     mockRequestPasswordResetAction.mockResolvedValueOnce({ success: false, error: 'some_other_error' });
     const user = userEvent.setup();

@@ -25,7 +25,11 @@ function VerifyEmailContent() {
 
       if (!result.success) {
         setStatus('error');
-        setMessage('Invalid or expired verification link. Please request a new one.');
+        setMessage(
+          result.error === 'service_unavailable'
+            ? 'Email verification is temporarily unavailable. Please open your link again in a few minutes.'
+            : 'Invalid or expired verification link. Please request a new one.'
+        );
         return;
       }
 

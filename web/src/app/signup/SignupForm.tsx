@@ -80,6 +80,9 @@ export function SignupForm({ subtitle, pilotMode }: { subtitle: string; pilotMod
           case 'rate_limit_exceeded':
             setErrors(['Too many attempts. Please try again later.']);
             break;
+          case 'service_unavailable':
+            setErrors(['Registration is temporarily unavailable. Please try again in a few minutes.']);
+            break;
           default:
             setErrors(['Something went wrong. Please try again.']);
         }

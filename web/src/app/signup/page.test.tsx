@@ -171,6 +171,18 @@ describe('SignupPage', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it('shows curated error for service_unavailable', async () => {
+    vi.mocked(registerAction).mockResolvedValueOnce({ success: false, error: 'service_unavailable' });
+    const user = userEvent.setup();
+    render(<SignupPage />);
+
+    await fillForm(user);
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(await screen.findByText('Registration is temporarily unavailable. Please try again in a few minutes.')).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it('shows generic error for an unknown error code and never renders the raw server message', async () => {
     // Rule 2: a server string that is not a known code must not reach the UI
     const rawServerMessage = 'Unique constraint violation on users.email';

@@ -86,6 +86,15 @@ describe('VerifyEmailPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('should not call the link invalid on service_unavailable', async () => {
+    mockVerifyEmailAction.mockResolvedValueOnce({ success: false, error: 'service_unavailable' });
+
+    render(<VerifyEmailPage />);
+
+    expect(await screen.findByText('Email verification is temporarily unavailable. Please open your link again in a few minutes.')).toBeInTheDocument();
+    expect(screen.queryByText(/Invalid or expired/)).not.toBeInTheDocument();
+  });
+
   it('should show curated error on unexpected exception', async () => {
     mockVerifyEmailAction.mockRejectedValueOnce(new Error('Server error'));
 

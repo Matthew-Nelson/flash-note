@@ -55,6 +55,9 @@ function LoginContent() {
           case 'rate_limit_exceeded':
             setErrors(['Too many login attempts. Please try again later.']);
             break;
+          case 'service_unavailable':
+            setErrors(['Sign in is temporarily unavailable. Please try again in a few minutes.']);
+            break;
           default:
             setErrors(['Something went wrong. Please try again.']);
         }

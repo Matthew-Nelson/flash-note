@@ -99,6 +99,18 @@ describe('PasswordResetSection', () => {
     });
   });
 
+  it('shows curated error for service_unavailable', async () => {
+    mockRequestPasswordResetAction.mockResolvedValue({ success: false, error: 'service_unavailable' });
+    const user = userEvent.setup();
+
+    render(<PasswordResetSection email="test@clinic.com" />);
+    await user.click(screen.getByRole('button', { name: 'Send Password Reset Email' }));
+
+    expect(await screen.findByTestId('alert-error')).toHaveTextContent(
+      'Password reset is temporarily unavailable. Please try again in a few minutes.'
+    );
+  });
+
   it('shows generic error for unknown error codes', async () => {
     mockRequestPasswordResetAction.mockResolvedValue({
       success: false,
