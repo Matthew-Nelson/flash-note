@@ -4,5 +4,9 @@
 	"compatibility_date": "2026-12-26",
 	"assets": {
 		"directory": "./public"
-	}
+	},
+	"routes": [{ "pattern": "flashnote.co", "custom_domain": true }],
+	// Serve the page only at flashnote.co, not at a second workers.dev address.
+	"workers_dev": false,
+	"preview_urls": false
 }
