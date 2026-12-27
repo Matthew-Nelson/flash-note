@@ -5,11 +5,13 @@ import BaaPage from './page';
 const mockConfig = vi.hoisted(() => ({ PILOT_MODE: false }));
 vi.mock('@/server/db/config', () => ({ config: mockConfig }));
 
+// The real redirect() throws, so nothing after it renders
+const mockRedirect = vi.hoisted(() => vi.fn((url: string): never => { throw new Error(`REDIRECT:${url}`); }));
+vi.mock('next/navigation', () => ({ redirect: mockRedirect }));
+
 // Mock MarketingNav
 vi.mock('@/components/MarketingNav', () => ({
-  MarketingNav: ({ showDashboardLink, showPricing }: { showDashboardLink?: boolean; showPricing?: boolean }) => (
-    <nav data-testid="marketing-nav" data-show-dashboard={showDashboardLink ?? false} data-show-pricing={showPricing} />
-  ),
+  MarketingNav: () => <nav data-testid="marketing-nav" />,
 }));
 
 // Mock Footer
@@ -22,10 +24,15 @@ describe('BaaPage', () => {
     mockConfig.PILOT_MODE = false;
   });
 
-  it.each([false, true])('shows the pricing link only outside pilot mode (pilot=%s)', (pilotMode) => {
-    mockConfig.PILOT_MODE = pilotMode;
+  it('redirects to the landing page in pilot mode', () => {
+    mockConfig.PILOT_MODE = true;
+    expect(() => render(<BaaPage />)).toThrow('REDIRECT:/');
+  });
+
+  it('renders without redirecting outside pilot mode', () => {
     render(<BaaPage />);
-    expect(screen.getByTestId('marketing-nav')).toHaveAttribute('data-show-pricing', String(!pilotMode));
+    expect(mockRedirect).not.toHaveBeenCalled();
+    expect(screen.getByRole('main')).toBeInTheDocument();
   });
 
   it('renders MarketingNav component', () => {

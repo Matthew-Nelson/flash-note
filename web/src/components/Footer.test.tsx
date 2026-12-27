@@ -66,6 +66,14 @@ describe('Footer', () => {
     expect(link).toHaveAttribute('href', '/baa');
   });
 
+  it('omits only the BAA link from the legal column in pilot mode', () => {
+    mockConfig.PILOT_MODE = true;
+    render(<Footer />);
+    expect(screen.queryByRole('link', { name: 'BAA' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Terms of Service' })).toBeInTheDocument();
+  });
+
   it('does not render a Demo link', () => {
     render(<Footer />);
     expect(screen.queryByRole('link', { name: /demo/i })).not.toBeInTheDocument();
