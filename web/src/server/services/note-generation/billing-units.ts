@@ -31,7 +31,7 @@ const MAX_SEARCH_WORK = 5_000_000;
  * the charges it has not reached are unsupported.
  */
 function findSupportedCharges(charges: BillingCharge[], quickNotes: string): Set<BillingCharge> {
-  const stated = [...quickNotes.matchAll(/(\d+(?:\.\d+)?)(\s*min)?/gi)]
+  const stated = [...quickNotes.matchAll(/(\d+(?:\.\d+)?)([\s-]*min)?/gi)]
     .map(([, number, unit]) => ({ minutes: Number(number), hasUnit: Boolean(unit) }));
   const withUnit = new Set(stated.filter((s) => s.hasUnit).map((s) => s.minutes));
   const unused = new Map<number, number>();

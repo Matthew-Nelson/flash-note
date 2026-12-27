@@ -113,6 +113,8 @@ describe('countBillingUnits', () => {
     ['TE 15 min: squats 3x15', 2, 15],
     ['squats 3x15, TE 15 min', 2, 15],
     ['TE 15.0 min: squats 3x15', 2, 15],
+    ['TE 15-min: squats 3x15', 2, 15],
+    ['TE 15 min, MT 15-min', 2, 30],
     ['TE 15 min, NMR 15', 2, 15],
     ['TE 15 min, MT 15 min, 3x15', 3, 30],
     ['TE 15, NMR 15', 2, 30],
@@ -123,6 +125,12 @@ describe('countBillingUnits', () => {
     );
     expect(billing?.totalTimedMinutes).toBe(billed);
     expect(alerts).toHaveLength(count - billed / 15);
+  });
+
+  it('does not add up numbers written without "min"', () => {
+    const { billing, alerts } = countBillingUnits({ charges: [charge('97110', 15)] }, 'squats 3x10, SLR 5');
+    expect(billing?.charges).toBeUndefined();
+    expect(alerts).toHaveLength(1);
   });
 
   it('gives a time to the charge for exactly that time before a sum can use it', () => {
