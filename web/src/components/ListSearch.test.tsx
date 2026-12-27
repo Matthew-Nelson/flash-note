@@ -192,6 +192,95 @@ describe('ListSearch', () => {
     expect(screen.getByRole('status')).toBe(status);
   });
 
+  // The box is ahead of the results until the debounce fires.
+  describe('while a changed term waits to be searched', () => {
+    const expectOnlyPending = () => {
+      expect(screen.getByText('Skeleton')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(/^Searching things$/);
+      expect(screen.queryByRole('list')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    };
+
+    it('does not show a response for the previous term', async () => {
+      const slow = Promise.withResolvers<Response>();
+      search.mockReturnValueOnce(slow.promise);
+      render(view());
+      await searchFor('knee');
+      type('hip');
+      slow.resolve(found(['Knee row'], 101));
+      await elapse(0);
+      expectOnlyPending();
+      await elapse(250);
+      expect(lastForm()).toEqual({ query: 'hip', page: '1' });
+      expect(screen.getByText('Match')).toBeInTheDocument();
+    });
+
+    it('takes down settled rows, count and pager at once', async () => {
+      search.mockResolvedValueOnce(found(['Knee row'], 101));
+      render(view());
+      await searchFor('knee');
+      type('hip');
+      expectOnlyPending();
+    });
+
+    it('takes down the empty state at once', async () => {
+      search.mockResolvedValueOnce(found([]));
+      render(view());
+      await searchFor('knee');
+      type('hip');
+      expectOnlyPending();
+    });
+
+    it('takes down the error and its retry at once', async () => {
+      search.mockResolvedValueOnce({ success: false, error: 'internal_error' });
+      render(view());
+      await searchFor('knee');
+      type('hip');
+      expectOnlyPending();
+      expect(screen.queryByText('Curated internal_error')).not.toBeInTheDocument();
+    });
+
+    it('shows the previous term again, without a request, when it is typed back', async () => {
+      search.mockResolvedValueOnce(found(['Knee row'], 101));
+      render(view());
+      await searchFor('knee');
+      type('hip');
+      await elapse(100);
+      await searchFor('knee');
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Knee row')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('101 things found, page 1 of 3');
+    });
+
+    it('still gets the results when an unanswered term is typed back', async () => {
+      const slow = Promise.withResolvers<Response>();
+      search.mockReturnValueOnce(slow.promise);
+      render(view());
+      await searchFor('knee');
+      type('hip');
+      await elapse(100);
+      type('knee ');
+      await elapse(250);
+      slow.resolve(found(['Knee row']));
+      await elapse(0);
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Knee row')).toBeInTheDocument();
+    });
+
+    it('still searches when a space is added during the debounce', async () => {
+      render(view());
+      await searchFor('knee');
+      type('hip');
+      await elapse(100);
+      await searchFor('hip ');
+      expect(search).toHaveBeenCalledTimes(2);
+      expect(lastForm()).toEqual({ query: 'hip', page: '1' });
+      expect(screen.getByText('Match')).toBeInTheDocument();
+    });
+  });
+
   describe('pagination', () => {
     const pager = () => screen.getByRole('navigation', { name: 'Search results pagination' });
     const button = (name: string) => within(pager()).getByRole('button', { name });

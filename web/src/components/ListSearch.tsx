@@ -165,12 +165,19 @@ export function ListSearch<T>({
     if (state && !state.pending) void run(state.term, page);
   }
 
-  const result = state?.result ?? null;
+  // `state` belongs to the last term searched, and the box runs ahead of it until
+  // the debounce fires. Hidden here rather than discarded, so that typing the
+  // term back restores its results, or keeps its open request, at no extra cost.
+  const view: SearchState<T> | null =
+    state && state.term !== query.trim()
+      ? { ...state, pending: true, error: null, result: null }
+      : state;
+  const result = view?.result ?? null;
   const totalPages = result ? pageCount(result.total) : 1;
   const count = result ? `${result.total} ${result.total === 1 ? noun.one : noun.many}` : '';
 
   let status = '';
-  if (state?.pending) status = `Searching ${noun.many}`;
+  if (view?.pending) status = `Searching ${noun.many}`;
   else if (result?.total === 0) status = `No ${noun.many} found`;
   else if (result) {
     status = `${count} found${totalPages > 1 ? `, page ${result.page} of ${totalPages}` : ''}`;
@@ -204,12 +211,12 @@ export function ListSearch<T>({
         {status}
       </p>
       <div aria-live="assertive" className="text-fn-error text-fn-base">
-        {state?.error}
+        {view?.error}
       </div>
 
-      {state === null && children}
-      {state?.pending && !result && skeleton}
-      {state?.error && (
+      {view === null && children}
+      {view?.pending && !result && skeleton}
+      {view?.error && (
         <Button
           variant="secondary"
           size="sm"
@@ -217,15 +224,15 @@ export function ListSearch<T>({
           onClick={() => {
             // This button is about to unmount; don't drop keyboard focus.
             inputRef.current?.focus();
-            void run(state.term, state.page);
+            void run(view.term, view.page);
           }}
         >
           Try again
         </Button>
       )}
-      {state && result && (
-        <div aria-busy={state.pending} className={state.pending ? 'opacity-60' : undefined}>
-          {result.items.length === 0 ? renderEmpty(state.term) : renderItems(result.items)}
+      {view && result && (
+        <div aria-busy={view.pending} className={view.pending ? 'opacity-60' : undefined}>
+          {result.items.length === 0 ? renderEmpty(view.term) : renderItems(result.items)}
           {totalPages > 1 && (
             <nav
               ref={pagerRef}
