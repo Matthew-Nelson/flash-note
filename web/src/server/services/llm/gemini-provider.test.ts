@@ -30,6 +30,8 @@ const FAST_RETRY_CONFIG: LLMRetryConfig = {
   maxRetries: 3,
   baseDelayMs: 10,
   maxDelayMs: 50,
+  totalBudgetMs: 60_000,
+  minAttemptMs: 10_000,
   retryableErrors: ['rate_limited', 'overloaded', 'network_error', 'timeout', 'provider_error'] as const,
 };
 
@@ -440,6 +442,12 @@ describe('GeminiProvider', () => {
 
     it('should respect retry-after header on 429', async () => {
       vi.useFakeTimers();
+      provider = new GeminiProvider({
+        apiKey: 'test-api-key',
+        model: 'gemini-2.5-flash',
+        apiUrl: 'https://generativelanguage.googleapis.com/v1beta',
+        retryConfig: { ...FAST_RETRY_CONFIG, maxDelayMs: 2000 },
+      });
       const headers = new Headers();
       headers.set('retry-after', '2');
 
@@ -986,5 +994,146 @@ describe('GeminiProvider', () => {
 
       expect(schema.type).toBe('OBJECT');
     });
+  });
+});
+
+describe('GeminiProvider time budget', () => {
+  const requestConfig: LLMRequestConfig = { maxTokens: 2000, temperature: 0.7, timeoutMs: 30_000 };
+  const providerConfig = {
+    apiKey: 'test-api-key',
+    model: 'gemini-2.5-flash',
+    apiUrl: 'https://generativelanguage.googleapis.com/v1beta',
+  };
+  const note = { subjective: 's', objective: 'o', assessment: 'a', plan: 'p' };
+  const success = {
+    ok: true,
+    json: () =>
+      Promise.resolve({
+        candidates: [{ content: { parts: [{ text: JSON.stringify(note) }] }, finishReason: 'STOP' }],
+      }),
+  };
+
+  function httpError(status: number, retryAfter?: string) {
+    return {
+      ok: false,
+      status,
+      headers: new Headers(retryAfter ? { 'retry-after': retryAfter } : {}),
+      json: () => Promise.resolve(null),
+    };
+  }
+
+  /** Behaves like fetch against a server that never answers. */
+  function hang(_url: string, init: RequestInit): Promise<never> {
+    return new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => {
+        const error = new Error('Aborted');
+        error.name = 'AbortError';
+        reject(error);
+      });
+    });
+  }
+
+  function after<T>(ms: number, value: T): () => Promise<T> {
+    return () => new Promise((resolve) => setTimeout(() => resolve(value), ms));
+  }
+
+  /** Reads how a promise has settled without waiting for it. */
+  function track(promise: Promise<unknown>) {
+    const state: { value?: unknown; error?: unknown } = {};
+    promise.then(
+      (value) => { state.value = value; },
+      (error: unknown) => { state.error = error; },
+    );
+    return state;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', mockFetch);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['seconds', '3600'],
+    ['an HTTP date', 'Thu, 01 Jan 2099 00:00:00 GMT'],
+  ])('fails at once when Retry-After in %s is over the limit', async (_form, retryAfter) => {
+    mockFetch.mockResolvedValue(httpError(429, retryAfter));
+
+    const state = track(new GeminiProvider(providerConfig).generatePTNote('s', 'u', requestConfig));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(state.error).toBeInstanceOf(RateLimitError);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits out a short Retry-After and succeeds', async () => {
+    mockFetch.mockResolvedValueOnce(httpError(429, '20')).mockResolvedValueOnce(success);
+
+    const state = track(new GeminiProvider(providerConfig).generatePTNote('s', 'u', requestConfig));
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(state.value).toMatchObject({ note });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails at once when the wait would leave no time for another call', async () => {
+    mockFetch.mockImplementationOnce(after(25_000, httpError(429, '30')));
+
+    const state = track(new GeminiProvider(providerConfig).generatePTNote('s', 'u', requestConfig));
+    await vi.advanceTimersByTimeAsync(25_000);
+
+    expect(state.error).toBeInstanceOf(RateLimitError);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up on hanging calls within 60 seconds', async () => {
+    mockFetch.mockImplementation(hang);
+    const beforeAttempt = vi.fn().mockResolvedValue(undefined);
+
+    const state = track(
+      new GeminiProvider(providerConfig).generatePTNote('s', 'u', { ...requestConfig, beforeAttempt }),
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(state.error).toBeInstanceOf(TimeoutError);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(beforeAttempt).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up on a hanging reservation within 60 seconds without calling the model', async () => {
+    const beforeAttempt = () => new Promise<void>(() => {});
+
+    const state = track(
+      new GeminiProvider(providerConfig).generatePTNote('s', 'u', { ...requestConfig, beforeAttempt }),
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(state.error).toBeInstanceOf(TimeoutError);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('does not reserve a retry when the token refresh leaves too little time', async () => {
+    const token = (expiresIn: number) => ({
+      ok: true,
+      json: () => Promise.resolve({ access_token: 'token', expires_in: expiresIn }),
+    });
+    mockFetch
+      .mockResolvedValueOnce(token(90))
+      .mockImplementationOnce(after(48_000, httpError(500)))
+      .mockImplementationOnce(after(4_000, token(3600)));
+    const beforeAttempt = vi.fn().mockResolvedValue(undefined);
+    const provider = new GeminiProvider({ ...providerConfig, useADC: true });
+
+    const state = track(
+      provider.generatePTNote('s', 'u', { ...requestConfig, timeoutMs: 50_000, beforeAttempt }),
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(state.error).toBeInstanceOf(TimeoutError);
+    expect(beforeAttempt).toHaveBeenCalledTimes(1);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 });

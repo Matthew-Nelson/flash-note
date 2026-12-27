@@ -32,6 +32,10 @@ export interface LLMRetryConfig {
   maxRetries: number;
   baseDelayMs: number;
   maxDelayMs: number;
+  /** Bounds a whole generation, however many attempts it takes. */
+  totalBudgetMs: number;
+  /** Less time than this is not worth another attempt. */
+  minAttemptMs: number;
   retryableErrors: readonly LLMErrorCode[];
 }
 
@@ -53,6 +57,8 @@ export const DEFAULT_RETRY_CONFIG: LLMRetryConfig = {
   maxRetries: 3,
   baseDelayMs: 1000,
   maxDelayMs: 30000,
+  totalBudgetMs: 60000,
+  minAttemptMs: 10000,
   retryableErrors: [
     'rate_limited',
     'overloaded',

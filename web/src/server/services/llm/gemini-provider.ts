@@ -163,6 +163,7 @@ export class GeminiProvider extends BaseLLMProvider {
     systemPrompt: string,
     userPrompt: string,
     config: LLMRequestConfig,
+    deadline: number,
   ): Promise<PTNoteResult> {
     const url = `${this.apiUrl}/models/${this.model}:generateContent`;
 
@@ -171,15 +172,20 @@ export class GeminiProvider extends BaseLLMProvider {
     };
 
     if (this.useADC) {
-      const token = await this.getADCToken();
+      const token = await this.getADCToken(deadline);
       headers['Authorization'] = `Bearer ${token}`;
     } else {
       headers['x-goog-api-key'] = this.apiKey!;
     }
 
-    await config.beforeAttempt?.();
+    // Checked before beforeAttempt, which spends one of a pilot user's attempts.
+    this.assertTimeForAttempt(deadline);
+    if (config.beforeAttempt) {
+      await this.withinDeadline(config.beforeAttempt(), deadline);
+    }
+    const timeoutMs = Math.min(config.timeoutMs, deadline - Date.now());
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), config.timeoutMs);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const response = await fetch(url, {
@@ -294,7 +300,7 @@ export class GeminiProvider extends BaseLLMProvider {
 
       if (error instanceof Error) {
         if (error.name === 'AbortError') {
-          throw new TimeoutError(this.name, config.timeoutMs);
+          throw new TimeoutError(this.name, timeoutMs);
         }
         throw new NetworkError(this.name, error);
       }
@@ -312,7 +318,7 @@ export class GeminiProvider extends BaseLLMProvider {
    */
   private adcTokenCache: { token: string; expiresAt: number } | null = null;
 
-  private async getADCToken(): Promise<string> {
+  private async getADCToken(deadline: number): Promise<string> {
     const now = Date.now();
     if (this.adcTokenCache && this.adcTokenCache.expiresAt > now + 60_000) {
       return this.adcTokenCache.token;
@@ -321,11 +327,12 @@ export class GeminiProvider extends BaseLLMProvider {
     const metadataUrl =
       'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token';
 
+    const timeoutMs = Math.min(ADC_TOKEN_TIMEOUT_MS, deadline - now);
     let rawToken: unknown;
     try {
       const response = await fetch(metadataUrl, {
         headers: { 'Metadata-Flavor': 'Google' },
-        signal: AbortSignal.timeout(ADC_TOKEN_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!response.ok) {
         throw new AuthenticationError(this.name);
@@ -334,7 +341,7 @@ export class GeminiProvider extends BaseLLMProvider {
     } catch (error) {
       if (error instanceof LLMError) throw error;
       if (error instanceof Error && error.name === 'TimeoutError') {
-        throw new TimeoutError(this.name, ADC_TOKEN_TIMEOUT_MS);
+        throw new TimeoutError(this.name, timeoutMs);
       }
       throw new NetworkError(this.name, error instanceof Error ? error : undefined);
     }

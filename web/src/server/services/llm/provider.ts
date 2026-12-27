@@ -16,7 +16,7 @@ import type {
   PTNoteResult,
 } from './types';
 import { DEFAULT_RETRY_CONFIG } from './types';
-import { LLMError } from './errors';
+import { LLMError, TimeoutError } from './errors';
 
 /**
  * Interface for LLM providers.
@@ -69,13 +69,18 @@ export abstract class BaseLLMProvider implements LLMProvider {
     userPrompt: string,
     config: LLMRequestConfig,
   ): Promise<PTNoteResult> {
-    return this.withRetry(() => this.doGeneratePTNote(systemPrompt, userPrompt, config));
+    const deadline = Date.now() + this.retryConfig.totalBudgetMs;
+    return this.withRetry(
+      () => this.doGeneratePTNote(systemPrompt, userPrompt, config, deadline),
+      deadline,
+    );
   }
 
   protected abstract doGeneratePTNote(
     systemPrompt: string,
     userPrompt: string,
     config: LLMRequestConfig,
+    deadline: number,
   ): Promise<PTNoteResult>;
 
   /**
@@ -83,7 +88,7 @@ export abstract class BaseLLMProvider implements LLMProvider {
    *
    * Uses exponential backoff with jitter and respects retry-after headers.
    */
-  protected async withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  protected async withRetry<T>(fn: () => Promise<T>, deadline: number): Promise<T> {
     for (let attempt = 0; attempt <= this.retryConfig.maxRetries; attempt++) {
       try {
         return await fn();
@@ -97,6 +102,14 @@ export abstract class BaseLLMProvider implements LLMProvider {
         }
 
         const delay = this.calculateDelay(attempt, error.retryAfterMs);
+
+        // A shortened wait would only be refused again, so report the failure now.
+        if (
+          delay > this.retryConfig.maxDelayMs ||
+          deadline - Date.now() - delay < this.retryConfig.minAttemptMs
+        ) {
+          throw error;
+        }
 
         // SECURITY: Log retry attempt without PHI
         logger.warn({ source: 'llm_service', provider: this.name, attempt: attempt + 1, maxRetries: this.retryConfig.maxRetries, errorCode: error.code, delayMs: delay }, 'LLM retry attempt');
@@ -124,6 +137,32 @@ export abstract class BaseLLMProvider implements LLMProvider {
     const exponentialDelay = this.retryConfig.baseDelayMs * Math.pow(2, attempt);
     const jitter = exponentialDelay * 0.25 * Math.random();
     return Math.min(exponentialDelay + jitter, this.retryConfig.maxDelayMs);
+  }
+
+  protected assertTimeForAttempt(deadline: number): void {
+    if (deadline - Date.now() < this.retryConfig.minAttemptMs) {
+      throw new TimeoutError(this.name, this.retryConfig.totalBudgetMs);
+    }
+  }
+
+  /**
+   * Stop waiting at the deadline for work that cannot be aborted. The work
+   * itself carries on, so it must be safe to abandon.
+   */
+  protected async withinDeadline<T>(work: Promise<T>, deadline: number): Promise<T> {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<never>((_resolve, reject) => {
+      timeoutId = setTimeout(
+        () => reject(new TimeoutError(this.name, this.retryConfig.totalBudgetMs)),
+        deadline - Date.now(),
+      );
+    });
+
+    try {
+      return await Promise.race([work, expired]);
+    } finally {
+      clearTimeout(timeoutId);
+    }
   }
 
   protected sleep(ms: number): Promise<void> {
