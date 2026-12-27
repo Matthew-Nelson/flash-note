@@ -4,6 +4,7 @@ import pg from 'pg';
 import { parse as parseConnectionString } from 'pg-connection-string';
 
 import { config } from './config';
+import { stripDatabaseValues } from '@/server/lib/error-redaction';
 import { logger } from '@/server/lib/logger';
 
 const { Pool } = pg;
@@ -86,6 +87,30 @@ export function buildPoolConfig(): pg.PoolConfig {
   return base;
 }
 
+/**
+ * Make a client's query errors carry no row or parameter values, whoever ends up
+ * logging them. pool.query() passes a callback; our own calls await a promise.
+ */
+function stripQueryErrors(client: pg.PoolClient): void {
+  const query = client.query.bind(client) as (...args: unknown[]) => unknown;
+
+  client.query = ((...args: unknown[]) => {
+    const callback = args.at(-1);
+    if (typeof callback === 'function') {
+      args[args.length - 1] = (err: unknown, result: unknown) => {
+        stripDatabaseValues(err);
+        (callback as (err: unknown, result: unknown) => void)(err, result);
+      };
+    }
+    const pending = query(...args);
+    if (!(pending instanceof Promise)) return pending;
+    return pending.catch((err: unknown) => {
+      stripDatabaseValues(err);
+      throw err;
+    });
+  }) as pg.PoolClient['query'];
+}
+
 export const db =
   globalForDb._flashnoteDb ?? new Pool(buildPoolConfig());
 
@@ -93,6 +118,9 @@ export const db =
 // Only attach on first creation to avoid duplicate listeners on HMR reloads.
 if (isNewPool) {
   logger.info({ source: 'database', poolSize: 20 }, 'PostgreSQL connection pool created');
+
+  // Emitted once per new connection, before the pool hands it out.
+  db.on('connect', stripQueryErrors);
 
   db.on('error', (err) => {
     logger.error({ err, source: 'database', errorType: 'pool_error' }, 'PostgreSQL pool error');

@@ -115,16 +115,52 @@ describe('db/index', () => {
   });
 
   it('does not attach duplicate error handlers when globalThis cache is populated', async () => {
-    // First import — attaches error handler once
+    // First import — attaches each handler once
     await import('./index');
-    expect(mockPool.on).toHaveBeenCalledTimes(1);
+    expect(mockPool.on.mock.calls.map(([event]) => event as string)).toEqual(['connect', 'error']);
 
     // Simulate HMR: reset modules so the next import re-evaluates the module body
     vi.resetModules();
 
     // Second import reuses the cached pool — isNewPool is false, so on() is NOT called again
     await import('./index');
-    expect(mockPool.on).toHaveBeenCalledTimes(1);
+    expect(mockPool.on).toHaveBeenCalledTimes(2);
+  });
+
+  describe('query errors', () => {
+    const rowError = () => Object.assign(new Error('duplicate key'), {
+      code: '23505', severity: 'ERROR', detail: 'Key (last_name)=(Quillfeather) already exists.',
+    });
+
+    async function connectClient(query: (...args: unknown[]) => unknown) {
+      await import('./index');
+      const client = { query };
+      const onConnect = mockPool.on.mock.calls.find(([event]) => event === 'connect')?.[1] as (c: unknown) => void;
+      onConnect(client);
+      return client;
+    }
+
+    it('strips row values from a rejected query, and keeps the code', async () => {
+      const client = await connectClient(() => Promise.reject(rowError()));
+      const error: unknown = await (client.query('INSERT', []) as Promise<unknown>).catch((e: unknown) => e);
+      expect(error).toMatchObject({ message: 'duplicate key', code: '23505' });
+      expect(error).not.toHaveProperty('detail');
+    });
+
+    it('strips row values from an error given to a callback, as pool.query uses', async () => {
+      const client = await connectClient((_sql, _values, callback) => {
+        (callback as (err: Error) => void)(rowError());
+      });
+      const callback = vi.fn();
+      client.query('INSERT', [], callback);
+      expect(callback).toHaveBeenCalledOnce();
+      expect(callback.mock.calls[0][0]).not.toHaveProperty('detail');
+    });
+
+    it('passes results through', async () => {
+      const client = await connectClient(() => Promise.resolve({ rows: [1] }));
+      await expect(client.query('SELECT 1')).resolves.toEqual({ rows: [1] });
+    });
   });
 
   describe('graceful shutdown', () => {

@@ -40,6 +40,19 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let exitCode = 0;
 
+/**
+ * What to print for a failure. Postgres puts whole rows in `detail` and quotes
+ * values in some messages, and this output is kept in the job's logs. Messages are
+ * shown only for the classes a migration usually fails with: 23 (constraint) and
+ * 42 (syntax or names), which describe the schema or the migration's own SQL.
+ */
+function describeError(error: unknown): unknown {
+  if (!(error instanceof pg.DatabaseError)) return error;
+  const { code, schema, table, column, constraint, position, routine } = error;
+  const message = /^(23|42)/.test(code ?? '') ? error.message : '[message withheld]';
+  return { message, code, schema, table, column, constraint, position, routine };
+}
+
 async function migrate() {
   console.log('Running database migrations...');
 
@@ -91,7 +104,7 @@ async function migrate() {
 
     console.log('Migrations complete!');
   } catch (error) {
-    console.error('Migration failed:', error);
+    console.error('Migration failed:', describeError(error));
     exitCode = 1;
   } finally {
     // Advisory lock is released when the session ends (client.release)

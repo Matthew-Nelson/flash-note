@@ -41,18 +41,18 @@ function createTestLogger() {
 }
 
 describe('logger PHI redaction', () => {
-  it('redacts a search term at the top level', () => {
+  it.each(['search', 'query'])('redacts a search term at the top level (%s)', (key) => {
     const { logger, chunks } = createTestLogger();
-    logger.info({ search: 'Marjorie knee' }, 'test');
+    logger.info({ [key]: 'Marjorie knee' }, 'test');
     const output = JSON.parse(chunks[0]);
-    expect(output.search).toBe('[PHI_REDACTED]');
+    expect(output[key]).toBe('[PHI_REDACTED]');
   });
 
-  it('redacts a nested search term', () => {
+  it.each(['search', 'query'])('redacts a nested search term (%s)', (key) => {
     const { logger, chunks } = createTestLogger();
-    logger.info({ filters: { search: 'Marjorie knee' } }, 'test');
+    logger.info({ filters: { [key]: 'Marjorie knee' } }, 'test');
     const output = JSON.parse(chunks[0]);
-    expect(output.filters.search).toBe('[PHI_REDACTED]');
+    expect(output.filters[key]).toBe('[PHI_REDACTED]');
   });
 
   it('redacts patient field', () => {

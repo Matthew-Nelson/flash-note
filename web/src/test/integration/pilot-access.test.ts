@@ -335,7 +335,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
          FOR EACH ROW WHEN (NEW.note_type = 'progress_note') EXECUTE FUNCTION reject_progress_note()`,
       );
       try {
-        await expect(auth.register(address, password, { inviteCode })).rejects.toThrow('forced seeding failure');
+        await expect(auth.register(address, password, { inviteCode })).rejects.toMatchObject({ code: 'P0001' });
       } finally {
         await database.pool.query('DROP FUNCTION reject_progress_note() CASCADE');
       }
