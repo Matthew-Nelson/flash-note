@@ -112,6 +112,84 @@ describe('unsupported numbers on the review screen', () => {
     expect(listed()).toEqual(['Objective: 115°, 5°']);
   });
 
+  it.each([
+    ['115 degrees', 'Flexion 115 degrees.', ['Objective: 115 degrees']],
+    ['115 deg', 'Flexion 115 deg.', ['Objective: 115 deg']],
+    ['115-degree', 'A 115-degree arc.', ['Objective: 115-degree']],
+    ['both spellings', 'Flexion 115 degrees, then 115° again.', ['Objective: 115 degrees']],
+    ['the number without its unit', 'Flexion 115.', []],
+    ['the number with another unit', 'Rode for 115 min.', []],
+    ['a longer number ending in it', 'Flexion 2115°.', []],
+  ])('after an edit to %s, lists only a flagged degree still in the section', async (_name, content, expected) => {
+    const user = await generate('ext 5, quad 4+, HEP 80%');
+    expect(listed()).toEqual(['Objective: 115°']);
+
+    await editObjective(user, content);
+    await user.click(screen.getByRole('button', { name: 'Save Objective section' }));
+    expect(listed()).toEqual(expected);
+  });
+
+  it('tells a respaced strength grade from a different one', async () => {
+    const user = await generate('flex 115 ext 5, HEP 80%');
+    expect(listed()).toEqual(['Objective: 4+/5']);
+
+    await editObjective(user, 'Quadriceps 4+ / 5.');
+    await user.click(screen.getByRole('button', { name: 'Save Objective section' }));
+    expect(listed()).toEqual(['Objective: 4+ / 5']);
+
+    await editObjective(user, 'Quadriceps 4/5.');
+    await user.click(screen.getByRole('button', { name: 'Save Objective section' }));
+    expect(panel()).not.toBeInTheDocument();
+  });
+
+  it('lists a number drafted in two spellings once, until both are gone', async () => {
+    const content = [{ ...CONTENT[1], content: 'Flexion 115°. Held at 115 degrees.' }];
+    mockGenerateNoteAction.mockResolvedValue({
+      success: true,
+      data: {
+        templateId: '00000000-0000-0000-0000-000000000001',
+        content,
+        hallucinationIssues: detectHallucinations('', content),
+        metadata: { generationTimeMs: 1000 },
+      } satisfies GenerateNoteResponse,
+    });
+    const user = await generate('knee flexion');
+    expect(listed()).toEqual(['Objective: 115°']);
+    expect(panel()).toHaveAccessibleName('Check 1 number before saving');
+
+    await editObjective(user, 'Held at 115 degrees.');
+    await user.click(screen.getByRole('button', { name: 'Save Objective section' }));
+    expect(listed()).toEqual(['Objective: 115 degrees']);
+  });
+
+  it('updates the count and list inside the same live region', async () => {
+    const user = await generate('quad 4+, HEP 80%');
+    const region = panel()?.closest('[aria-live="polite"]');
+    expect(region).toHaveTextContent('Check 2 numbers before saving');
+
+    await editObjective(user, 'Flexion 115 degrees.');
+    await user.click(screen.getByRole('button', { name: 'Save Objective section' }));
+    expect(region).toBeInTheDocument();
+    expect(region).toHaveTextContent('Check 1 number before saving');
+    expect(region).toHaveTextContent('115 degrees');
+
+    await editObjective(user, 'Flexion improving.');
+    await user.click(screen.getByRole('button', { name: 'Save Objective section' }));
+    expect(region).toBeInTheDocument();
+    expect(region).toBeEmptyDOMElement();
+  });
+
+  it('drops a number moved to another section', async () => {
+    const user = await generate('ext 5, quad 4+, HEP 80%');
+
+    await user.click(screen.getByRole('button', { name: 'Edit Subjective section' }));
+    await user.type(screen.getByLabelText('Edit Subjective section content'), ' Flexion 115°.');
+    await user.click(screen.getByRole('button', { name: 'Save Subjective section' }));
+    await editObjective(user, 'Flexion improving.');
+    await user.click(screen.getByRole('button', { name: 'Save Objective section' }));
+    expect(panel()).not.toBeInTheDocument();
+  });
+
   it('replaces the list when the note is generated again', async () => {
     const user = await generate('quad 4+, HEP 80%');
 
