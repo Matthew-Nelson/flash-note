@@ -127,6 +127,15 @@ describe('countBillingUnits', () => {
     expect(alerts).toHaveLength(count - billed / 15);
   });
 
+  it.each([
+    ['STM 12.4 min, jt mobs 2.6 min', 15],
+    ['STM 7.35 min, jt mobs 7.65 min', 15],
+    ['STM 12.4 min, jt mobs 2.5 min', undefined],
+  ])('adds decimal times exactly: %s', (notes, billed) => {
+    const { billing } = countBillingUnits({ charges: [charge('97140', 15)] }, notes);
+    expect(billing?.totalTimedMinutes).toBe(billed);
+  });
+
   it('does not add up numbers written without "min"', () => {
     const { billing, alerts } = countBillingUnits({ charges: [charge('97110', 15)] }, 'squats 3x10, SLR 5');
     expect(billing?.charges).toBeUndefined();

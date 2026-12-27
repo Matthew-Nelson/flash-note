@@ -8,6 +8,9 @@ const TIMED_CODES = new Set(['97110', '97112', '97116', '97140', '97530', '97535
 /** Eight hours: more than one visit's timed treatment. */
 const MAX_SUMMED_MINUTES = 480;
 
+/** Matching uses whole hundredths of a minute: in floating point, 12.4 + 2.6 is not exactly 15. */
+const toHundredths = (minutes: number) => Math.round(minutes * 100);
+
 /**
  * Bounds the search for sums, which is synchronous and grows exponentially with
  * the number of different times. Crafted notes stop here after about 0.1 seconds
@@ -32,25 +35,26 @@ const MAX_SEARCH_WORK = 5_000_000;
  */
 function findSupportedCharges(charges: BillingCharge[], quickNotes: string): Set<BillingCharge> {
   const stated = [...quickNotes.matchAll(/(\d+(?:\.\d+)?)([\s-]*min)?/gi)]
-    .map(([, number, unit]) => ({ minutes: Number(number), hasUnit: Boolean(unit) }));
-  const withUnit = new Set(stated.filter((s) => s.hasUnit).map((s) => s.minutes));
+    .map(([, number, unit]) => ({ time: toHundredths(Number(number)), hasUnit: Boolean(unit) }));
+  const withUnit = new Set(stated.filter((s) => s.hasUnit).map((s) => s.time));
   const unused = new Map<number, number>();
-  for (const { minutes, hasUnit } of stated) {
-    if (minutes > 0 && hasUnit === withUnit.has(minutes)) unused.set(minutes, (unused.get(minutes) ?? 0) + 1);
+  for (const { time, hasUnit } of stated) {
+    if (time > 0 && hasUnit === withUnit.has(time)) unused.set(time, (unused.get(time) ?? 0) + 1);
   }
 
   const supported = new Set<BillingCharge>();
   for (const charge of charges) {
-    const count = unused.get(charge.minutes) ?? 0;
+    const time = toHundredths(charge.minutes);
+    const count = unused.get(time) ?? 0;
     if (count === 0) continue;
-    unused.set(charge.minutes, count - 1);
+    unused.set(time, count - 1);
     supported.add(charge);
   }
 
   const summable = [...unused]
-    .filter(([minutes, count]) => count > 0 && withUnit.has(minutes) && minutes <= MAX_SUMMED_MINUTES)
+    .filter(([time, count]) => count > 0 && withUnit.has(time) && time <= toHundredths(MAX_SUMMED_MINUTES))
     .sort(([a], [b]) => b - a);
-  const values = summable.map(([minutes]) => minutes);
+  const values = summable.map(([time]) => time);
   // Every distinct set of times the supported charges could leave unused, as a
   // count per value. Keeping them all means no charge fails because an earlier
   // one took the wrong times.
@@ -78,7 +82,7 @@ function findSupportedCharges(charges: BillingCharge[], quickNotes: string): Set
       }
       left[index] = available;
     };
-    for (const left of leftovers) spend(left, 0, charge.minutes);
+    for (const left of leftovers) spend(left, 0, toHundredths(charge.minutes));
 
     if (next.size > 0) {
       supported.add(charge);
