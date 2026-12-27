@@ -199,4 +199,13 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('account lockout with PostgreSQL
     }
     expect(await reset).toBe(1);
   });
+
+  it('keeps the session limit when many logins arrive together', async () => {
+    for (let round = 0; round < 2; round++) {
+      const logins = await Promise.all(Array.from({ length: 10 }, () => auth.login(email, password, {})));
+      expect(logins.every((result) => result.success)).toBe(true);
+    }
+    const { rows } = await database.pool.query('SELECT id FROM sessions WHERE user_id = $1', [userId]);
+    expect(rows).toHaveLength(5);
+  });
 });
