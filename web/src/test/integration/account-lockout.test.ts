@@ -153,4 +153,50 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('account lockout with PostgreSQL
     expect(await waiting).toBeNull();
     expect(await state()).toMatchObject({ attempts: 5, minutes: 15 });
   });
+
+  it('refuses a login that checked the old password while a reset was committing', async () => {
+    const reset = await database.pool.connect();
+    let waiting: ReturnType<typeof auth.login>;
+    try {
+      await reset.query('BEGIN');
+      await users.updatePassword(userId, await bcrypt.hash('ReplacementPassword1', 4), reset);
+      await reset.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+      waiting = auth.login(email, password, {});
+      await expect.poll(async () => {
+        const { rows } = await database.pool.query(
+          "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        );
+        return rows.length;
+      }).toBe(1);
+      await reset.query('COMMIT');
+    } finally {
+      reset.release();
+    }
+
+    expect(await waiting).toEqual(rejected);
+    const { rows } = await database.pool.query('SELECT id FROM sessions WHERE user_id = $1', [userId]);
+    expect(rows).toHaveLength(0);
+    expect(await auditCount('LOGIN_FAILED')).toBe(1);
+    expect(await auth.login(email, 'ReplacementPassword1', {})).toMatchObject({ success: true });
+  });
+
+  it('makes a reset wait for a login that already rechecked the password', async () => {
+    const login = await database.pool.connect();
+    let reset: Promise<number>;
+    try {
+      await login.query('BEGIN');
+      expect(await users.lockUserWithPasswordHash(login, userId, passwordHash)).toBe(true);
+      reset = users.updatePassword(userId, await bcrypt.hash('ReplacementPassword1', 4));
+      await expect.poll(async () => {
+        const { rows } = await database.pool.query(
+          "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        );
+        return rows.length;
+      }).toBe(1);
+      await login.query('COMMIT');
+    } finally {
+      login.release();
+    }
+    expect(await reset).toBe(1);
+  });
 });

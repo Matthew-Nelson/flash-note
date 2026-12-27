@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import { getPoolClient } from '@/server/db';
 import { logger } from '@/server/lib/logger';
 import { BCRYPT_ROUNDS, config, LEGAL_DOCUMENT_VERSIONS } from '@/server/db/config';
-import { findUserByEmail, createUserWithClient, updatePassword, resetLockout, updateUserOrganization, markEmailVerified } from '@/server/dal/users';
+import { findUserByEmail, createUserWithClient, lockUserWithPasswordHash, updatePassword, resetLockout, updateUserOrganization, markEmailVerified } from '@/server/dal/users';
 import { createSession, deleteSessionsByUserId, SessionAccessDeniedError } from '@/server/dal/sessions';
 import { redeemPilotAccess } from '@/server/dal/pilot-access';
 import { recordLegalAcceptances } from '@/server/dal/legal-acceptances';
@@ -124,14 +124,32 @@ export async function login(
     logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_reset_failed', audit: true }, 'Lockout service error during failed attempts reset');
   }
 
-  // Create session
-  let session;
+  // Transaction: recheck the password + create session (Rule 1). A reset that finished
+  // since the compare has already deleted the user's sessions and would miss this one.
+  const client = await getPoolClient();
+  let token: string | undefined;
+  let accessDenied = false;
   try {
-    session = await createSession(user.id, context);
+    await client.query('BEGIN');
+    if (await lockUserWithPasswordHash(client, user.id, user.passwordHash)) {
+      ({ token } = await createSession(user.id, context, client));
+    }
+    await client.query('COMMIT');
   } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
     if (!(error instanceof SessionAccessDeniedError)) throw error;
+    accessDenied = true;
+  } finally {
+    client.release();
+  }
+
+  if (accessDenied) {
     await auditFailure('session_access_denied');
     return { success: false, error: 'pilot_access_ended' };
+  }
+  if (!token) {
+    await auditFailure('credentials_changed');
+    return { success: false, error: 'invalid_credentials' };
   }
 
   logger.info(
@@ -142,7 +160,7 @@ export async function login(
   return {
     success: true,
     user: sanitizeUser(user),
-    token: session.token,
+    token,
     emailVerificationRequired: !user.emailVerified,
   };
 }

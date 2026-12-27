@@ -166,6 +166,23 @@ export async function updatePassword(
 }
 
 /**
+ * Lock the user row, but only if its password hash is still the given one.
+ * Until the transaction ends, a password reset waits for this lock; if one was
+ * already committing, this waits for it and returns false.
+ */
+export async function lockUserWithPasswordHash(
+  client: pg.PoolClient,
+  userId: string,
+  passwordHash: string
+): Promise<boolean> {
+  const result = await client.query(
+    'SELECT id FROM users WHERE id = $1 AND password_hash = $2 AND NOT is_deleted FOR SHARE',
+    [userId, passwordHash]
+  );
+  return result.rows.length > 0;
+}
+
+/**
  * Reset lockout state for a user — used after successful password reset.
  * Accepts optional PoolClient for transaction composition (Rule 1).
  */

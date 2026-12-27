@@ -6,7 +6,7 @@ import type pg from 'pg';
 
 import { FICTIONAL_ONLY } from '@/lib/pilot';
 import type { SessionWithUserRow } from '@/lib/types/database';
-import { db, getPoolClient } from '@/server/db';
+import { db } from '@/server/db';
 import { config, MAX_SESSIONS_PER_USER, SESSION_IDLE_TTL_MS } from '@/server/db/config';
 import { sanitizeIpAddress } from '@/server/lib/request-utils';
 import { auditService } from '@/server/services/audit';
@@ -19,66 +19,32 @@ export class SessionAccessDeniedError extends Error {}
  * Create a new session for a user.
  *
  * Generates an opaque UUID token, stores its SHA-256 hash, and enforces the
- * per-user session limit within a transaction (Rule 1).
- *
- * If an external PoolClient is provided (e.g., registration transaction),
- * uses that client — caller manages the transaction boundary.
+ * per-user session limit. The caller owns the transaction (Rule 1).
  */
 export async function createSession(
   userId: string,
-  context: SessionContext = {},
-  externalClient?: pg.PoolClient
+  context: SessionContext,
+  client: pg.PoolClient
 ): Promise<{ id: string; userId: string; token: string; expiresAt: Date }> {
   const token = crypto.randomUUID();
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
   const sanitizedIp = sanitizeIpAddress(context.ipAddress);
   const expiresAt = new Date(Date.now() + SESSION_IDLE_TTL_MS);
 
-  if (externalClient) {
-    // Caller owns the transaction — just enforce limit + insert
-    await enforceSessionLimit(userId, context, externalClient);
+  await enforceSessionLimit(userId, context, client);
 
-    const result = await externalClient.query<{ id: string }>(
-      `INSERT INTO sessions (user_id, token_hash, expires_at, ip_address, user_agent)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id`,
-      [userId, tokenHash, expiresAt, sanitizedIp, context.userAgent ?? null]
-    );
+  const result = await client.query<{ id: string }>(
+    `INSERT INTO sessions (user_id, token_hash, expires_at, ip_address, user_agent)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id`,
+    [userId, tokenHash, expiresAt, sanitizedIp, context.userAgent ?? null]
+  );
 
-    if (result.rows.length === 0) {
-      throw new Error('Session insert returned no rows');
-    }
-
-    return { id: result.rows[0].id, userId, token, expiresAt };
+  if (result.rows.length === 0) {
+    throw new Error('Session insert returned no rows');
   }
 
-  // No external client — manage our own transaction
-  const client = await getPoolClient();
-  try {
-    await client.query('BEGIN');
-
-    await enforceSessionLimit(userId, context, client);
-
-    const result = await client.query<{ id: string }>(
-      `INSERT INTO sessions (user_id, token_hash, expires_at, ip_address, user_agent)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id`,
-      [userId, tokenHash, expiresAt, sanitizedIp, context.userAgent ?? null]
-    );
-
-    if (result.rows.length === 0) {
-      throw new Error('Session insert returned no rows');
-    }
-
-    await client.query('COMMIT');
-
-    return { id: result.rows[0].id, userId, token, expiresAt };
-  } catch (err) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
-    throw err;
-  } finally {
-    client.release();
-  }
+  return { id: result.rows[0].id, userId, token, expiresAt };
 }
 
 /**
