@@ -216,7 +216,7 @@ describe('SignupPage', () => {
     mockConfig.PILOT_MODE = false;
 
     const checkbox = screen.getByRole('checkbox', {
-      name: 'I’ll use made-up patients during the pilot. FlashNote isn’t ready for real patient information yet.',
+      name: 'I’ll use fictional patients during the pilot. FlashNote isn’t ready for real patient information yet.',
     });
     expect(checkbox).not.toBeChecked();
     expect(checkbox).toBeRequired();
@@ -224,7 +224,7 @@ describe('SignupPage', () => {
 
     await fillForm(user, { skipLegal: true });
     await user.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(await screen.findByText('Please confirm that you’ll use made-up patients')).toBeInTheDocument();
+    expect(await screen.findByText('Please confirm that you’ll use fictional patients')).toBeInTheDocument();
     expect(checkbox).toHaveAttribute('aria-invalid', 'true');
     expect(registerAction).not.toHaveBeenCalled();
 
@@ -241,7 +241,7 @@ describe('SignupPage', () => {
     expect(screen.getByRole('checkbox', {
       name: /^I agree to the Business Associate Agreement\s?, Terms of Service\s?, and Privacy Policy$/,
     })).not.toBeChecked();
-    expect(screen.queryByText(/made-up/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/fictional/i)).not.toBeInTheDocument();
   });
 
   it('renders "Already have an account? Sign in" link pointing to /login', () => {

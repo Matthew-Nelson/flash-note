@@ -95,7 +95,7 @@ Records:
 1. Check that [Before inviting a physical therapist](#before-inviting-a-physical-therapist) is done.
 2. Run `issue` with the `pt` role and their email address. The code works only with that address and expires in 7 days. The app does not send it.
 3. Send them the signup link and the code yourself, with these ground rules:
-   - We’re still in pilot, so please use made-up patients and visits only. If you enter real details by mistake, stop and tell me.
+   - We’re still in pilot, so please use fictional patients and visits only. If you enter real details by mistake, stop and tell me.
    - Check every number and unit against your shorthand. The note is a draft.
    - Access lasts 7 days from signup and can be extended. It allows 50 attempts at generating a note. Automatic retries count as attempts, so expect somewhat fewer than 50 notes.
    - Report anything the note got wrong, left out, or added, along with the shorthand.
@@ -154,7 +154,7 @@ The limits are 50 attempts for `pt` and 5 for `recruiter`. Each attempt is count
 
 ### If real patient data is entered
 
-The pilot is not approved for real patient information. Signup and the in-app reminders ask for made-up patients, but nothing stops someone typing real details. These steps limit the exposure. They are not legal advice and do not make the pilot HIPAA compliant.
+The pilot is not approved for real patient information. Signup and the in-app reminders ask for fictional patients, but nothing stops someone typing real details. These steps limit the exposure. They are not legal advice and do not make the pilot HIPAA compliant.
 
 1. Tell the tester to stop, close the app, and not send you the details, a screenshot, or a copy of the note.
 2. Run [`disable`](#operator-reference) with their user ID. It ends their sessions and blocks sign-in, and deletes nothing. If other testers may be affected, `pause` generation too.

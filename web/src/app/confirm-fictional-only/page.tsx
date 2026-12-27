@@ -5,7 +5,7 @@ import { AuthLayout, LogoutButton } from '@/components/auth';
 import { getSession } from '@/server/lib/get-session';
 import { ConfirmFictionalOnlyForm } from './ConfirmFictionalOnlyForm';
 
-export const metadata: Metadata = { title: 'Confirm made-up patients only | FlashNote' };
+export const metadata: Metadata = { title: 'Confirm fictional patients only | FlashNote' };
 
 /**
  * Pilot accounts that haven't accepted the current statement are sent here by
