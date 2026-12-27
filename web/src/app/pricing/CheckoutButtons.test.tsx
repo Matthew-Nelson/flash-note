@@ -226,7 +226,7 @@ describe('CheckoutButtons', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText(/already have an active subscription/i)).toBeInTheDocument();
+      expect(screen.getByText('You already have a subscription. Manage it from the dashboard.')).toBeInTheDocument();
     });
   });
 

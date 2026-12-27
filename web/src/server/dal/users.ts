@@ -3,7 +3,7 @@ import 'server-only';
 import type pg from 'pg';
 import { z } from 'zod';
 
-import { db } from '@/server/db';
+import { db, getPoolClient } from '@/server/db';
 import type { User, SubscriptionStatus } from '@/server/types';
 import type { UserRow } from '@/lib/types/database';
 
@@ -54,8 +54,8 @@ export async function findUserByEmail(email: string): Promise<User | null> {
   return rowToUser(result.rows[0]);
 }
 
-export async function findUserById(id: string): Promise<User | null> {
-  const result = await db.query<UserRow>(
+export async function findUserById(id: string, client?: pg.PoolClient): Promise<User | null> {
+  const result = await (client ?? db).query<UserRow>(
     `SELECT ${USER_COLUMNS} FROM users WHERE id = $1 AND NOT is_deleted`,
     [id]
   );
@@ -104,17 +104,49 @@ export async function createUserWithClient(
 }
 
 /**
+ * Run billing work for one user at a time, in one transaction. The work asks Stripe
+ * for the current status and then stores it; without the lock, an older answer could
+ * overwrite a newer one. An advisory lock, because locking the user row would also
+ * make that user's sign-in wait for Stripe.
+ */
+export async function withBillingLock<T>(
+  userId: string,
+  work: (client: pg.PoolClient) => Promise<T>
+): Promise<T> {
+  const client = await getPoolClient();
+  let unusable = false;
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('billing:' || $1, 0))", [userId]);
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Back in the pool, this connection could still hold the lock.
+      unusable = true;
+    }
+    throw error;
+  } finally {
+    client.release(unusable);
+  }
+}
+
+/**
  * Store a new subscription. Returns false if nothing changed: the user is gone,
  * or already has this subscription, whose later events must not be undone by a
  * repeated checkout event.
  */
 export async function updateUserSubscription(
+  client: pg.PoolClient,
   userId: string,
   stripeCustomerId: string,
   subscriptionId: string,
   status: SubscriptionStatus
 ): Promise<boolean> {
-  const result = await db.query(
+  const result = await client.query(
     `UPDATE users SET
        stripe_customer_id = $1,
        subscription_id = $2,
@@ -133,11 +165,12 @@ export async function updateUserSubscription(
  * another subscription is ignored, and a canceled one never becomes usable again.
  */
 export async function updateSubscriptionStatus(
+  client: pg.PoolClient,
   userId: string,
   subscriptionId: string,
   status: SubscriptionStatus
 ): Promise<boolean> {
-  const result = await db.query(
+  const result = await client.query(
     `UPDATE users SET subscription_status = $1, updated_at = NOW()
      WHERE id = $2 AND NOT is_deleted
        AND subscription_id = $3

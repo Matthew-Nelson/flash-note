@@ -9,6 +9,7 @@ import {
   findUserById,
   updateUserSubscription,
   updateSubscriptionStatus,
+  withBillingLock,
 } from '@/server/dal/users';
 import {
   tryMarkWebhookProcessed,
@@ -85,6 +86,8 @@ function toStoredStatus(subscription: Stripe.Subscription): SubscriptionStatus {
   }
 }
 
+const STRIPE_TIMEOUT_MS = 10_000;
+
 // ---------------------------------------------------------------------------
 // Billing service
 // ---------------------------------------------------------------------------
@@ -100,7 +103,19 @@ class BillingService {
       // SDK types expect a newer version but our webhook is locked to 2025-12-15.clover
       // @ts-expect-error stripe-version-2025-12-15 — webhook locked to this version
       apiVersion: '2025-12-15.clover',
+      timeout: STRIPE_TIMEOUT_MS,
     });
+  }
+
+  /**
+   * Read a subscription's current status while holding the user's billing lock.
+   * No retries, because the lock keeps a database connection busy: a failure fails
+   * the webhook, and Stripe sends it again.
+   */
+  private async readCurrentStatus(subscriptionId: string): Promise<SubscriptionStatus> {
+    return toStoredStatus(
+      await this.stripe.subscriptions.retrieve(subscriptionId, {}, { maxNetworkRetries: 0 })
+    );
   }
 
   /**
@@ -295,36 +310,43 @@ class BillingService {
       return;
     }
 
-    // Events that arrived before this one were ignored because the ID was not
-    // stored yet, so ask Stripe whether the subscription has since ended or lapsed.
-    const status = toStoredStatus(await this.stripe.subscriptions.retrieve(subscriptionId));
-    if (status === 'canceled') {
-      this.logIgnoredEvent('checkout.session.completed', userId, subscriptionId);
-      return;
-    }
+    await withBillingLock(userId, async (client) => {
+      // Events that arrived before this one were ignored because the ID was not
+      // stored yet, so ask Stripe whether the subscription has since ended or lapsed.
+      const status = await this.readCurrentStatus(subscriptionId);
+      if (status === 'canceled') {
+        this.logIgnoredEvent('checkout.session.completed', userId, subscriptionId);
+        return;
+      }
 
-    const applied = await updateUserSubscription(
-      userId,
-      customerId,
-      subscriptionId,
-      status
-    );
-    if (!applied) {
-      // Error level: this can be a payment from someone whose account no longer exists.
-      logger.error({ source: 'billing_webhook', errorType: 'checkout_not_applied', userId, subscriptionId, sessionId: session.id }, 'checkout.session.completed did not change any user');
-      return;
-    }
+      // This event can be late, and the customer may have subscribed again since. Ask
+      // Stripe, because the event that ended the stored subscription may be missing.
+      const user = await findUserById(userId, client);
+      const storedId = user?.subscriptionId;
+      if (storedId && storedId !== subscriptionId && user.subscriptionStatus !== 'canceled') {
+        const storedStatus = await this.readCurrentStatus(storedId);
+        if (storedStatus === 'active') {
+          logger.error({ source: 'billing_webhook', errorType: 'duplicate_subscription', userId, subscriptionId, storedSubscriptionId: storedId, sessionId: session.id }, 'Checkout completed for a customer who already has a paid subscription');
+          return;
+        }
+      }
 
-    // Rule 9: Audit log is not transactional with the update above.
-    // Fire-and-forget — auditService.log swallows errors internally (never rejects).
-    void auditService.log({
-      userId,
-      action: AuditAction.SUBSCRIPTION_CREATED,
-      status: 'SUCCESS',
-      metadata: {
-        subscriptionId,
-        customerId,
-      },
+      const applied = await updateUserSubscription(client, userId, customerId, subscriptionId, status);
+      if (!applied) {
+        // Error level: this can be a payment from someone whose account no longer exists.
+        logger.error({ source: 'billing_webhook', errorType: 'checkout_not_applied', userId, subscriptionId, sessionId: session.id }, 'checkout.session.completed did not change any user');
+        return;
+      }
+
+      await auditService.logWithClient(client, {
+        userId,
+        action: AuditAction.SUBSCRIPTION_CREATED,
+        status: 'SUCCESS',
+        metadata: {
+          subscriptionId,
+          customerId,
+        },
+      });
     });
   }
 
@@ -338,8 +360,9 @@ class BillingService {
 
     // Stripe does not deliver events in order, so an older event could lock out a
     // customer who has since paid. Use the current status, not the event's.
-    const current = await this.stripe.subscriptions.retrieve(subscription.id);
-    const applied = await updateSubscriptionStatus(userId, subscription.id, toStoredStatus(current));
+    const applied = await withBillingLock(userId, async (client) =>
+      updateSubscriptionStatus(client, userId, subscription.id, await this.readCurrentStatus(subscription.id))
+    );
     if (!applied) this.logIgnoredEvent('customer.subscription.updated', userId, subscription.id);
   }
 
@@ -351,18 +374,19 @@ class BillingService {
     );
     if (!userId) return;
 
-    const applied = await updateSubscriptionStatus(userId, subscription.id, 'canceled');
-    if (!applied) {
-      this.logIgnoredEvent('customer.subscription.deleted', userId, subscription.id);
-      return;
-    }
+    await withBillingLock(userId, async (client) => {
+      const applied = await updateSubscriptionStatus(client, userId, subscription.id, 'canceled');
+      if (!applied) {
+        this.logIgnoredEvent('customer.subscription.deleted', userId, subscription.id);
+        return;
+      }
 
-    // Fire-and-forget — auditService.log swallows errors internally (never rejects).
-    void auditService.log({
-      userId,
-      action: AuditAction.SUBSCRIPTION_CANCELLED,
-      status: 'SUCCESS',
-      metadata: { subscriptionId: subscription.id },
+      await auditService.logWithClient(client, {
+        userId,
+        action: AuditAction.SUBSCRIPTION_CANCELLED,
+        status: 'SUCCESS',
+        metadata: { subscriptionId: subscription.id },
+      });
     });
   }
 
@@ -372,7 +396,7 @@ class BillingService {
       return;
     }
 
-    // Retrieve subscription metadata to get userId
+    // Only for the userId, which the lock needs. The status is read again under the lock.
     const subscription = await this.stripe.subscriptions.retrieve(subscriptionId);
     const userId = this.validateMetadataUserId(
       subscription.metadata.userId,
@@ -381,80 +405,81 @@ class BillingService {
     );
     if (!userId) return;
 
-    // H-3: Only reactivate from states where payment resolves the issue.
-    // Don't reactivate canceled subscriptions — that requires explicit re-subscribe.
-    const user = await findUserById(userId);
+    await withBillingLock(userId, async (client) => {
+      // H-3: Only reactivate from states where payment resolves the issue.
+      // Don't reactivate canceled subscriptions — that requires explicit re-subscribe.
+      const user = await findUserById(userId, client);
 
-    if (!user) {
-      logger.error({ source: 'billing_webhook', errorType: 'invoice_user_not_found', customerId: subscription.customer, subscriptionId: subscription.id, invoiceId: invoice.id }, 'invoice.paid received for non-existent user');
-      // Fire-and-forget — auditService.log swallows errors internally (never rejects).
-      void auditService.log({
-        userId,
-        action: AuditAction.WEBHOOK_PROCESSING_FAILED,
-        status: 'FAILURE',
-        metadata: {
-          reason: 'user_not_found',
-          eventType: 'invoice.paid',
-          subscriptionId: subscription.id,
-          invoiceId: invoice.id,
-        },
-      });
-      return;
-    }
+      if (!user) {
+        logger.error({ source: 'billing_webhook', errorType: 'invoice_user_not_found', customerId: subscription.customer, subscriptionId: subscription.id, invoiceId: invoice.id }, 'invoice.paid received for non-existent user');
+        // Fire-and-forget — auditService.log swallows errors internally (never rejects).
+        void auditService.log({
+          userId,
+          action: AuditAction.WEBHOOK_PROCESSING_FAILED,
+          status: 'FAILURE',
+          metadata: {
+            reason: 'user_not_found',
+            eventType: 'invoice.paid',
+            subscriptionId: subscription.id,
+            invoiceId: invoice.id,
+          },
+        });
+        return;
+      }
 
-    // Checked before the status, which belongs to a different subscription here.
-    if (user.subscriptionId !== subscription.id) {
-      this.logIgnoredEvent('invoice.paid', userId, subscription.id);
-      return;
-    }
+      // Checked before the status, which belongs to a different subscription here.
+      if (user.subscriptionId !== subscription.id) {
+        this.logIgnoredEvent('invoice.paid', userId, subscription.id);
+        return;
+      }
 
-    const currentStatus = user.subscriptionStatus;
-    const reactivatableStatuses = new Set(['past_due', 'trialing', 'unpaid']);
+      const currentStatus = user.subscriptionStatus;
+      const reactivatableStatuses = new Set(['past_due', 'trialing', 'unpaid']);
 
-    if (currentStatus === 'canceled') {
-      logger.error({ source: 'billing_webhook', errorType: 'invoice_canceled_subscription', subscriptionId: subscription.id, invoiceId: invoice.id }, 'invoice.paid received for canceled subscription');
-      // Fire-and-forget — auditService.log swallows errors internally (never rejects).
-      void auditService.log({
-        userId,
-        action: AuditAction.WEBHOOK_PROCESSING_FAILED,
-        status: 'FAILURE',
-        metadata: {
-          reason: 'invoice_paid_canceled_subscription',
-          eventType: 'invoice.paid',
-          subscriptionId: subscription.id,
-          invoiceId: invoice.id,
-        },
-      });
-      return;
-    }
+      if (currentStatus === 'canceled') {
+        logger.error({ source: 'billing_webhook', errorType: 'invoice_canceled_subscription', subscriptionId: subscription.id, invoiceId: invoice.id }, 'invoice.paid received for canceled subscription');
+        // Fire-and-forget — auditService.log swallows errors internally (never rejects).
+        void auditService.log({
+          userId,
+          action: AuditAction.WEBHOOK_PROCESSING_FAILED,
+          status: 'FAILURE',
+          metadata: {
+            reason: 'invoice_paid_canceled_subscription',
+            eventType: 'invoice.paid',
+            subscriptionId: subscription.id,
+            invoiceId: invoice.id,
+          },
+        });
+        return;
+      }
 
-    if (!reactivatableStatuses.has(currentStatus)) {
-      // Already 'active' or unknown status — skip (idempotent, no update needed)
-      return;
-    }
+      if (!reactivatableStatuses.has(currentStatus)) {
+        // Already 'active' or unknown status — skip (idempotent, no update needed)
+        return;
+      }
 
-    // One paid invoice does not mean the subscription is paid up: another can be open.
-    const status = toStoredStatus(subscription);
-    const applied = await updateSubscriptionStatus(userId, subscription.id, status);
-    if (!applied) {
-      this.logIgnoredEvent('invoice.paid', userId, subscription.id);
-      return;
-    }
+      // One paid invoice does not mean the subscription is paid up: another can be open.
+      const status = await this.readCurrentStatus(subscription.id);
+      const applied = await updateSubscriptionStatus(client, userId, subscription.id, status);
+      if (!applied) {
+        this.logIgnoredEvent('invoice.paid', userId, subscription.id);
+        return;
+      }
 
-    // Log successful renewal (not initial payment, which is handled by checkout.session.completed)
-    if (status === 'active' && invoice.billing_reason === 'subscription_cycle') {
-      // Fire-and-forget — auditService.log swallows errors internally (never rejects).
-      void auditService.log({
-        userId,
-        action: AuditAction.SUBSCRIPTION_RENEWED,
-        status: 'SUCCESS',
-        metadata: {
-          subscriptionId: subscription.id,
-          invoiceId: invoice.id,
-          billingReason: 'renewal',
-        },
-      });
-    }
+      // Log successful renewal (not initial payment, which is handled by checkout.session.completed)
+      if (status === 'active' && invoice.billing_reason === 'subscription_cycle') {
+        await auditService.logWithClient(client, {
+          userId,
+          action: AuditAction.SUBSCRIPTION_RENEWED,
+          status: 'SUCCESS',
+          metadata: {
+            subscriptionId: subscription.id,
+            invoiceId: invoice.id,
+            billingReason: 'renewal',
+          },
+        });
+      }
+    });
   }
 
   private async handleInvoicePaymentFailed(invoice: Stripe.Invoice): Promise<void> {
@@ -463,6 +488,7 @@ class BillingService {
       return;
     }
 
+    // Only for the userId, as in handleInvoicePaid.
     const subscription = await this.stripe.subscriptions.retrieve(subscriptionId);
     const userId = this.validateMetadataUserId(
       subscription.metadata.userId,
@@ -472,7 +498,9 @@ class BillingService {
     if (!userId) return;
 
     // Not always 'past_due': a late event can describe a payment that has since succeeded.
-    const applied = await updateSubscriptionStatus(userId, subscription.id, toStoredStatus(subscription));
+    const applied = await withBillingLock(userId, async (client) =>
+      updateSubscriptionStatus(client, userId, subscription.id, await this.readCurrentStatus(subscription.id))
+    );
     if (!applied) this.logIgnoredEvent('invoice.payment_failed', userId, subscription.id);
 
     // Recorded even when the status stays the same: the payment itself did fail.

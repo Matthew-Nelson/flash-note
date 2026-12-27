@@ -25,7 +25,11 @@ Reference documentation for the Stripe payment integration — architecture, das
 
 ### What each webhook does
 
-The handlers are in `web/src/server/services/billing.ts`. Stripe can deliver events late or out of order, so every handler except `handleSubscriptionDelete` reads the subscription's current status from Stripe and stores it through `toStoredStatus`:
+The handlers are in `web/src/server/services/billing.ts`. Stripe can deliver events late or out of order, so a handler that stores a status reads the current one from Stripe instead of trusting the event. `handleSubscriptionDelete` always stores `canceled`, and `handleInvoicePaid` stores nothing when the row is already `active` or `canceled`.
+
+Each handler does this inside `withBillingLock` (`web/src/server/dal/users.ts`), which handles one webhook per user at a time, so an older answer from Stripe cannot overwrite a newer one. The lock holds a database connection during the Stripe request, which times out after 10 seconds without a response and is not retried. If it fails, the webhook fails and Stripe sends it again. Sign-in does not wait for this lock.
+
+`toStoredStatus` maps the status:
 
 | Stripe status | Stored status | Subscription gives access |
 |---|---|---|
@@ -36,7 +40,7 @@ The handlers are in `web/src/server/services/billing.ts`. Stripe can deliver eve
 
 | Event | Handler | Effect |
 |---|---|---|
-| `checkout.session.completed` | `handleCheckoutComplete` | Stores the customer ID, subscription ID, and status, and writes `SUBSCRIPTION_CREATED`. Ignored if the subscription has already ended. If no user changes, it logs `checkout_not_applied` as an error |
+| `checkout.session.completed` | `handleCheckoutComplete` | Stores the customer ID, subscription ID, and status, and writes `SUBSCRIPTION_CREATED`. Ignored if the subscription has already ended. If the user has a different subscription that Stripe reports as paid, that one is kept and `duplicate_subscription` is logged as an error, so an operator can cancel or refund the extra one. If no user changes, it logs `checkout_not_applied` as an error |
 | `customer.subscription.updated` | `handleSubscriptionUpdate` | Stores the status |
 | `customer.subscription.deleted` | `handleSubscriptionDelete` | Stores `canceled`, keeps the subscription ID, and writes `SUBSCRIPTION_CANCELLED` |
 | `invoice.paid` | `handleInvoicePaid` | Stores the status, unless it is already `active`. Writes `SUBSCRIPTION_RENEWED` when a renewal invoice makes it `active`. For a canceled subscription it changes nothing and writes `WEBHOOK_PROCESSING_FAILED` |
