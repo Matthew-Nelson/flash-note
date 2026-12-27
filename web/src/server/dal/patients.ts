@@ -3,6 +3,7 @@ import 'server-only';
 import type pg from 'pg';
 
 import { db } from '@/server/db';
+import { scopeWhereClause } from '@/server/dal/scope';
 import type { Patient, Pronoun, QueryScope } from '@/lib/types';
 import type { PatientRow } from '@/lib/types/database';
 
@@ -56,24 +57,6 @@ function rowToPatient(row: PatientRow): Patient {
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-  };
-}
-
-/**
- * Build a scope WHERE-clause fragment starting at the given parameter index.
- * Returns both the SQL snippet ("user_id = $N") and the params array that
- * populates it, so the caller can append further params without shifting indexes.
- */
-function scopeWhereClause(
-  scope: QueryScope,
-  startIdx: number
-): { sql: string; params: unknown[] } {
-  if (scope.type === 'user') {
-    return { sql: `user_id = $${startIdx}`, params: [scope.userId] };
-  }
-  return {
-    sql: `organization_id = $${startIdx}`,
-    params: [scope.organizationId],
   };
 }
 

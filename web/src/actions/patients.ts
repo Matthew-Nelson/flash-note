@@ -19,9 +19,7 @@ import {
 import { listSearchSchema } from '@/lib/schemas/list-params';
 import { LIST_PAGE_SIZE } from '@/lib/search-limits';
 import { toPatientListItem } from '@/lib/utils/list-items';
-import { isFictionalOnlyUnconfirmed } from '@/server/lib/fictional-only';
-import { getSession } from '@/server/lib/get-session';
-import { apiRateLimit, checkRateLimit } from '@/server/lib/rate-limit';
+import { guardAction } from '@/server/lib/action-guard';
 import { getRequestContext } from '@/server/lib/request-context';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
@@ -92,13 +90,9 @@ function safeRelease(client: Awaited<ReturnType<typeof getPoolClient>>): void {
 export async function createPatientAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const parsed = createPatientSchema.safeParse(normalizeFormData(formData, 'drop'));
   if (!parsed.success) {
@@ -169,13 +163,9 @@ export async function updatePatientAction(
   patientId: string,
   formData: FormData,
 ): Promise<ActionResult<{ patient: Patient }>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const idParsed = patientIdSchema.safeParse(patientId);
   if (!idParsed.success) return { success: false, error: 'patient_not_found' };
@@ -257,13 +247,9 @@ export async function updatePatientAction(
 export async function archivePatientAction(
   patientId: string,
 ): Promise<ActionResult<void>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const idParsed = patientIdSchema.safeParse(patientId);
   if (!idParsed.success) return { success: false, error: 'patient_not_found' };
@@ -331,13 +317,9 @@ export async function updatePatientContextAction(
   patientId: string,
   context: string | null,
 ): Promise<ActionResult<{ patient: Patient }>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const idParsed = patientIdSchema.safeParse(patientId);
   if (!idParsed.success) return { success: false, error: 'patient_not_found' };
@@ -404,21 +386,12 @@ export type UpdatePatientContextInput = z.infer<
   typeof updatePatientContextSchema
 >;
 
-
-async function authorizePatientLookup() {
-  const session = await getSession();
-  if (!session?.emailVerified) return { error: 'unauthenticated' } as const;
-  const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
-  if (!rate.success) return { error: 'rate_limit_exceeded' } as const;
-  return { userId: session.userId } as const;
-}
-
 export async function searchNotePatients(form: FormData): Promise<ActionResult<PatientMatch[]>> {
   const parsed = z.string().trim().min(2).max(100).safeParse(form instanceof FormData && form.get('query'));
   if (!parsed.success) return { success: false, error: 'validation_error' };
-  const auth = await authorizePatientLookup();
-  if (auth.error) return { success: false, error: auth.error };
-  const { userId } = auth;
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const { userId } = guard.data;
   const { patients } = await findPatientsByScope(
     { type: 'user', userId },
     { search: parsed.data, limit: 10 },
@@ -437,9 +410,9 @@ export async function searchNotePatients(form: FormData): Promise<ActionResult<P
 export async function loadNotePatient(form: FormData): Promise<ActionResult<NotePatient>> {
   const parsed = patientIdSchema.safeParse(form instanceof FormData && form.get('id'));
   if (!parsed.success) return { success: false, error: 'validation_error' };
-  const auth = await authorizePatientLookup();
-  if (auth.error) return { success: false, error: auth.error };
-  const { userId } = auth;
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const { userId } = guard.data;
   const patient = await findPatientById({ type: 'user', userId }, parsed.data);
   const { ipAddress, userAgent } = await getRequestContext();
   await auditService.log({
@@ -458,14 +431,12 @@ export async function loadNotePatient(form: FormData): Promise<ActionResult<Note
 export async function searchPatientList(
   form: FormData,
 ): Promise<ActionResult<ListSearchPage<PatientListItem>>> {
+  // Its own bucket, so typing in the search box can't block saving a patient.
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'search-patients' });
+  if (!guard.success) return guard;
+  const session = guard.data;
   const parsed = listSearchSchema.safeParse(form instanceof FormData ? Object.fromEntries(form) : null);
   if (!parsed.success) return { success: false, error: 'validation_error' };
-  const session = await getSession();
-  if (!session?.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
-  // Its own bucket, so typing in the search box can't block saving a patient.
-  const rate = await checkRateLimit(apiRateLimit, `search-patients:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
 
   const { query, page } = parsed.data;
   try {

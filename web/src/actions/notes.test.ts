@@ -789,10 +789,10 @@ describe('saveNoteAction', () => {
     expect(mockCreateClinicalNote).not.toHaveBeenCalled();
   });
 
-  it('returns unauthenticated when email not verified', async () => {
+  it('returns email_not_verified when email not verified', async () => {
     mockGetSession.mockResolvedValueOnce(createSession({ emailVerified: false }));
     const result = await saveNoteAction(makeSaveFormData());
-    expect(result).toEqual({ success: false, error: 'unauthenticated' });
+    expect(result).toEqual({ success: false, error: 'email_not_verified' });
     expect(mockCreateClinicalNote).not.toHaveBeenCalled();
   });
 
@@ -1226,7 +1226,7 @@ describe('searchNoteList', () => {
   it('requires a session with a verified email', async () => {
     mockGetSession.mockResolvedValueOnce(null).mockResolvedValueOnce(createSession({ emailVerified: false }));
     expect(await searchNoteList(form())).toEqual({ success: false, error: 'unauthenticated' });
-    expect(await searchNoteList(form())).toEqual({ success: false, error: 'unauthenticated' });
+    expect(await searchNoteList(form())).toEqual({ success: false, error: 'email_not_verified' });
     expect(mockFindClinicalNotesByScope).not.toHaveBeenCalled();
   });
 

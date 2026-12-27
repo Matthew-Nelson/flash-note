@@ -264,6 +264,7 @@ ID fields use `z.guid()`, never `z.uuid()`. The seeded default SOAP template and
 Standard error codes:
 - `unauthenticated` - No valid session
 - `session_expired` - Session timed out or was revoked
+- `email_not_verified` - Signed in, but the email address is not verified yet
 - `invalid_credentials` - Wrong email/password
 - `trial_expired` - Free trial ended
 - `subscription_required` - Payment needed

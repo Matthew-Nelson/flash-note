@@ -3,6 +3,7 @@ import 'server-only';
 import type pg from 'pg';
 
 import { db } from '@/server/db';
+import { scopeWhereClause } from '@/server/dal/scope';
 import type {
   NoteSection,
   NoteVersion,
@@ -48,24 +49,6 @@ function rowToNoteVersionWithSection(
   return {
     ...rowToNoteVersion(row),
     sectionTitle: row.section_title,
-  };
-}
-
-function scopeWhereClause(
-  scope: QueryScope,
-  startIdx: number,
-  columnPrefix: string
-): { sql: string; params: unknown[] } {
-  const prefix = columnPrefix ? `${columnPrefix}.` : '';
-  if (scope.type === 'user') {
-    return {
-      sql: `${prefix}user_id = $${startIdx}`,
-      params: [scope.userId],
-    };
-  }
-  return {
-    sql: `${prefix}organization_id = $${startIdx}`,
-    params: [scope.organizationId],
   };
 }
 

@@ -22,7 +22,7 @@ import { mapNoteError } from './error-messages';
 
 export const NOTE_ERROR_MESSAGES: Record<string, string> = {
   unauthenticated: 'Please sign in to generate notes.',
-  email_not_verified: 'Please verify your email before generating notes.',
+  email_not_verified: 'Please verify your email to continue.',
   subscription_required: 'An active subscription is required to generate notes.',
   pilot_access_required: 'An active pilot invitation is required to generate notes.',
   pilot_generation_paused: 'Pilot generation is paused. You can still review your saved notes.',

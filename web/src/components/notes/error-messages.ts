@@ -18,7 +18,7 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
   session_expired: 'Your session has expired. Please sign in again.',
   fictional_only_unconfirmed:
     'Please confirm that you’ll use fictional patients first. Open the dashboard in a new tab to do that, then try again here.',
-  email_not_verified: 'Please verify your email before generating notes.',
+  email_not_verified: 'Please verify your email to continue.',
   validation_error: 'Please check the highlighted fields and try again.',
   subscription_required: 'An active subscription is required to generate notes.',
   trial_expired: 'Your free trial has ended. Please subscribe to continue.',

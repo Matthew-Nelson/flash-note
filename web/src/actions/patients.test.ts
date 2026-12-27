@@ -158,10 +158,10 @@ describe('createPatientAction', () => {
     expect(h.createPatient).not.toHaveBeenCalled();
   });
 
-  it('returns unauthenticated when email not verified', async () => {
+  it('returns email_not_verified when email not verified', async () => {
     h.getSession.mockResolvedValueOnce(validSession({ emailVerified: false }));
     const res = await createPatientAction(buildCreateFormData());
-    expect(res).toEqual({ success: false, error: 'unauthenticated' });
+    expect(res).toEqual({ success: false, error: 'email_not_verified' });
     expect(h.getPoolClient).not.toHaveBeenCalled();
     expect(h.createPatient).not.toHaveBeenCalled();
   });
@@ -718,8 +718,8 @@ describe('note patient lookup', () => {
     expect(await loadNotePatient(toFormData({ id: 'bad' }))).toEqual({ success: false, error: 'validation_error' });
     expect(h.getSession).not.toHaveBeenCalled();
     h.getSession.mockResolvedValueOnce(null).mockResolvedValueOnce(validSession({ emailVerified: false }));
-    expect((await searchNotePatients(toFormData({ query: 'name' }))).success).toBe(false);
-    expect((await loadNotePatient(toFormData({ id: PATIENT_ID }))).success).toBe(false);
+    expect(await searchNotePatients(toFormData({ query: 'name' }))).toEqual({ success: false, error: 'unauthenticated' });
+    expect(await loadNotePatient(toFormData({ id: PATIENT_ID }))).toEqual({ success: false, error: 'email_not_verified' });
     expect(h.findPatientsByScope).not.toHaveBeenCalled();
     expect(h.findPatientById).not.toHaveBeenCalled();
   });
@@ -761,7 +761,7 @@ describe('searchPatientList', () => {
   it('requires a session with a verified email', async () => {
     h.getSession.mockResolvedValueOnce(null).mockResolvedValueOnce(validSession({ emailVerified: false }));
     expect(await searchPatientList(form())).toEqual({ success: false, error: 'unauthenticated' });
-    expect(await searchPatientList(form())).toEqual({ success: false, error: 'unauthenticated' });
+    expect(await searchPatientList(form())).toEqual({ success: false, error: 'email_not_verified' });
     expect(h.findPatientsByScope).not.toHaveBeenCalled();
   });
 

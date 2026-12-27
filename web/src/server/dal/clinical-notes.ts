@@ -4,6 +4,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 
 import { db } from '@/server/db';
+import { scopeWhereClause } from '@/server/dal/scope';
 import type {
   ClinicalNote,
   ClinicalNoteWithPatient,
@@ -79,24 +80,6 @@ function rowToClinicalNoteWithPatient(
     ...rowToClinicalNote(row),
     patientFirstName: row.patient_first_name,
     patientLastName: row.patient_last_name,
-  };
-}
-
-function scopeWhereClause(
-  scope: QueryScope,
-  startIdx: number,
-  columnPrefix = ''
-): { sql: string; params: unknown[] } {
-  const prefix = columnPrefix ? `${columnPrefix}.` : '';
-  if (scope.type === 'user') {
-    return {
-      sql: `${prefix}user_id = $${startIdx}`,
-      params: [scope.userId],
-    };
-  }
-  return {
-    sql: `${prefix}organization_id = $${startIdx}`,
-    params: [scope.organizationId],
   };
 }
 

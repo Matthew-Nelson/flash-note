@@ -2,8 +2,7 @@
 
 import { updateSectionStyleSchema } from '@/lib/schemas/notes';
 import { upsertUserSectionStyle } from '@/server/dal';
-import { getSession } from '@/server/lib/get-session';
-import { apiRateLimit, checkRateLimit } from '@/server/lib/rate-limit';
+import { guardAction } from '@/server/lib/action-guard';
 import { getRequestContext } from '@/server/lib/request-context';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
@@ -32,15 +31,9 @@ const UPDATE_SECTION_STYLE_FORM_FIELDS = [
 export async function updateSectionStyleAction(
   formData: FormData,
 ): Promise<ActionResult<{ preference: UserStylePreference }>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-
-  const rate = await checkRateLimit(
-    apiRateLimit,
-    `style-prefs:${session.userId}`,
-  );
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'style_preferences', rateLimitBucket: 'style-prefs' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const raw = Object.fromEntries(formData) as Record<string, unknown>;
   const parsed = updateSectionStyleSchema.safeParse(raw);
