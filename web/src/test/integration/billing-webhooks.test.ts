@@ -9,7 +9,7 @@ const stripe = vi.hoisted(() => ({
   statuses: new Map<string, string>(),
   userId: '',
   // Lets a test hold one read after Stripe has answered but before the app sees it.
-  afterRead: undefined as (() => Promise<void>) | undefined,
+  afterRead: undefined as ((id: string) => Promise<void>) | undefined,
 }));
 
 vi.mock('stripe', () => ({
@@ -21,7 +21,7 @@ vi.mock('stripe', () => ({
     subscriptions = {
       retrieve: async (id: string) => {
         const answer = { id, status: stripe.statuses.get(id), metadata: { userId: stripe.userId } };
-        await stripe.afterRead?.();
+        await stripe.afterRead?.(id);
         return answer;
       },
     };
@@ -90,20 +90,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
     return { reached, release };
   };
 
-  const advisoryLocks = async (granted: boolean) => {
-    const { rows } = await database.pool.query(
-      `SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted = $1
-         AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`, [granted],
-    );
-    return rows.length;
-  };
-
-  /** Resolves when the webhook has finished or is waiting for another one's lock. */
-  const finishedOrWaiting = async (webhook: Promise<void>) => {
-    let finished = false;
-    void webhook.then(() => { finished = true; });
-    await expect.poll(async () => finished || (await advisoryLocks(false)) > 0).toBe(true);
-  };
+  const stripeError = (code: string) => Object.assign(new Error('Stripe error'), { code });
 
   beforeAll(async () => {
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fictional');
@@ -311,12 +298,45 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
       await checkoutCompleted(newSub);
       expect(await stored()).toEqual({ id: newSub, status: 'active' });
     });
+
+    it.each(['past_due', 'unpaid', 'incomplete'] as const)('keeps a past-due subscription when the late one is %s, so paying it restores access', async (status) => {
+      await store(newSub, 'past_due');
+      stripe.statuses.set(newSub, 'past_due');
+      stripe.statuses.set(oldSub, status);
+      await checkoutCompleted(oldSub);
+      expect(await stored()).toEqual({ id: newSub, status: 'past_due' });
+
+      stripe.statuses.set(newSub, 'active');
+      await invoice('invoice.paid', newSub);
+      expect(await stored()).toEqual({ id: newSub, status: 'active' });
+    });
+
+    it('replaces a stored subscription that Stripe does not know', async () => {
+      await store(oldSub, 'past_due');
+      stripe.afterRead = (id) => id === oldSub ? Promise.reject(stripeError('resource_missing')) : Promise.resolve();
+      await expect(checkout()).rejects.toMatchObject({ code: 'resource_missing' });
+      await checkoutCompleted(newSub);
+      expect(await stored()).toEqual({ id: newSub, status: 'active' });
+    });
+
+    it.each([
+      ['another error for the stored subscription', 'old', 'rate_limit'],
+      ['an unknown new subscription', 'new', 'resource_missing'],
+    ])('fails the webhook on %s', async (_name, failing, code) => {
+      await store(oldSub, 'past_due');
+      const failingId = failing === 'old' ? oldSub : newSub;
+      stripe.afterRead = (id) => id === failingId ? Promise.reject(stripeError(code)) : Promise.resolve();
+      await expect(checkoutCompleted(newSub)).rejects.toMatchObject({ code });
+      expect(await stored()).toEqual({ id: oldSub, status: 'past_due' });
+    });
   });
 
   describe('events handled at the same time', () => {
     it.each([
-      ['checkout.session.completed', null, () => checkoutCompleted(newSub), 1],
-      ['subscription.updated', 'new', () => updated(newSub, 'active'), 1],
+      ['checkout.session.completed, first read', null, () => checkoutCompleted(newSub), 1],
+      ['checkout.session.completed, second read', null, () => checkoutCompleted(newSub), 2],
+      ['subscription.updated, first read', 'new', () => updated(newSub, 'active'), 1],
+      ['subscription.updated, second read', 'new', () => updated(newSub, 'active'), 2],
       ['invoice.paid, first read', 'new', () => invoice('invoice.paid', newSub), 1],
       ['invoice.paid, second read', 'new', () => invoice('invoice.paid', newSub), 2],
     ] as const)('ends canceled when the subscription is deleted while %s is reading it', async (_name, id, deliver, read) => {
@@ -325,10 +345,9 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
       const first = deliver();
       await held.reached;
       stripe.statuses.set(newSub, 'canceled');
-      const second = deleted(newSub);
-      await finishedOrWaiting(second);
+      await deleted(newSub);
       held.release();
-      await Promise.all([first, second]);
+      await first;
 
       expect(await stored()).toEqual({ id: newSub, status: 'canceled' });
     });
@@ -339,10 +358,10 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
       const first = checkoutCompleted(newSub);
       await held.reached;
       stripe.statuses.set(newSub, 'active');
-      const later = [updated(newSub, 'active'), invoice('invoice.paid', newSub)];
-      await Promise.all(later.map(finishedOrWaiting));
+      await updated(newSub, 'active');
+      await invoice('invoice.paid', newSub);
       held.release();
-      await Promise.all([first, ...later]);
+      await first;
 
       expect(await stored()).toEqual({ id: newSub, status: 'active' });
     });
@@ -354,37 +373,132 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
       const first = invoice('invoice.payment_failed', newSub);
       await held.reached;
       stripe.statuses.set(newSub, 'active');
-      const later = [updated(newSub, 'active'), invoice('invoice.paid', newSub)];
-      await Promise.all(later.map(finishedOrWaiting));
+      await updated(newSub, 'active');
+      await invoice('invoice.paid', newSub);
       held.release();
-      await Promise.all([first, ...later]);
+      await first;
 
       expect(await stored()).toEqual({ id: newSub, status: 'active' });
     });
 
-    it('does not make sign-in wait while Stripe is answering', async () => {
+    it('records the cancellation when a checkout finds that its subscription just ended', async () => {
       const held = holdRead(1);
-      const webhook = checkoutCompleted(newSub);
+      const first = checkoutCompleted(newSub);
       await held.reached;
-      expect(await advisoryLocks(true)).toBe(1);
-
-      const signIn = await database.pool.connect();
-      try {
-        await signIn.query('BEGIN');
-        await signIn.query("SET LOCAL lock_timeout = '1s'");
-        expect(await users.lockUserWithPasswordHash(signIn, userId, 'unused')).toBe(true);
-        await signIn.query('COMMIT');
-      } finally {
-        signIn.release();
-      }
+      stripe.statuses.set(newSub, 'canceled');
+      await deleted(newSub);
       held.release();
-      await webhook;
+      await first;
+
+      expect(await auditActions()).toEqual(['SUBSCRIPTION_CREATED', 'SUBSCRIPTION_CANCELLED']);
     });
 
-    it('releases the lock and fails the webhook when Stripe cannot be reached', async () => {
+    it('records one cancellation when several events report it', async () => {
+      await store(newSub, 'active');
+      stripe.statuses.set(newSub, 'canceled');
+      await updated(newSub, 'canceled');
+      await deleted(newSub);
+      expect(await auditActions()).toEqual(['SUBSCRIPTION_CANCELLED']);
+    });
+
+    it('records the renewal when the payment shows up only in the second read', async () => {
+      await store(newSub, 'unpaid');
+      stripe.statuses.set(newSub, 'past_due');
+      stripe.afterRead = () => {
+        stripe.statuses.set(newSub, 'active');
+        return Promise.resolve();
+      };
+      await invoice('invoice.paid', newSub);
+      expect(await stored()).toEqual({ id: newSub, status: 'active' });
+      expect(await auditActions()).toEqual(['SUBSCRIPTION_RENEWED']);
+    });
+
+    it('stores one of two paid checkouts that complete together, and reports the other', async () => {
+      stripe.statuses.set(oldSub, 'active');
+      const held = holdRead(1);
+      const first = checkoutCompleted(oldSub);
+      await held.reached;
+      await checkoutCompleted(newSub);
+      held.release();
+      await first;
+
+      expect(await stored()).toEqual({ id: newSub, status: 'active' });
+      expect(await auditActions()).toEqual(['SUBSCRIPTION_CREATED']);
+    });
+
+    it.each([
+      ['checkout.session.completed', null, 'trialing', () => checkoutCompleted(newSub)],
+      ['subscription.updated', 'new', 'past_due', () => updated(newSub, 'active')],
+      ['invoice.paid', 'new', 'past_due', () => invoice('invoice.paid', newSub)],
+    ] as const)('repairs a stale status on retry when the second read of %s failed', async (_name, id, status, deliver) => {
+      await store(id && newSub, status);
+      let reads = 0;
+      stripe.afterRead = () => {
+        reads += 1;
+        stripe.statuses.set(newSub, 'past_due');
+        return reads === 2 ? Promise.reject(new Error('Stripe unavailable')) : Promise.resolve();
+      };
+      await expect(deliver()).rejects.toThrow('Stripe unavailable');
+      expect(await stored()).toEqual({ id: newSub, status: 'active' });
+
+      await deliver();
+      expect(await stored()).toEqual({ id: newSub, status: 'past_due' });
+    });
+
+    it('fails the webhook when the status keeps changing, so that Stripe retries', async () => {
+      await store(newSub, 'active');
+      stripe.afterRead = (id) => {
+        stripe.statuses.set(id, stripe.statuses.get(id) === 'active' ? 'past_due' : 'active');
+        return Promise.resolve();
+      };
+      await expect(updated(newSub, 'active')).rejects.toMatchObject({ code: 'subscription_not_settled' });
+
+      stripe.afterRead = undefined;
+      stripe.statuses.set(newSub, 'active');
+      await updated(newSub, 'active');
+      expect(await stored()).toEqual({ id: newSub, status: 'active' });
+    });
+
+    it('holds no database connection while Stripe is answering', async () => {
+      const { db } = await import('@/server/db');
+      await store(oldSub, 'past_due');
+      const inUse: number[] = [];
+      stripe.afterRead = () => {
+        inUse.push(db.totalCount - db.idleCount);
+        return Promise.resolve();
+      };
+      await checkoutCompleted(newSub);
+      await updated(newSub, 'active');
+      await invoice('invoice.paid', newSub);
+      await invoice('invoice.payment_failed', newSub);
+      expect(inUse).toEqual(Array.from({ length: 9 }, () => 0));
+    });
+
+    it('handles a burst of 30 customers while Stripe is slow, without blocking other requests', async () => {
+      const { rows: customers } = await database.pool.query<{ id: string }>(
+        `INSERT INTO users (email, password_hash)
+         SELECT 'burst-' || gen_random_uuid() || '@example.test', 'unused' FROM generate_series(1, 30) RETURNING id`,
+      );
+      for (const { id } of customers) stripe.statuses.set(`sub_${id}`, 'active');
+      // Longer than the pool's 2-second wait for a connection.
+      stripe.afterRead = () => new Promise((resolve) => { setTimeout(resolve, 3000); });
+
+      const burst = Promise.allSettled(customers.map(({ id }) => send('checkout.session.completed', {
+        id: 'cs_test', customer: 'cus_test', subscription: `sub_${id}`, metadata: { userId: id },
+      })));
+      await new Promise((resolve) => { setTimeout(resolve, 500); });
+      await expect(users.findUserById(userId)).resolves.toMatchObject({ id: userId });
+
+      expect((await burst).filter(({ status }) => status === 'rejected')).toHaveLength(0);
+      const { rows } = await database.pool.query(
+        "SELECT 1 FROM users WHERE id = ANY($1) AND subscription_status = 'active'", [customers.map(({ id }) => id)],
+      );
+      expect(rows).toHaveLength(30);
+    }, 30_000);
+
+    it('fails the webhook when Stripe cannot be reached, and works on the retry', async () => {
       stripe.afterRead = () => Promise.reject(new Error('Stripe unavailable'));
       await expect(checkoutCompleted(newSub)).rejects.toThrow('Stripe unavailable');
-      expect(await advisoryLocks(true)).toBe(0);
       expect(await stored()).toEqual({ id: null, status: 'trialing' });
 
       stripe.afterRead = undefined;
@@ -403,13 +517,15 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
         await database.pool.query('ALTER TABLE audit_logs DROP CONSTRAINT no_cancellations');
       }
       expect(await stored()).toEqual({ id: newSub, status: 'active' });
-      expect(await advisoryLocks(true)).toBe(0);
     });
   });
 
   describe('conditions in the update statements', () => {
     const setStatus = (id: string, status: 'active' | 'past_due' | 'canceled') =>
-      users.withBillingLock(userId, (client) => users.updateSubscriptionStatus(client, userId, id, status));
+      users.withBillingTransaction((client) => users.updateSubscriptionStatus(client, userId, id, status));
+
+    const setSubscription = (id: string, expected: string | null) => users.withBillingTransaction((client) =>
+      users.updateUserSubscription(client, userId, 'cus_test', id, 'active', expected));
 
     it.each(['active', 'past_due'] as const)('never moves a canceled subscription to %s', async (status) => {
       await store(newSub, 'canceled');
@@ -425,9 +541,16 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
 
     it('does not store the same subscription again', async () => {
       await store(newSub, 'canceled');
-      expect(await users.withBillingLock(userId, (client) =>
-        users.updateUserSubscription(client, userId, 'cus_test', newSub, 'active'))).toBe(false);
+      expect(await setSubscription(newSub, newSub)).toBe(false);
       expect(await stored()).toEqual({ id: newSub, status: 'canceled' });
+    });
+
+    it.each([[null, 'new'], ['new', 'old']])('does not replace a subscription stored since the check (expected %s, found %s)', async (expected, found) => {
+      const ids = { old: oldSub, new: newSub };
+      const foundId = ids[found as 'old' | 'new'];
+      await store(foundId, 'active');
+      expect(await setSubscription('sub_other', expected && newSub)).toBe(false);
+      expect(await stored()).toEqual({ id: foundId, status: 'active' });
     });
   });
 });

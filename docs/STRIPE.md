@@ -21,13 +21,19 @@ Reference documentation for the Stripe payment integration — architecture, das
 - Price validation (`checkoutSchema` in `web/src/actions/billing.ts` validates against `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_ANNUAL`)
 - Structured logging for webhook processing failures
 - Subscription gate for note generation: `checkSubscriptionAccess` (`web/src/server/services/subscription.ts`), called from `generateNoteAction` in `web/src/actions/notes.ts`. Allows an active subscription or an unexpired trial, falls back to the organization's subscription, and otherwise denies with `trial_expired`, `subscription_required`, or `clinic_subscription_expired`
-- One subscription at a time: `createCheckoutSession` refuses a user who has a subscription that has not ended. A canceled customer can subscribe again and keeps the same Stripe customer. If the stored status is not `canceled`, it asks Stripe before refusing, so a missed event cannot block someone for good
+- One subscription at a time: `createCheckoutSession` refuses a user who has a subscription that has not ended. A canceled customer can subscribe again and keeps the same Stripe customer. If the stored status is not `canceled`, it asks Stripe before refusing, so a missed event cannot block someone for good. If Stripe does not know the stored subscription, checkout fails and `stored_subscription_missing` is logged as an error
 
 ### What each webhook does
 
-The handlers are in `web/src/server/services/billing.ts`. Stripe can deliver events late or out of order, so a handler that stores a status reads the current one from Stripe instead of trusting the event. `handleSubscriptionDelete` always stores `canceled`, and `handleInvoicePaid` stores nothing when the row is already `active` or `canceled`.
+The handlers are in `web/src/server/services/billing.ts`. Stripe can deliver events late, out of order, or at the same time, so a handler that stores a status reads the current one from Stripe instead of trusting the event. After the write it reads Stripe again (`verifyStored`). If the status changed in between, it stores the new one and checks again, up to three times, and then fails the webhook so that Stripe sends it again. `handleSubscriptionDelete` reads nothing, because `canceled` is final.
 
-Each handler does this inside `withBillingLock` (`web/src/server/dal/users.ts`), which handles one webhook per user at a time, so an older answer from Stripe cannot overwrite a newer one. The lock holds a database connection during the Stripe request, which times out after 10 seconds without a response and is not retried. If it fails, the webhook fails and Stripe sends it again. Sign-in does not wait for this lock.
+| Handler | Stripe reads when nothing changes in between |
+|---|---|
+| `handleCheckoutComplete` | 2, or 3 if the user already has a different subscription that is not stored as `canceled`. 1 if the new subscription has already ended |
+| `handleSubscriptionUpdate`, `handleInvoicePaid`, `handleInvoicePaymentFailed` | 2, or 1 if the event does not apply or the stored status is `canceled` |
+| `handleSubscriptionDelete` | 0 |
+
+No database connection is held during a Stripe request, so slow answers cannot use up the connection pool. Each request can take up to 10 seconds without a response before it times out. Webhook requests set `maxNetworkRetries` to 0, but the SDK still retries once if the connection is closed. If a request fails, the webhook fails and Stripe sends it again.
 
 `toStoredStatus` maps the status:
 
@@ -40,11 +46,13 @@ Each handler does this inside `withBillingLock` (`web/src/server/dal/users.ts`),
 
 | Event | Handler | Effect |
 |---|---|---|
-| `checkout.session.completed` | `handleCheckoutComplete` | Stores the customer ID, subscription ID, and status, and writes `SUBSCRIPTION_CREATED`. Ignored if the subscription has already ended. If the user has a different subscription that Stripe reports as paid, that one is kept and `duplicate_subscription` is logged as an error, so an operator can cancel or refund the extra one. If no user changes, it logs `checkout_not_applied` as an error |
+| `checkout.session.completed` | `handleCheckoutComplete` | Stores the customer ID, subscription ID, and status, and writes `SUBSCRIPTION_CREATED`. Ignored if the subscription has already ended. If the user has a different subscription that has not ended in Stripe, `duplicate_subscription` is logged as an error, so an operator can cancel or refund one. The new one replaces it only if the new one gives access and the stored one does not. A stored subscription that Stripe does not know counts as ended. If the user does not exist, it logs `checkout_not_applied` as an error |
 | `customer.subscription.updated` | `handleSubscriptionUpdate` | Stores the status |
-| `customer.subscription.deleted` | `handleSubscriptionDelete` | Stores `canceled`, keeps the subscription ID, and writes `SUBSCRIPTION_CANCELLED` |
-| `invoice.paid` | `handleInvoicePaid` | Stores the status, unless it is already `active`. Writes `SUBSCRIPTION_RENEWED` when a renewal invoice makes it `active`. For a canceled subscription it changes nothing and writes `WEBHOOK_PROCESSING_FAILED` |
+| `customer.subscription.deleted` | `handleSubscriptionDelete` | Stores `canceled` and keeps the subscription ID |
+| `invoice.paid` | `handleInvoicePaid` | Stores the status. If it is already `active`, only checks it against Stripe. Writes `SUBSCRIPTION_RENEWED` when a renewal invoice makes it `active`. For a canceled subscription it changes nothing and writes `WEBHOOK_PROCESSING_FAILED` |
 | `invoice.payment_failed` | `handleInvoicePaymentFailed` | Stores the status and always writes `PAYMENT_FAILED`. It does not send an email |
+
+Whichever event first stores `canceled` writes `SUBSCRIPTION_CANCELLED`, in the same transaction. Other status corrections write no audit row.
 
 Only `checkout.session.completed` can change which subscription a user has. The other events apply only to the stored subscription ID and never move it out of `canceled` (`updateSubscriptionStatus` in `web/src/server/dal/users.ts`). Events that do not apply are logged as `subscription_event_ignored` warnings; a few are normal for a new subscription, whose other events can arrive before checkout completes.
 

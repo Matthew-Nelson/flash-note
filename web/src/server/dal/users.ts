@@ -54,8 +54,8 @@ export async function findUserByEmail(email: string): Promise<User | null> {
   return rowToUser(result.rows[0]);
 }
 
-export async function findUserById(id: string, client?: pg.PoolClient): Promise<User | null> {
-  const result = await (client ?? db).query<UserRow>(
+export async function findUserById(id: string): Promise<User | null> {
+  const result = await db.query<UserRow>(
     `SELECT ${USER_COLUMNS} FROM users WHERE id = $1 AND NOT is_deleted`,
     [id]
   );
@@ -104,20 +104,16 @@ export async function createUserWithClient(
 }
 
 /**
- * Run billing work for one user at a time, in one transaction. The work asks Stripe
- * for the current status and then stores it; without the lock, an older answer could
- * overwrite a newer one. An advisory lock, because locking the user row would also
- * make that user's sign-in wait for Stripe.
+ * Run a subscription update and its audit row in one transaction. Do not call Stripe
+ * inside: a slow answer would keep the connection, and a burst would empty the pool.
  */
-export async function withBillingLock<T>(
-  userId: string,
+export async function withBillingTransaction<T>(
   work: (client: pg.PoolClient) => Promise<T>
 ): Promise<T> {
   const client = await getPoolClient();
   let unusable = false;
   try {
     await client.query('BEGIN');
-    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('billing:' || $1, 0))", [userId]);
     const result = await work(client);
     await client.query('COMMIT');
     return result;
@@ -125,7 +121,7 @@ export async function withBillingLock<T>(
     try {
       await client.query('ROLLBACK');
     } catch {
-      // Back in the pool, this connection could still hold the lock.
+      // Its transaction could still be open, so it must not go back to the pool.
       unusable = true;
     }
     throw error;
@@ -135,16 +131,17 @@ export async function withBillingLock<T>(
 }
 
 /**
- * Store a new subscription. Returns false if nothing changed: the user is gone,
- * or already has this subscription, whose later events must not be undone by a
- * repeated checkout event.
+ * Store a new subscription in place of the one the caller checked. Returns false if
+ * nothing changed: the user is gone, another subscription was stored since the check,
+ * or this one is already stored and must not be moved out of canceled.
  */
 export async function updateUserSubscription(
   client: pg.PoolClient,
   userId: string,
   stripeCustomerId: string,
   subscriptionId: string,
-  status: SubscriptionStatus
+  status: SubscriptionStatus,
+  replacedSubscriptionId: string | null
 ): Promise<boolean> {
   const result = await client.query(
     `UPDATE users SET
@@ -153,8 +150,9 @@ export async function updateUserSubscription(
        subscription_status = $3,
        updated_at = NOW()
      WHERE id = $4 AND NOT is_deleted
-       AND subscription_id IS DISTINCT FROM $2`,
-    [stripeCustomerId, subscriptionId, status, userId]
+       AND subscription_id IS DISTINCT FROM $2
+       AND subscription_id IS NOT DISTINCT FROM $5`,
+    [stripeCustomerId, subscriptionId, status, userId, replacedSubscriptionId]
   );
   return (result.rowCount ?? 0) > 0;
 }
@@ -162,7 +160,7 @@ export async function updateUserSubscription(
 /**
  * Update the status of the subscription the user currently has. Returns false if
  * the update did not apply. Stripe can deliver events late, so an event for
- * another subscription is ignored, and a canceled one never becomes usable again.
+ * another subscription is ignored, and a canceled one never changes again.
  */
 export async function updateSubscriptionStatus(
   client: pg.PoolClient,
@@ -174,7 +172,7 @@ export async function updateSubscriptionStatus(
     `UPDATE users SET subscription_status = $1, updated_at = NOW()
      WHERE id = $2 AND NOT is_deleted
        AND subscription_id = $3
-       AND (subscription_status IS DISTINCT FROM 'canceled' OR $1 = 'canceled')`,
+       AND subscription_status IS DISTINCT FROM 'canceled'`,
     [status, userId, subscriptionId]
   );
   return (result.rowCount ?? 0) > 0;

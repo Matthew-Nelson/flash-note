@@ -267,6 +267,8 @@ The Terraform is written. Nothing in the repo shows it has been applied (both tf
 - [ ] Stripe live mode: products/prices, customer portal, production webhook endpoint `https://<domain>/api/webhooks/stripe`
 - [ ] Before enabling billing, check for users whose status did not come from a stored subscription. Webhooks match on `subscription_id`, so they cannot cancel or update these users. Expect no rows from:
   `SELECT id, subscription_status FROM users WHERE subscription_id IS NULL AND subscription_status IS DISTINCT FROM 'trialing' AND NOT is_deleted;`
+  Also check for subscription and customer IDs left over from Stripe test mode. Live mode does not know them, so checkout or the customer portal fails for these users. Look up every ID from this query in live mode, clear the ones it does not have before switching the key, then run the query above again:
+  `SELECT id, stripe_customer_id, subscription_id, subscription_status FROM users WHERE stripe_customer_id IS NOT NULL OR subscription_id IS NOT NULL;`
 - [ ] Show when a canceled subscription ends. Stripe keeps the status `active` until the period ends, and the app reads neither `cancel_at_period_end` nor `cancel_at`, so the dashboard still says active.
 - [ ] Failed-payment email to the customer (the `invoice.payment_failed` handler currently sends none)
 - [ ] One real $1 charge, verified end to end, then refunded

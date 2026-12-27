@@ -9,7 +9,7 @@ import {
   createUserWithClient,
   updateUserSubscription,
   updateSubscriptionStatus,
-  withBillingLock,
+  withBillingTransaction,
   markEmailVerified,
   updatePassword,
   resetLockout,
@@ -260,19 +260,20 @@ describe('User Queries', () => {
         'user-123',
         'cus_stripe_123',
         'sub_stripe_456',
-        'active'
+        'active',
+        'sub_replaced'
       );
 
       expect(mockClientQuery).toHaveBeenCalledWith(
         expect.stringContaining('UPDATE users SET'),
-        ['cus_stripe_123', 'sub_stripe_456', 'active', 'user-123']
+        ['cus_stripe_123', 'sub_stripe_456', 'active', 'user-123', 'sub_replaced']
       );
     });
 
     it('should update stripe_customer_id, subscription_id, and status', async () => {
       mockClientQuery.mockResolvedValueOnce({ rows: [] });
 
-      await updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'trialing');
+      await updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'trialing', null);
 
       expect(mockClientQuery).toHaveBeenCalledWith(
         expect.stringContaining('stripe_customer_id = $1'),
@@ -291,11 +292,11 @@ describe('User Queries', () => {
     it('should filter out soft-deleted users', async () => {
       mockClientQuery.mockResolvedValueOnce({ rows: [] });
 
-      await updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'active');
+      await updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'active', null);
 
       expect(mockClientQuery).toHaveBeenCalledWith(
         expect.stringContaining('WHERE id = $4 AND NOT is_deleted'),
-        ['cus_abc', 'sub_xyz', 'active', 'user-123']
+        ['cus_abc', 'sub_xyz', 'active', 'user-123', null]
       );
     });
 
@@ -303,29 +304,28 @@ describe('User Queries', () => {
       mockClientQuery.mockRejectedValueOnce(new Error('connection refused'));
 
       await expect(
-        updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'active')
+        updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'active', null)
       ).rejects.toThrow('connection refused');
     });
   });
 
-  describe('withBillingLock', () => {
+  describe('withBillingTransaction', () => {
     const statements = () => mockClientQuery.mock.calls.map(([sql]) => sql);
 
     beforeEach(() => {
       mockClientQuery.mockResolvedValue({ rows: [] });
     });
 
-    it('takes the lock before the work and commits after it, on one client', async () => {
+    it('begins before the work and commits after it, on one client', async () => {
       const mockClient = setupMockClient();
 
-      const result = await withBillingLock('user-123', async (lockedClient) => {
-        await lockedClient.query('WORK');
+      const result = await withBillingTransaction(async (txClient) => {
+        await txClient.query('WORK');
         return 'done';
       });
 
       expect(result).toBe('done');
-      expect(statements()).toEqual(['BEGIN', expect.stringContaining('pg_advisory_xact_lock'), 'WORK', 'COMMIT']);
-      expect(mockClientQuery).toHaveBeenNthCalledWith(2, expect.any(String), ['user-123']);
+      expect(statements()).toEqual(['BEGIN', 'WORK', 'COMMIT']);
       expect(mockClient.release).toHaveBeenCalledExactlyOnceWith(false);
     });
 
@@ -333,22 +333,22 @@ describe('User Queries', () => {
       const mockClient = setupMockClient();
 
       await expect(
-        withBillingLock('user-123', () => Promise.reject(new Error('Stripe unavailable')))
-      ).rejects.toThrow('Stripe unavailable');
+        withBillingTransaction(() => Promise.reject(new Error('update failed')))
+      ).rejects.toThrow('update failed');
 
       expect(statements().at(-1)).toBe('ROLLBACK');
       expect(mockClient.release).toHaveBeenCalledExactlyOnceWith(false);
     });
 
-    it('discards the connection when the rollback fails, so it cannot keep the lock', async () => {
+    it('discards the connection when the rollback fails, so an open transaction is not reused', async () => {
       const mockClient = setupMockClient();
       mockClientQuery.mockImplementation((sql) =>
         sql === 'ROLLBACK' ? Promise.reject(new Error('connection lost')) : Promise.resolve({ rows: [] })
       );
 
       await expect(
-        withBillingLock('user-123', () => Promise.reject(new Error('Stripe unavailable')))
-      ).rejects.toThrow('Stripe unavailable');
+        withBillingTransaction(() => Promise.reject(new Error('update failed')))
+      ).rejects.toThrow('update failed');
 
       expect(mockClient.release).toHaveBeenCalledExactlyOnceWith(true);
     });
@@ -358,7 +358,7 @@ describe('User Queries', () => {
     it.each([[1, true], [0, false], [undefined, false]])('maps rowCount %s to %s', async (rowCount, applied) => {
       mockClientQuery.mockResolvedValue({ rows: [], rowCount });
 
-      expect(await updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'active')).toBe(applied);
+      expect(await updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'active', null)).toBe(applied);
       expect(await updateSubscriptionStatus(client, 'user-123', 'sub_123', 'active')).toBe(applied);
     });
   });
