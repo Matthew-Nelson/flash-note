@@ -49,6 +49,28 @@ function hasValueFreeMessage(err: ErrorLike & { code: string }): boolean {
   return VALUE_FREE_MESSAGE.test(err.code) && err.routine !== 'exec_stmt_raise';
 }
 
+function withheldMessage(code: string): string {
+  return `[message withheld: SQLSTATE ${code}]`;
+}
+
+/**
+ * Removes row and parameter values from a database error itself, not a copy.
+ * Next.js prints unhandled server errors with every field, outside our logger, so
+ * the connection pool calls this before an error leaves the query.
+ */
+export function stripDatabaseValues(err: unknown): void {
+  if (!isErrorLike(err) || !isDatabaseError(err)) return;
+  if (!hasValueFreeMessage(err) && err.message) {
+    const label = withheldMessage(err.code);
+    // The stack repeats the message.
+    if (typeof err.stack === 'string') err.stack = err.stack.replaceAll(err.message, () => label);
+    err.message = label;
+  }
+  for (const key of Object.keys(err)) {
+    if (key !== 'name' && !DATABASE_ERROR_KEYS.has(key)) delete err[key];
+  }
+}
+
 /** Every string reachable from the error that may hold a value, mapped to its replacement. */
 function findSensitiveText(
   value: unknown,
@@ -60,7 +82,7 @@ function findSensitiveText(
 
   if (isErrorLike(value)) {
     if (isDatabaseError(value)) {
-      const label = `[message withheld: SQLSTATE ${value.code}]`;
+      const label = withheldMessage(value.code);
       const texts = [value.detail, value.where, value.internalQuery];
       if (!hasValueFreeMessage(value)) texts.push(value.message);
       for (const text of texts) {

@@ -128,7 +128,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('fictional-only confirmation wit
     const inviteCode = await pilot.issuePilotInvite(operatorId, email, 'pt');
     const form = toFormData({ email, password, confirmPassword: password, inviteCode, fictionalOnly: 'true' });
     await withFailingInsert('legal_acceptances', "NEW.document_type = 'fictional_only'", async () => {
-      await expect(auth.registerAction(form)).rejects.toThrow('forced failure');
+      await expect(auth.registerAction(form)).rejects.toMatchObject({ code: 'P0001' });
     });
     expect(await count('users WHERE email = $1', [email])).toBe(0);
     expect((await auth.registerAction(form)).success).toBe(true);
