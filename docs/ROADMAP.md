@@ -15,7 +15,7 @@ What is built in this branch:
 - **Auth.** Email/password signup with invite-code gating, email verification, password reset, opaque-token cookie sessions (24h idle, 7-day absolute), progressive lockout, and Upstash rate limiting.
 - **Note generation.** Gemini via the existing provider; production config enforces Vertex AI with ADC. Template-driven prompts with explicit Gemini safety settings. A check for degrees, strength grades, minutes and percentages missing from the input, listed on the review screen. Patient context injected into generation. SOAP cards with inline editing and per-section copy.
 - **PHI storage.** Patients (create, edit, archive, persistent context). Clinical notes with append-only versions. Note templates. Per-user style preferences. Notes list with literal text search over note content (#118). A generated note is reviewed in place of the form and saved, then opens on its own page.
-- **Pilot mode.** Email-bound invites, seven-day grants with revocation, per-user and shared generation limits with an operator pause, an operator CLI, and a manual Cloud Run deploy workflow. Deployed to Cloud Run and Neon on 2026-12-26. The first end-to-end rehearsal passed that day, with a few checks still open ([checklist](./LAUNCH_CHECKLIST.md#fictional-data-pilot)). No outside testers have been invited. Fictional cases are not seeded yet.
+- **Pilot mode.** Email-bound invites, seven-day grants with revocation, per-user and shared generation limits with an operator pause, an operator CLI, and a manual Cloud Run deploy workflow. Deployed to Cloud Run and Neon on 2026-12-26. The first end-to-end rehearsal passed that day, with a few checks still open ([checklist](./LAUNCH_CHECKLIST.md#fictional-data-pilot)). No outside testers have been invited. New recruiter accounts start with two fictional visits (#178); this was merged on 2026-12-26 after that deployment and is not on the pilot yet.
 - **Billing.** Stripe checkout, customer portal, and webhooks with idempotency and retry-safe rollback. Trial expiry enforced.
 - **Logging.** Pino with the GCP config, PHI redaction paths, and a client telemetry endpoint (`/api/telemetry`). Sentry has been removed.
 - **UI.** Sidebar dashboard layout and redesigned auth and marketing pages. Polish pass done: 44px touch targets, print stylesheet, reduced motion, 375px layouts.
@@ -30,7 +30,7 @@ The invite-only, fictional-data pilot is FlashNote's only planned deployment. Pr
 
 ### Private evaluation
 
-Use named, expiring accounts in the synthetic-only Cloud Run environment. Before PT onboarding, [validate note accuracy](https://github.com/Matthew-Nelson/flash-note/issues/158) on fictional shorthand. Before giving recruiters their own accounts, [seed the fictional demo cases](https://github.com/Matthew-Nelson/flash-note/issues/159). Use invite redemption, quota hits, and repeat note completion to evaluate the pilot. Keep usage reporting and logs free of note content.
+Use named, expiring accounts in the synthetic-only Cloud Run environment. Before inviting a PT, finish the [fictional-patients-only acknowledgement](https://github.com/Matthew-Nelson/flash-note/issues/182). Learn [note accuracy](https://github.com/Matthew-Nelson/flash-note/issues/158) from the PT's feedback while they use the pilot, with few, easy requests. The AI can misread very terse shorthand, such as a number with no unit, so PTs are told to check every number and unit. Before giving recruiters their own accounts, confirm the seeded cases on the deployed pilot ([checklist](./LAUNCH_CHECKLIST.md#before-recruiter-demos)). Use invite redemption, quota hits, and repeat note completion to evaluate the pilot. Keep usage reporting and logs free of note content.
 
 ### Recruiter access and spend decisions
 
@@ -51,6 +51,7 @@ For a sizing example, assume 4,000 input and 2,000 billed output tokens includin
 - **Voice dictation.** Compare OS dictation with web push-to-talk and short cloud transcription. Require review in the shorthand editor and meter audio separately. Defer ambient recording and raw-audio persistence.
 - **Browser extension.** Start with a Manifest V3 launcher that opens the authenticated web editor. Use PT feedback to decide whether a side panel or one explicitly supported synthetic EMR workflow warrants new permissions, API surface, and distribution work. Keep server authorization and quotas in the same Next.js application. A richer client would need a scoped API and revocable auth. EMR insertion would also need explicit preview and confirmation, narrowly scoped browser permissions, and wrong-patient and wrong-field tests. Use private trusted-tester distribution if packaging is needed.
 - **Follow-up retrieval.** Validate whether one clinician-selected prior visit improves a draft before introducing ranked retrieval or embeddings.
+- **Previous visits panel.** A linked patient's earlier notes, shown for reference while writing a new one. Tabled for now.
 
 - **Draft and note management.** Explore section-level fill-in prompts, focused regeneration with review and quota accounting, and billing-code explanations with a licensing check before using official wording. Other candidates include patient and date filters, generated titles, PDF export, and time-saved reporting. The [Additional Context decision](https://github.com/Matthew-Nelson/flash-note/issues/162) is open.
 - **Quality.** Candidate investments include automated accessibility checks, browser coverage for copy and rate-limit behavior, and CI secret scanning.
@@ -76,6 +77,9 @@ API-as-a-service is not planned. Pursuing it would require extracting a standalo
 
 | When | Work |
 |---|---|
+| 2026-12 | The review screen lists degrees, strength grades, minutes, and percentages that are not in the input (#179). Saved notes show their original shorthand (#180). |
+| 2026-12 | New recruiter accounts start with a fictional patient and two saved visits (#178, #181). |
+| 2026-12 | Bounded the billing-minutes check, which crafted notes could use to stall the server (#177). |
 | 2026-12 | Removed the dev-only Claude provider. Gemini is the only provider; local work can use `USE_MOCK_AI`. |
 | 2026-12 | Generating a note now shows a skeleton of it in place of the disabled form. A dropped generate or save request no longer loses the shorthand or the draft. Fixed the shimmer on loading placeholders, which had no visible highlight. |
 | 2026-12 | Rehearsed the live pilot from invite to revocation. Fixed two problems it found: a sleeping Neon database failing the first request (#141) and Vertex AI rejecting every generation (#143). |

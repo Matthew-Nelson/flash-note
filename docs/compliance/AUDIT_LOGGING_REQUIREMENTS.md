@@ -90,6 +90,8 @@ Of the `ORG_*` actions only `ORG_MEMBER_JOINED` is emitted (`web/src/server/serv
 - `web/src/actions/patients.ts`: `PATIENT_CREATED` (line 118), `PATIENT_UPDATED` (lines 196 and 354), `PATIENT_ARCHIVED` (line 269)
 - `web/src/actions/notes.ts`: `NOTE_SAVED` (line 421), `NOTE_UPDATED` (line 552)
 
+Signup with a recruiter pilot invite follows the same pattern. `seedRecruiterCases` (`web/src/server/services/recruiter-cases.ts`) writes one `PATIENT_CREATED` and two `NOTE_SAVED` rows inside the registration transaction. Nobody performed these actions, so `user_id` is null; `metadata` holds the account in `targetUserId` and `source: 'recruiter_demo_seed'`. A query for an account's PHI writes must check both `user_id` and `targetUserId`.
+
 Not transactional (fire-and-forget `auditService.log`):
 
 - `NOTE_GENERATED` success and failure (`web/src/actions/notes.ts:198`, `:249`)
