@@ -1,0 +1,17 @@
+{
+	// Serves the pilot at pilot.flashnote.co by forwarding to Cloud Run.
+	// Setup and secret rotation: docs/LAUNCH_CHECKLIST.md, "Pilot address".
+	"name": "flashnote-pilot-edge",
+	"main": "./worker.ts",
+	"compatibility_date": "2026-12-26",
+	"routes": [{ "pattern": "pilot.flashnote.co", "custom_domain": true }],
+	"workers_dev": false,
+	"preview_urls": false,
+	// Requests carry sign-ins and notes. Keep them out of Cloudflare's logs.
+	"observability": { "enabled": false },
+	"vars": {
+		"ORIGIN_URL": "https://flashnote-pilot-317991090166.us-central1.run.app"
+	},
+	// Deploys fail unless this is set. The app accepts it through EDGE_SECRETS.
+	"secrets": { "required": ["EDGE_SECRET"] }
+}

@@ -44,6 +44,12 @@ jobs:
         run: pnpm test:ci
         working-directory: ./web
 
+      - name: Check the pilot edge Worker
+        run: |
+          web/node_modules/.bin/tsc --noEmit --strict --target esnext --module esnext \
+            --moduleResolution bundler --lib esnext,dom,dom.iterable edge/worker.ts
+          node --test edge/worker.test.ts
+
       - name: Build
         run: pnpm build
         working-directory: ./web
