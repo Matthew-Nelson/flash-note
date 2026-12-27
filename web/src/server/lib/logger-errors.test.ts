@@ -52,7 +52,7 @@ const failingRow = () =>
 
 const invalidInput = () =>
   pgError('invalid input syntax for type date: "Quillfeather"', {
-    code: '22P02',
+    code: '22007',
     where: "unnamed portal parameter $1 = 'Quillfeather'",
     routine: 'DateTimeParseError',
   });
@@ -89,8 +89,8 @@ describe('production error logging', () => {
 
     expect(lines[0]).not.toContain('Quillfeather');
     const entry = lastEntry();
-    expect(entry.err.code).toBe('22P02');
-    expect(entry.err.message).toBe('[message withheld: SQLSTATE 22P02]');
+    expect(entry.err.code).toBe('22007');
+    expect(entry.err.message).toBe('[message withheld: SQLSTATE 22007]');
     expect(entry.err.stack).toMatch(/\n\s+at /);
     expect(entry.stack_trace).toMatch(/\n\s+at /);
   });
@@ -106,7 +106,7 @@ describe('production error logging', () => {
     log(invalidInput());
 
     expect(lines[0]).not.toContain('Quillfeather');
-    expect(lines[0]).toContain('SQLSTATE 22P02');
+    expect(lines[0]).toContain('SQLSTATE 22007');
   });
 
   it('covers a database error nested as a cause and quoted by its wrapper', () => {
@@ -115,14 +115,14 @@ describe('production error logging', () => {
     logger.error({ err }, 'Save note failed');
 
     expect(lines[0]).not.toContain('Quillfeather');
-    expect(lastEntry().err.message).toContain('Save failed: [message withheld: SQLSTATE 22P02]');
+    expect(lastEntry().err.message).toContain('Save failed: [message withheld: SQLSTATE 22007]');
   });
 
   it('covers database errors inside an AggregateError', () => {
     logger.error({ err: new AggregateError([failingRow(), invalidInput()], 'both failed') }, 'failed');
 
     expect(lines[0]).not.toMatch(/Zelda|Quillfeather|1961/);
-    expect(lastEntry().err.aggregateErrors).toMatchObject([{ code: '23514' }, { code: '22P02' }]);
+    expect(lastEntry().err.aggregateErrors).toMatchObject([{ code: '23514' }, { code: '22007' }]);
   });
 
   it('covers errors held in enumerable properties, including cycles', () => {
@@ -134,7 +134,7 @@ describe('production error logging', () => {
     logger.error({ err }, 'failed');
 
     expect(lines[0]).not.toMatch(/Zelda|Quillfeather|1961/);
-    expect(lastEntry().err.original).toMatchObject({ code: '22P02' });
+    expect(lastEntry().err.original).toMatchObject({ code: '22007' });
   });
 
   it('withholds a JSON parse message, which quotes the text being parsed', () => {
@@ -146,6 +146,96 @@ describe('production error logging', () => {
     expect(lastEntry().err.message).toBe(
       'Invalid JSON in Gemini response: [message withheld: SyntaxError]'
     );
+  });
+
+  it.each([
+    ['42P01', 'relation "quillfeather" does not exist', 'RangeVarGetRelidExtended'],
+    ['42601', 'syntax error in tsquery: "Quillfeather knee"', 'makepol'],
+    ['23505', 'Quillfeather already has a chart', 'exec_stmt_raise'],
+  ])('withholds a %s message that can quote a value', (code, message, routine) => {
+    logger.error({ err: pgError(message, { code, routine }) }, 'failed');
+
+    expect(lines[0]).not.toMatch(/quillfeather/i);
+    expect(lastEntry().err.message).toBe(`[message withheld: SQLSTATE ${code}]`);
+  });
+
+  it('cleans database errors in arrays and plain objects under any key', () => {
+    const err = Object.assign(new Error('batch failed'), {
+      failures: [failingRow()],
+      batch: { inner: [invalidInput()] },
+    });
+    logger.error({ err }, 'failed');
+
+    expect(lines[0]).not.toMatch(/Zelda|Quillfeather|1961/);
+    expect(lastEntry().err).toMatchObject({
+      failures: [{ code: '23514', table: 'patients' }],
+      batch: { inner: [{ code: '22007' }] },
+    });
+  });
+
+  it('logs an error that contains itself', () => {
+    const err = Object.assign(new Error('loop'), { items: [] as unknown[], errors: [] as unknown[] });
+    err.items.push(err);
+    err.errors.push(err);
+    logger.error({ err }, 'failed');
+
+    expect(lastEntry().err).toMatchObject({
+      message: 'loop',
+      items: ['[Circular]'],
+      aggregateErrors: ['[Circular]'],
+    });
+  });
+
+  it("never writes to the caller's objects", () => {
+    const cause = invalidInput();
+    const item = { message: `row 3: ${cause.message}` };
+    const issue = Object.freeze({ message: 'm', code: 'custom', at: new Date(0) });
+    const err = Object.freeze(Object.assign(new Error('bad', { cause }), { items: [item], issues: [issue] }));
+    logger.error({ err }, 'failed');
+
+    expect(item.message).toBe('row 3: invalid input syntax for type date: "Quillfeather"');
+    expect(lines[0]).not.toContain('Quillfeather');
+    expect(lastEntry().err).toMatchObject({
+      items: [{ message: 'row 3: [message withheld: SQLSTATE 22007]' }],
+      issues: [{ message: 'm', code: 'custom', at: '1970-01-01T00:00:00.000Z' }],
+    });
+  });
+
+  it('logs only the type and SQLSTATE when an error cannot be cleaned', () => {
+    const err = invalidInput();
+    Object.defineProperty(err, 'broken', {
+      enumerable: true,
+      get() {
+        throw new Error('Quillfeather');
+      },
+    });
+    const placeholder = '[error withheld: DatabaseError 22007]';
+    logger.error({ err }, `failed: ${err.message}`);
+
+    expect(lines[0]).not.toContain('Quillfeather');
+    expect(lastEntry()).toMatchObject({ message: placeholder, stack_trace: placeholder });
+    expect(lastEntry().err).toEqual({ type: 'DatabaseError', message: placeholder, code: '22007' });
+  });
+
+  it('survives an error whose type cannot be read either', () => {
+    const err = new Error('Quillfeather');
+    Object.defineProperty(err, 'constructor', {
+      enumerable: true,
+      get() {
+        throw new Error('Quillfeather');
+      },
+    });
+    logger.error({ err }, 'failed');
+
+    expect(lines[0]).not.toContain('Quillfeather');
+    expect(lastEntry().err).toMatchObject({ message: '[error withheld: unknown]' });
+  });
+
+  it('does not log the raw payload Stripe attaches to its errors', () => {
+    logger.error({ err: Object.assign(new Error('declined'), { raw: { param: 'x' }, type: 'card' }) }, 'failed');
+
+    expect(lastEntry().err).toMatchObject({ type: 'Error', message: 'declined' });
+    expect(lastEntry().err).not.toHaveProperty('raw');
   });
 
   it('leaves ordinary errors and values intact', () => {
@@ -181,7 +271,7 @@ describe('production error logging', () => {
     expect(lines[0]).not.toContain('Quillfeather');
     expect(lastEntry()).toMatchObject({
       url: '/dashboard/patients',
-      message: '[render] [message withheld: SQLSTATE 22P02]',
+      message: '[render] [message withheld: SQLSTATE 22007]',
     });
   });
 });
