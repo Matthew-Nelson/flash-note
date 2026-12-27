@@ -6,6 +6,23 @@ Business formation, insurance, tax, and marketing tasks are not tracked in this 
 
 ## Fictional-data pilot
 
+### How each part deploys
+
+| Part | How it deploys |
+|------|----------------|
+| `web/` (the app) | By hand: run [Deploy Pilot](../.github/workflows/deploy-pilot.yml) from `main` and approve it. |
+| `site/` (`flashnote.co`) | Automatically, when a change under `site/` reaches `main`. Cloudflare Workers Builds runs it. The trigger is set in Cloudflare, on the `flashnote-site` Worker, not in this repo. |
+| `edge/` (`pilot.flashnote.co`) | By hand, after merging. See below. |
+
+To deploy a change to `edge/`, log in to Wrangler and run this from an up-to-date `main`:
+
+```sh
+cd edge
+npx wrangler@4.177.0 deploy
+```
+
+The Worker keeps its secret between deploys. First-time setup, replacing the secret, and going back to `run.app` are under [Pilot address](#pilot-address).
+
 ### Setup and first deploy
 
 - [x] GitHub `pilot` environment requires a reviewer and deploys only from `main`. The `PILOT_*` variables used by [Deploy Pilot](../.github/workflows/deploy-pilot.yml) are set.
