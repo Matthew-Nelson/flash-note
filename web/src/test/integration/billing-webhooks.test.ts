@@ -55,22 +55,22 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
     return rows.map((row) => row.action);
   };
 
-  const send = (type: string, object: unknown) => billing.getBillingService().handleWebhook(
-    Buffer.from(JSON.stringify({ id: `evt_${randomUUID()}`, type, data: { object } })), 'signature',
+  const send = (type: string, object: unknown, eventId = `evt_${randomUUID()}`) => billing.getBillingService().handleWebhook(
+    Buffer.from(JSON.stringify({ id: eventId, type, data: { object } })), 'signature',
   );
-  const checkoutCompleted = (id: string) => send('checkout.session.completed', {
+  const checkoutCompleted = (id: string, eventId?: string) => send('checkout.session.completed', {
     id: 'cs_test', customer: 'cus_test', subscription: id, metadata: { userId },
-  });
-  const updated = (id: string, status: StripeStatus) => send('customer.subscription.updated', {
+  }, eventId);
+  const updated = (id: string, status: StripeStatus, eventId?: string) => send('customer.subscription.updated', {
     id, status, metadata: { userId },
-  });
-  const deleted = (id: string) => send('customer.subscription.deleted', {
+  }, eventId);
+  const deleted = (id: string, eventId?: string) => send('customer.subscription.deleted', {
     id, status: 'canceled', metadata: { userId },
-  });
-  const invoice = (type: 'invoice.paid' | 'invoice.payment_failed', id: string) => send(type, {
+  }, eventId);
+  const invoice = (type: 'invoice.paid' | 'invoice.payment_failed', id: string, eventId?: string) => send(type, {
     id: 'in_test', billing_reason: 'subscription_cycle',
     parent: { subscription_details: { subscription: id } },
-  });
+  }, eventId);
   const checkout = () => billing.getBillingService()
     .createCheckoutSession(userId, 'fictional@example.test', 'price_test');
 
@@ -78,8 +78,9 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
   const holdRead = (nth: number) => {
     let reads = 0;
     let release = (): void => undefined;
+    let fail = (_error: Error): void => undefined;
     let arrive = (): void => undefined;
-    const released = new Promise<void>((resolve) => { release = resolve; });
+    const released = new Promise<void>((resolve, reject) => { release = resolve; fail = reject; });
     const reached = new Promise<void>((resolve) => { arrive = resolve; });
     stripe.afterRead = async () => {
       reads += 1;
@@ -87,7 +88,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
       arrive();
       await released;
     };
-    return { reached, release };
+    return { reached, release, fail };
   };
 
   const stripeError = (code: string) => Object.assign(new Error('Stripe error'), { code });
@@ -517,6 +518,156 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
         await database.pool.query('ALTER TABLE audit_logs DROP CONSTRAINT no_cancellations');
       }
       expect(await stored()).toEqual({ id: newSub, status: 'active' });
+    });
+  });
+
+  describe('an event that Stripe sends again', () => {
+    let eventId: string;
+    beforeEach(() => { eventId = `evt_${randomUUID()}`; });
+
+    const isMarked = async () => {
+      const { rows } = await database.pool.query('SELECT 1 FROM processed_webhook_events WHERE event_id = $1', [eventId]);
+      return rows.length === 1;
+    };
+
+    const checkoutEvent = {
+      name: 'checkout.session.completed', deliver: () => checkoutCompleted(newSub, eventId),
+      before: 'trialing', during: 'incomplete', after: 'active',
+      audit: ['SUBSCRIPTION_CREATED'], auditIfRunTwice: ['SUBSCRIPTION_CREATED'],
+    };
+    const updatedEvent = {
+      name: 'subscription.updated', deliver: () => updated(newSub, 'past_due', eventId),
+      before: 'past_due', during: 'past_due', after: 'active', audit: [], auditIfRunTwice: [],
+    };
+    const paidEvent = {
+      name: 'invoice.paid', deliver: () => invoice('invoice.paid', newSub, eventId),
+      before: 'past_due', during: 'past_due', after: 'active',
+      audit: ['SUBSCRIPTION_RENEWED'], auditIfRunTwice: ['SUBSCRIPTION_RENEWED'],
+    };
+    const failedEvent = {
+      name: 'invoice.payment_failed', deliver: () => invoice('invoice.payment_failed', newSub, eventId),
+      before: 'active', during: 'past_due', after: 'unpaid',
+      audit: ['PAYMENT_FAILED'], auditIfRunTwice: ['PAYMENT_FAILED', 'PAYMENT_FAILED'],
+    };
+    const deletedEvent = {
+      name: 'subscription.deleted', deliver: () => deleted(newSub, eventId),
+      before: 'active', during: 'canceled', after: 'canceled',
+      audit: ['SUBSCRIPTION_CANCELLED'], auditIfRunTwice: ['SUBSCRIPTION_CANCELLED'],
+    };
+    const readingEvents = [checkoutEvent, updatedEvent, paidEvent, failedEvent];
+
+    const storeBefore = (event: { name: string; before: string }) =>
+      store(event.name === checkoutEvent.name ? null : newSub, event.before);
+
+    // The first read comes before the status is stored, the second one after.
+    describe.each(readingEvents.flatMap((event) => [{ ...event, read: 1 }, { ...event, read: 2 }]))(
+      'while the first attempt at $name waits for read $read',
+      (event) => {
+        let held: ReturnType<typeof holdRead>;
+        let first: Promise<void>;
+
+        beforeEach(async () => {
+          await storeBefore(event);
+          stripe.statuses.set(newSub, event.during);
+          held = holdRead(event.read);
+          first = event.deliver();
+          await held.reached;
+          stripe.statuses.set(newSub, event.after);
+          await event.deliver();
+        });
+
+        it('is handled by the retry when the first attempt never continues', async () => {
+          expect(await stored()).toEqual({ id: newSub, status: event.after });
+          expect(await auditActions()).toEqual(event.audit);
+          expect(await isMarked()).toBe(true);
+        });
+
+        it('keeps the result of the retry when the first attempt then fails', async () => {
+          held.fail(new Error('Stripe unavailable'));
+          await expect(first).rejects.toThrow('Stripe unavailable');
+          expect(await stored()).toEqual({ id: newSub, status: event.after });
+          expect(await auditActions()).toEqual(event.audit);
+          expect(await isMarked()).toBe(true);
+        });
+
+        it('ends with the current status when the first attempt then finishes', async () => {
+          held.release();
+          await first;
+          expect(await stored()).toEqual({ id: newSub, status: event.after });
+          expect(await auditActions()).toEqual(event.auditIfRunTwice);
+        });
+      },
+    );
+
+    it('cancels the subscription when a retry overlaps a failing first attempt at subscription.deleted', async () => {
+      await store(newSub, 'active');
+      const waiting = async () => {
+        const { rows } = await database.pool.query<{ pid: number }>(
+          `SELECT pid FROM pg_stat_activity
+           WHERE datname = current_database() AND wait_event_type = 'Lock' ORDER BY query_start`,
+        );
+        return rows.map(({ pid }) => pid);
+      };
+      const blocker = await database.pool.connect();
+      try {
+        await blocker.query('BEGIN');
+        await blocker.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
+        const first = deletedEvent.deliver();
+        await expect.poll(waiting).toHaveLength(1);
+        const [firstPid] = await waiting();
+        const retry = deletedEvent.deliver();
+        await expect.poll(waiting).toHaveLength(2);
+
+        await database.pool.query('SELECT pg_cancel_backend($1)', [firstPid]);
+        await expect(first).rejects.toThrow('canceling statement');
+        await blocker.query('COMMIT');
+        await retry;
+      } finally {
+        await blocker.query('ROLLBACK');
+        blocker.release();
+      }
+      expect(await stored()).toEqual({ id: newSub, status: 'canceled' });
+      expect(await auditActions()).toEqual(['SUBSCRIPTION_CANCELLED']);
+    });
+
+    describe.each([...readingEvents, deletedEvent])('after $name was handled', (event) => {
+      beforeEach(async () => {
+        await storeBefore(event);
+        stripe.statuses.set(newSub, event.after);
+      });
+
+      it('is skipped without reading Stripe or writing anything', async () => {
+        await event.deliver();
+        const row = async () => {
+          const { rows } = await database.pool.query<Record<string, unknown>>('SELECT * FROM users WHERE id = $1', [userId]);
+          return rows;
+        };
+        const before = await row();
+        const read = vi.fn(() => Promise.resolve());
+        stripe.afterRead = read;
+
+        await event.deliver();
+
+        expect(read).not.toHaveBeenCalled();
+        expect(await row()).toEqual(before);
+        expect(await auditActions()).toEqual(event.audit);
+      });
+
+      it('is handled again when it could not be marked as processed', async () => {
+        await database.pool.query('ALTER TABLE processed_webhook_events ADD CONSTRAINT no_marks CHECK (false) NOT VALID');
+        try {
+          await expect(event.deliver()).rejects.toThrow('no_marks');
+        } finally {
+          await database.pool.query('ALTER TABLE processed_webhook_events DROP CONSTRAINT no_marks');
+        }
+        expect(await stored()).toEqual({ id: newSub, status: event.after });
+        expect(await isMarked()).toBe(false);
+
+        await event.deliver();
+        expect(await stored()).toEqual({ id: newSub, status: event.after });
+        expect(await auditActions()).toEqual(event.auditIfRunTwice);
+        expect(await isMarked()).toBe(true);
+      });
     });
   });
 

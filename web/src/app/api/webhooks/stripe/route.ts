@@ -26,7 +26,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
     }
 
-    // Handler failure -> 500 (tells Stripe to retry — idempotency record deleted in service).
+    // Handler failure -> 500 (tells Stripe to retry — the event is not marked as processed).
     // Error is already logged with structured context in billingService.handleWebhook().
     return NextResponse.json(
       { error: 'Webhook processing failed' },

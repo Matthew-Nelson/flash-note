@@ -1,76 +1,33 @@
 import { describe, it, expect } from 'vitest';
 import { mockDbQuery } from '@/test/dal-helpers';
-import { tryMarkWebhookProcessed, cleanupOldWebhookEvents, deleteProcessedWebhookEvent } from './webhooks';
+import { isWebhookProcessed, markWebhookProcessed, cleanupOldWebhookEvents } from './webhooks';
 
 describe('Webhook Queries', () => {
-  describe('tryMarkWebhookProcessed', () => {
-    it('should return true for new event (rowCount = 1)', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+  describe('isWebhookProcessed', () => {
+    it.each([
+      [true, [{ '?column?': 1 }]],
+      [false, []],
+    ])('returns %s when the event lookup finds %j', async (expected, rows) => {
+      mockDbQuery.mockResolvedValueOnce({ rows, rowCount: rows.length });
 
-      const result = await tryMarkWebhookProcessed('evt_123', 'checkout.session.completed');
-
-      expect(result).toBe(true);
-    });
-
-    it('should return false for duplicate event (rowCount = 0)', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
-
-      const result = await tryMarkWebhookProcessed('evt_duplicate', 'checkout.session.completed');
-
-      expect(result).toBe(false);
-    });
-
-    it('should handle null rowCount (returns false)', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [], rowCount: undefined });
-
-      const result = await tryMarkWebhookProcessed('evt_123', 'unknown.event');
-
-      expect(result).toBe(false);
-    });
-
-    it('should use INSERT ... ON CONFLICT DO NOTHING for idempotency', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
-
-      await tryMarkWebhookProcessed('evt_123', 'invoice.paid');
-
+      expect(await isWebhookProcessed('evt_123')).toBe(expected);
       expect(mockDbQuery).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO processed_webhook_events'),
-        ['evt_123', 'invoice.paid']
+        expect.stringContaining('FROM processed_webhook_events WHERE event_id = $1'),
+        ['evt_123']
       );
-      expect(mockDbQuery).toHaveBeenCalledWith(
-        expect.stringContaining('ON CONFLICT (event_id) DO NOTHING'),
-        ['evt_123', 'invoice.paid']
-      );
-    });
-
-    it('should insert event_id and event_type', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
-
-      await tryMarkWebhookProcessed('evt_abc', 'customer.subscription.updated');
-
-      const [query, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(query).toContain('event_id');
-      expect(query).toContain('event_type');
-      expect(params).toEqual(['evt_abc', 'customer.subscription.updated']);
     });
   });
 
-  describe('deleteProcessedWebhookEvent', () => {
-    it('should delete event by event_id', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
-
-      await deleteProcessedWebhookEvent('evt_to_delete');
-
-      expect(mockDbQuery).toHaveBeenCalledWith(
-        'DELETE FROM processed_webhook_events WHERE event_id = $1',
-        ['evt_to_delete']
-      );
-    });
-
-    it('should not throw when event does not exist', async () => {
+  describe('markWebhookProcessed', () => {
+    it('inserts the event, and accepts one that is already there', async () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
 
-      await expect(deleteProcessedWebhookEvent('evt_nonexistent')).resolves.toBeUndefined();
+      await expect(markWebhookProcessed('evt_123', 'invoice.paid')).resolves.toBeUndefined();
+
+      const [query, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
+      expect(query).toContain('INSERT INTO processed_webhook_events (event_id, event_type)');
+      expect(query).toContain('ON CONFLICT (event_id) DO NOTHING');
+      expect(params).toEqual(['evt_123', 'invoice.paid']);
     });
   });
 

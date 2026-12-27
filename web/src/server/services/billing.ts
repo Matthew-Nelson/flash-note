@@ -11,10 +11,7 @@ import {
   updateSubscriptionStatus,
   withBillingTransaction,
 } from '@/server/dal/users';
-import {
-  tryMarkWebhookProcessed,
-  deleteProcessedWebhookEvent,
-} from '@/server/dal/webhooks';
+import { isWebhookProcessed, markWebhookProcessed } from '@/server/dal/webhooks';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
 import type { SubscriptionStatus } from '@/server/types';
@@ -311,18 +308,15 @@ class BillingService {
       throw new WebhookSignatureError();
     }
 
-    // Database-backed idempotency check (atomic INSERT prevents race conditions)
-    const isNewEvent = await tryMarkWebhookProcessed(event.id, event.type);
-    if (!isNewEvent) {
-      logger.info({ source: 'billing_webhook', eventId: event.id }, 'Skipping duplicate webhook event');
-      return;
-    }
-
-    // CR-1: Wrap handler dispatch in try/catch for idempotency recovery.
-    // If a handler fails after the idempotency mark, delete the record so Stripe
-    // can retry. There's a narrow race window between deletion and retry arrival,
-    // but Stripe does not send concurrent deliveries of the same event.
+    // Marked only once handled, so that Stripe's retry can finish an attempt that stopped
+    // partway. This means a handler can run more than once for the same event, even at the
+    // same time, and has to reach the same status each time.
     try {
+      if (await isWebhookProcessed(event.id)) {
+        logger.info({ source: 'billing_webhook', eventId: event.id }, 'Skipping duplicate webhook event');
+        return;
+      }
+
       switch (event.type) {
         case 'checkout.session.completed': {
           await this.handleCheckoutComplete(event.data.object);
@@ -354,19 +348,15 @@ class BillingService {
           break;
         }
       }
-    } catch (handlerError) {
-      // Handler failed — delete idempotency record so Stripe retry will be processed
-      logger.error({ err: handlerError instanceof Error ? handlerError : new Error(String(handlerError)), source: 'billing_webhook', errorType: 'webhook_handler_failed', eventType: event.type, eventId: event.id }, 'Webhook handler failed');
 
-      try {
-        await deleteProcessedWebhookEvent(event.id);
-      } catch (cleanupError) {
-        // Cleanup also failed — event is permanently stuck.
-        logger.error({ err: cleanupError instanceof Error ? cleanupError : new Error(String(cleanupError)), source: 'billing_webhook', errorType: 'idempotency_cleanup_failed', eventId: event.id, eventType: event.type }, 'Idempotency cleanup failed');
-      }
+      // If this fails, Stripe retries an event that was handled. That is safe, and it gives
+      // audit rows written outside a transaction a second chance if the database was down.
+      await markWebhookProcessed(event.id, event.type);
+    } catch (error) {
+      logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'billing_webhook', errorType: 'webhook_handler_failed', eventType: event.type, eventId: event.id }, 'Webhook handler failed');
 
       // Re-throw so Stripe receives 500 and schedules a retry
-      throw handlerError;
+      throw error;
     }
   }
 

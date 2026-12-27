@@ -27,11 +27,11 @@ const {
 }));
 
 const {
-  mockTryMarkWebhookProcessed,
-  mockDeleteProcessedWebhookEvent,
+  mockIsWebhookProcessed,
+  mockMarkWebhookProcessed,
 } = vi.hoisted(() => ({
-  mockTryMarkWebhookProcessed: vi.fn(),
-  mockDeleteProcessedWebhookEvent: vi.fn(),
+  mockIsWebhookProcessed: vi.fn(),
+  mockMarkWebhookProcessed: vi.fn(),
 }));
 
 const { mockAuditLog, mockAuditLogWithClient } = vi.hoisted(() => ({
@@ -86,8 +86,8 @@ vi.mock('@/server/dal/users', () => ({
 }));
 
 vi.mock('@/server/dal/webhooks', () => ({
-  tryMarkWebhookProcessed: mockTryMarkWebhookProcessed,
-  deleteProcessedWebhookEvent: mockDeleteProcessedWebhookEvent,
+  isWebhookProcessed: mockIsWebhookProcessed,
+  markWebhookProcessed: mockMarkWebhookProcessed,
 }));
 
 vi.mock('@/server/services/audit', () => ({
@@ -176,8 +176,8 @@ describe('getBillingService', () => {
 describe('BillingService', () => {
   beforeEach(() => {
     mockConfig.STRIPE_WEBHOOK_SECRET = 'whsec_test_mock';
-    mockTryMarkWebhookProcessed.mockResolvedValue(true);
-    mockDeleteProcessedWebhookEvent.mockResolvedValue(undefined);
+    mockIsWebhookProcessed.mockResolvedValue(false);
+    mockMarkWebhookProcessed.mockResolvedValue(undefined);
     mockAuditLog.mockResolvedValue(undefined);
     mockStripeSubscriptionsRetrieve.mockResolvedValue(makeSubscription());
     mockFindUserById.mockResolvedValue(makeUser());
@@ -439,8 +439,9 @@ describe('BillingService', () => {
       await expect(
         billingService.handleWebhook(Buffer.from(payload), header)
       ).rejects.toBeInstanceOf(WebhookSignatureError);
-      // Verification fails before the idempotency row is written
-      expect(mockTryMarkWebhookProcessed).not.toHaveBeenCalled();
+      // Verification fails before the event is looked up or marked
+      expect(mockIsWebhookProcessed).not.toHaveBeenCalled();
+      expect(mockMarkWebhookProcessed).not.toHaveBeenCalled();
     });
 
     it('accepts a payload signed with the configured secret (real Stripe verification control)', async () => {
@@ -455,7 +456,7 @@ describe('BillingService', () => {
 
       await billingService.handleWebhook(Buffer.from(payload), header);
 
-      expect(mockTryMarkWebhookProcessed).toHaveBeenCalledWith('evt-123', 'charge.dispute.created');
+      expect(mockMarkWebhookProcessed).toHaveBeenCalledWith('evt-123', 'charge.dispute.created');
     });
 
     it('WebhookSignatureError is discriminated with instanceof (Rule 6)', async () => {
@@ -474,10 +475,10 @@ describe('BillingService', () => {
   // -------------------------------------------------------------------------
 
   describe('handleWebhook — idempotency', () => {
-    it('skips duplicate events (tryMarkWebhookProcessed returns false)', async () => {
+    it('skips an event that is already marked as processed', async () => {
       const event = makeEvent('checkout.session.completed', {});
       mockStripeWebhooksConstructEvent.mockReturnValue(event);
-      mockTryMarkWebhookProcessed.mockResolvedValue(false);
+      mockIsWebhookProcessed.mockResolvedValue(true);
 
       await billingService.handleWebhook(Buffer.from('{}'), 'sig');
 
@@ -557,61 +558,44 @@ describe('BillingService', () => {
       expect(mockUpdateSubscriptionStatus).toHaveBeenCalledWith(mockClient, TEST_USER_ID, 'sub-123', 'past_due');
     });
 
-    it('on handler failure: deletes idempotency record and re-throws (CR-1)', async () => {
+    it('on handler failure: does not mark the event as processed, and re-throws', async () => {
       const subscription = makeSubscription({ status: 'past_due' });
-      const event = makeEvent('customer.subscription.updated', subscription);
       mockStripeSubscriptionsRetrieve.mockResolvedValue(subscription);
-      mockStripeWebhooksConstructEvent.mockReturnValue(event);
+      mockStripeWebhooksConstructEvent.mockReturnValue(makeEvent('customer.subscription.updated', subscription));
       mockUpdateSubscriptionStatus.mockRejectedValue(new Error('DB error'));
 
       await expect(
         billingService.handleWebhook(Buffer.from('{}'), 'sig')
       ).rejects.toThrow('DB error');
 
-      expect(mockDeleteProcessedWebhookEvent).toHaveBeenCalledWith('evt-123');
+      expect(mockMarkWebhookProcessed).not.toHaveBeenCalled();
     });
 
-    it('on handler failure + cleanup failure: still re-throws', async () => {
+    it.each([
+      ['the lookup', mockIsWebhookProcessed],
+      ['the handler', mockUpdateSubscriptionStatus],
+      ['marking the event', mockMarkWebhookProcessed],
+    ])('when %s fails: logs at error level, wrapping a non-Error value, and re-throws the original', async (_step, mock) => {
       const subscription = makeSubscription({ status: 'past_due' });
-      const event = makeEvent('customer.subscription.updated', subscription);
       mockStripeSubscriptionsRetrieve.mockResolvedValue(subscription);
-      mockStripeWebhooksConstructEvent.mockReturnValue(event);
-      mockUpdateSubscriptionStatus.mockRejectedValue(new Error('DB error'));
-      mockDeleteProcessedWebhookEvent.mockRejectedValue(new Error('Cleanup failed'));
-
-      await expect(
-        billingService.handleWebhook(Buffer.from('{}'), 'sig')
-      ).rejects.toThrow('DB error');
-    });
-
-    it('logs both failures at error level, wrapping non-Error values, and re-throws the original value', async () => {
-      const subscription = makeSubscription({ status: 'past_due' });
-      const event = makeEvent('customer.subscription.updated', subscription);
-      mockStripeSubscriptionsRetrieve.mockResolvedValue(subscription);
-      mockStripeWebhooksConstructEvent.mockReturnValue(event);
-      mockUpdateSubscriptionStatus.mockRejectedValue('pg: terminating connection');
-      mockDeleteProcessedWebhookEvent.mockRejectedValue('pg: pool exhausted');
+      mockStripeWebhooksConstructEvent.mockReturnValue(makeEvent('customer.subscription.updated', subscription));
+      mockUpdateSubscriptionStatus.mockResolvedValue(true);
+      mock.mockRejectedValue('pg: terminating connection');
 
       await expect(
         billingService.handleWebhook(Buffer.from('{}'), 'sig')
       ).rejects.toBe('pg: terminating connection');
 
-      expect(mockDeleteProcessedWebhookEvent).toHaveBeenCalledWith('evt-123');
-      expect(mockLogger.error).toHaveBeenCalledTimes(2);
-      const [handlerCtx, handlerMsg] = mockLogger.error.mock.calls[0] as [Record<string, unknown>, string];
-      expect(handlerMsg).toBe('Webhook handler failed');
-      expect(handlerCtx).toMatchObject({
+      expect(mockLogger.error).toHaveBeenCalledTimes(1);
+      const [context, message] = mockLogger.error.mock.calls[0] as [Record<string, unknown>, string];
+      expect(message).toBe('Webhook handler failed');
+      expect(context).toMatchObject({
         source: 'billing_webhook',
         errorType: 'webhook_handler_failed',
         eventType: 'customer.subscription.updated',
         eventId: 'evt-123',
       });
-      expect((handlerCtx.err as Error).message).toBe('pg: terminating connection');
-
-      const [cleanupCtx, cleanupMsg] = mockLogger.error.mock.calls[1] as [Record<string, unknown>, string];
-      expect(cleanupMsg).toBe('Idempotency cleanup failed');
-      expect(cleanupCtx).toMatchObject({ errorType: 'idempotency_cleanup_failed', eventId: 'evt-123' });
-      expect((cleanupCtx.err as Error).message).toBe('pg: pool exhausted');
+      expect((context.err as Error).message).toBe('pg: terminating connection');
     });
 
     it('logs warn and completes successfully for unknown event types (BUG-10)', async () => {
@@ -636,10 +620,7 @@ describe('BillingService', () => {
       );
 
       // Should still mark as processed (idempotency)
-      expect(mockTryMarkWebhookProcessed).toHaveBeenCalledWith('evt-123', 'charge.dispute.created');
-
-      // Should NOT delete idempotency record (no handler failure)
-      expect(mockDeleteProcessedWebhookEvent).not.toHaveBeenCalled();
+      expect(mockMarkWebhookProcessed).toHaveBeenCalledWith('evt-123', 'charge.dispute.created');
     });
   });
 
@@ -968,7 +949,7 @@ describe('BillingService', () => {
 
       expect(mockUpdateUserSubscription).toHaveBeenCalledTimes(3);
       expect(mockAuditLogWithClient).not.toHaveBeenCalled();
-      expect(mockDeleteProcessedWebhookEvent).toHaveBeenCalledWith('evt-123');
+      expect(mockMarkWebhookProcessed).not.toHaveBeenCalled();
     });
 
     it('corrects the stored status when Stripe changed between the write and the second read', async () => {
@@ -1006,7 +987,7 @@ describe('BillingService', () => {
       await expect(
         billingService.handleWebhook(Buffer.from('{}'), 'sig')
       ).rejects.toMatchObject({ code: 'subscription_not_settled' });
-      expect(mockDeleteProcessedWebhookEvent).toHaveBeenCalledWith('evt-123');
+      expect(mockMarkWebhookProcessed).not.toHaveBeenCalled();
     });
 
     it('checks the status again when a checkout that is already stored is retried', async () => {
@@ -1040,7 +1021,7 @@ describe('BillingService', () => {
       await expect(billingService.handleWebhook(Buffer.from('{}'), 'sig')).rejects.toThrow('Stripe unavailable');
 
       expect(mockUpdateUserSubscription).not.toHaveBeenCalled();
-      expect(mockDeleteProcessedWebhookEvent).toHaveBeenCalledWith('evt-123');
+      expect(mockMarkWebhookProcessed).not.toHaveBeenCalled();
     });
   });
 
