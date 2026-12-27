@@ -1139,6 +1139,19 @@ describe('GeminiProvider time budget', () => {
     expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 
+  it('does not call the model when the reservation reports it came too late', async () => {
+    const beforeAttempt = vi.fn().mockResolvedValue(false);
+
+    const state = track(
+      new GeminiProvider(providerConfig).generatePTNote('s', 'u', { ...requestConfig, beforeAttempt }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(state.error).toBeInstanceOf(TimeoutError);
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(beforeAttempt).toHaveBeenCalledExactlyOnceWith(Date.now() + 50_000);
+  });
+
   it('caps the token fetch at the time left', async () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     mockFetch

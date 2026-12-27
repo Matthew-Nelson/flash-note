@@ -6,6 +6,7 @@ vi.mock('@/server/services/audit', () => ({ auditService: { logWithClient: vi.fn
 import { auditService } from '@/server/services/audit';
 import {
   getPilotGenerationStatus,
+  PilotGenerationDenied,
   PilotReservationExpired,
   reservePilotAttempt,
   updatePilotGeneration,
@@ -65,11 +66,30 @@ describe('pilot generation transactions', () => {
     setupMockClient();
     mockClientQuery.mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ cycle: 3, paused: false }] })
+      .mockResolvedValueOnce({ rows: [{ tester_role: 'pt' }] })
+      .mockResolvedValueOnce({ rows: [], rowCount: 1 })
       .mockResolvedValue({ rows: [] });
 
     await expect(reservePilotAttempt('pilot-id', Date.now() - 1)).rejects.toBeInstanceOf(PilotReservationExpired);
-    expect(mockClientQuery).toHaveBeenCalledTimes(3);
     expect(mockClientQuery).toHaveBeenLastCalledWith('ROLLBACK');
+    expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
+  });
+
+  it.each([
+    { denial: 'pilot_generation_paused', paused: true },
+    { denial: 'pilot_generation_limit', paused: false },
+  ])('reports $denial rather than lateness when the lock arrives too late', async ({ denial, paused }) => {
+    setupMockClient();
+    mockClientQuery.mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ cycle: 3, paused }] })
+      .mockResolvedValueOnce({ rows: [{ tester_role: 'pt' }] })
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+      .mockResolvedValue({ rows: [] });
+
+    const reservation = reservePilotAttempt('pilot-id', Date.now() - 1);
+
+    await expect(reservation).rejects.toBeInstanceOf(PilotGenerationDenied);
+    await expect(reservation).rejects.toMatchObject({ code: denial });
   });
 
   it('fails closed when committing the last reservation is uncertain', async () => {

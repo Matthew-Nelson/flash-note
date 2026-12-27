@@ -586,6 +586,23 @@ describe('generateNote (environment-dependent configuration)', () => {
     );
   });
 
+  it('passes the latest start to the reservation and reports one that expired', async () => {
+    const mod = await importWithConfig({ PILOT_MODE: true });
+    const { PilotReservationExpired } = await import('@/server/dal/pilot-generation');
+    mockReservePilotAttempt.mockRejectedValueOnce(new PilotReservationExpired());
+    let reserved: boolean | void = undefined;
+    mockProvider.generatePTNote.mockImplementationOnce(async (_system: string, _user: string, request: LLMRequestConfig) => {
+      reserved = await request.beforeAttempt?.(1_234);
+      throw new Error('stop after the reservation');
+    });
+
+    await expect(mod.generateNote(buildInput(), 'pilot-id')).rejects.toThrow('stop after the reservation');
+
+    expect(reserved).toBe(false);
+    expect(mockReservePilotAttempt).toHaveBeenCalledWith('pilot-id', 1_234);
+    expect(mockLoggerError).not.toHaveBeenCalled();
+  });
+
   it('loads and calls the real provider in production when USE_MOCK_AI is disabled', async () => {
     const mod = await importWithConfig({ USE_MOCK_AI: false }, true);
 

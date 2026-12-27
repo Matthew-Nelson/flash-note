@@ -36,8 +36,6 @@ export async function reservePilotAttempt(userId: string, latestStartMs = Infini
       'SELECT cycle, paused FROM pilot_generation_control WHERE singleton FOR UPDATE',
     );
     if (!control) throw new PilotGenerationControlMissing();
-    // Waiting for the lock is where a reservation can stall.
-    assertStillUseful();
     if (control.paused) throw new PilotGenerationDenied('pilot_generation_paused');
 
     const { rows: [grant] } = await client.query<{ tester_role: 'pt' | 'recruiter' }>(
@@ -59,6 +57,7 @@ export async function reservePilotAttempt(userId: string, latestStartMs = Infini
       [control.cycle, userId, grant.tester_role === 'pt' ? 50 : 5],
     );
     if (result.rowCount !== 1) throw new PilotGenerationDenied('pilot_generation_limit');
+    // Checked only here, so that a denial is still reported as one however late.
     assertStillUseful();
     await client.query('COMMIT');
   } catch (error) {
