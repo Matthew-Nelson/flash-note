@@ -66,7 +66,7 @@ A handler can therefore run more than once for one event: after a failure, after
 |---|---|
 | `SUBSCRIPTION_CANCELLED` | No. It is written in the transaction that first stores `canceled` |
 | `SUBSCRIPTION_CREATED` | Not while the subscription stays stored, because it is written in the transaction that stores it. It repeats if another checkout replaced the subscription and the retry then puts it back |
-| `SUBSCRIPTION_RENEWED` | Only if two attempts store `active` at the same time, or if the status left `active` before the retry and the retry makes it `active` again. The rows have the same `invoiceId` |
+| `SUBSCRIPTION_RENEWED` | Only if two attempts store `active` at the same time, or if the status leaves `active` and becomes `active` again, between two attempts or during one. The rows have the same `invoiceId` |
 | `PAYMENT_FAILED` | Yes, once for each run that reaches the end. The rows have the same `invoiceId` |
 | `WEBHOOK_PROCESSING_FAILED` | Yes, once for each run that finds the problem. A retry of `invoice.paid` can also write one if the subscription was canceled after an earlier attempt stored the payment |
 
@@ -176,7 +176,7 @@ Stripe → webhook endpoint → signature verification → event routing → dat
 ### Current Limitations
 
 1. **Retries rely on Stripe** - A failed or interrupted event is handled only if Stripe sends it again. Once Stripe stops retrying, someone has to resend it from the Stripe Dashboard
-2. **An old attempt can finish after its retry** - If an attempt stores a status it read before the retry ran, and then stops or fails before its second read, the older status stays until another event for that subscription arrives. The event is already recorded, so it is not handled again
+2. **An old attempt can finish after its retry** - An attempt can store a status it read before the retry stored the current one. If it then stops or fails before it has checked that status and stored any correction, the older status stays until another event for that subscription arrives. That can leave a paying customer without access, or give access to one who no longer pays. Resending the same event does not help, because it is already recorded
 3. **No dead letter queue** - Failed events are logged but not queued for manual review
 4. **Single price per checkout** - UI would need update for quantity or multiple products
 
