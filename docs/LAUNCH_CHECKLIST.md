@@ -30,15 +30,16 @@ On dispatch, the workflow checks both CI runs for the release commit before buil
 
 `pilot.flashnote.co` is a Cloudflare Worker (`edge/`) that forwards to Cloud Run. The Worker and the app share a secret, which is how the app knows it can trust the visitor IP the Worker reports. Do these in order, because Deploy Pilot fails until the secret exists and sends email links to the new address:
 
-- [ ] Generate one secret (`openssl rand -hex 32`). Store it as `edge-secrets` in Secret Manager, readable by the runtime account, and as `EDGE_SECRET` on the Worker (`npx wrangler secret put EDGE_SECRET` from `edge/`). Never print it or commit it.
-- [ ] Deploy the Worker with `npx wrangler deploy` from `edge/`. It does not deploy on merge.
-- [ ] Run Deploy Pilot.
-- [ ] `curl -I http://pilot.flashnote.co/login` redirects to `https`. This relies on Always Use HTTPS, a Cloudflare setting for the whole domain.
-- [ ] `curl https://pilot.flashnote.co/api/health` prints readable JSON with the database connected. Wrangler's local server returns gzip even to clients that did not ask for it, so confirm the live one does not.
+- [x] (2026-12-26) Generate one secret (`openssl rand -hex 32`). Store it as `edge-secrets` in Secret Manager, readable by the runtime account, and as `EDGE_SECRET` on the Worker (`npx wrangler secret put EDGE_SECRET` from `edge/`). Never print it or commit it.
+- [x] (2026-12-26) Deploy the Worker with `npx wrangler deploy` from `edge/`. It does not deploy on merge.
+- [x] (2026-12-26) Run Deploy Pilot.
+- [x] (2026-12-26) `curl -I http://pilot.flashnote.co/login` redirects to `https`. This relies on Always Use HTTPS, a Cloudflare setting for the whole domain.
+- [x] (2026-12-26) `curl https://pilot.flashnote.co/api/health` prints readable JSON with the database connected. Wrangler's local server returns gzip even to clients that did not ask for it, so confirm the live one does not.
 - [ ] Through `pilot.flashnote.co`: sign in, open a verification or reset email link, and generate and save a fictional note. The address bar stays on `pilot.flashnote.co`.
+- [x] (2026-12-26) Visitors are identified by their real IP. Five failed sign-ins through the Worker, each with a different made-up `x-edge-client-ip` and `X-Forwarded-For`, counted with a sixth on `run.app`, which was refused. The limit is per IP and email.
 - [ ] The `LOGIN` row in `audit_logs` shows your own address, including when you send made-up `x-edge-client-ip` and `X-Forwarded-For` values. A Cloudflare address means the secrets do not match. The logs then show `edge_secret_mismatch`.
-- [ ] `flashnote.co` requires TLS 1.2 or later in Cloudflare, and a TLS 1.1 request to the pilot is refused.
-- [ ] Cloudflare Web Analytics is off for `flashnote.co`, so nothing is added to the app's pages.
+- [x] (2026-12-26) `flashnote.co` requires TLS 1.2 or later in Cloudflare, and a TLS 1.1 request to the pilot is refused.
+- [x] (2026-12-26) Cloudflare Web Analytics is off for `flashnote.co`, so nothing is added to the app's pages.
 - [ ] Links on `flashnote.co` (`site/public/index.html`) point to the new address.
 
 Sessions do not carry over from the `run.app` address, so testers sign in again. That address keeps working.
