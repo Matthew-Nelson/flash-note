@@ -187,6 +187,9 @@ export class GeminiProvider extends BaseLLMProvider {
       if (reserved === false) {
         throw new OutOfTimeError(this.name, this.retryConfig.totalBudgetMs);
       }
+      // A slow commit can return too late. That attempt is already committed,
+      // so it stays counted.
+      this.assertTimeForAttempt(deadline);
     }
     const timeoutMs = Math.min(config.timeoutMs, deadline - Date.now());
     const controller = new AbortController();

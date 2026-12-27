@@ -1152,6 +1152,42 @@ describe('GeminiProvider time budget', () => {
     expect(beforeAttempt).toHaveBeenCalledExactlyOnceWith(Date.now() + 50_000);
   });
 
+  it.each([
+    { left: 'exactly the minimum', reservedAfterMs: 50_000, calls: 1 },
+    { left: 'just under the minimum', reservedAfterMs: 50_001, calls: 0 },
+    { left: 'one second', reservedAfterMs: 59_000, calls: 0 },
+  ])('calls the model $calls times when a reservation leaves $left', async ({ reservedAfterMs, calls }) => {
+    mockFetch.mockResolvedValue(success);
+
+    const state = track(
+      new GeminiProvider(providerConfig).generatePTNote('s', 'u', {
+        ...requestConfig,
+        beforeAttempt: after(reservedAfterMs, true),
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(reservedAfterMs);
+
+    expect(mockFetch).toHaveBeenCalledTimes(calls);
+    if (calls) expect(state.value).toMatchObject({ note });
+    else expect(state.error).toBeInstanceOf(TimeoutError);
+  });
+
+  it('reports the rate limit when a retry reservation returns too late to call', async () => {
+    mockFetch.mockResolvedValueOnce(httpError(429, '20'));
+    const beforeAttempt = vi.fn()
+      .mockResolvedValueOnce(true)
+      .mockImplementationOnce(after(35_000, true));
+
+    const state = track(
+      new GeminiProvider(providerConfig).generatePTNote('s', 'u', { ...requestConfig, beforeAttempt }),
+    );
+    await vi.advanceTimersByTimeAsync(55_000);
+
+    expect(state.error).toBeInstanceOf(RateLimitError);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(beforeAttempt).toHaveBeenCalledTimes(2);
+  });
+
   it('caps the token fetch at the time left', async () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     mockFetch
