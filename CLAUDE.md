@@ -139,6 +139,8 @@ web/src/
   proxy.ts                # Next.js proxy (CSP nonce, optimistic auth redirect)
   instrumentation*.ts     # Server onRequestError logging; client error capture
 web/tests/e2e/            # Playwright suite
+edge/                     # Cloudflare Worker that serves the pilot at pilot.flashnote.co
+site/                     # Static page for flashnote.co, deployed separately from web/
 infra/                    # Terraform (Cloud Run, Cloud SQL, ALB, Secret Manager, IAM) — not yet applied
 ```
 
@@ -590,7 +592,7 @@ Next.js runs on Google Cloud Run as a containerized Node.js process. This is NOT
 - **Rate limiting must be Redis-backed.** Use Upstash `@upstash/ratelimit`. In-memory rate limiters would only apply to the single instance that receives the request — ineffective when scaled to multiple instances.
 - **Proxy runs on Node.js runtime.** Next.js 16's `proxy.ts` runs on the Node.js runtime (not Edge). While Node.js modules like `pg` and `bcryptjs` are technically available, the proxy intentionally avoids DB queries — it only checks cookie existence for fast optimistic redirects. Full session validation (DB lookup, lockout check) happens in Server Components and Server Actions via the DAL.
 - **Plan for container restarts.** Cloud Run may restart containers for updates, scaling, or health checks. Don't store durable state in memory. The database is the source of truth for all persistent state.
-- **Trusted proxy count for rate limiting**: Cloud Run's load balancer appends the real client IP to `x-forwarded-for` but does NOT strip client-supplied values. The `TRUSTED_PROXY_COUNT` env var (code default: `1`) controls how many proxy hops to skip from the right when extracting the client IP. The pilot sets it to `0` because it uses the direct `run.app` URL (`.github/workflows/deploy-pilot.yml`). The unapplied load balancer config sets it to `2` (`infra/cloudrun-service.tf`, `.github/workflows/deploy.yml`); confirm that value against a live request before relying on it (`docs/LAUNCH_CHECKLIST.md`). Set to `0` for local dev without a proxy. When `EDGE_SECRETS` is set and a request's `x-edge-secret` matches, a valid `x-edge-client-ip` takes precedence over this selection (`web/src/server/lib/edge-client-ip.ts`). Do not take the leftmost IP — it is attacker-controlled.
+- **Trusted proxy count for rate limiting**: Cloud Run's load balancer appends the real client IP to `x-forwarded-for` but does NOT strip client-supplied values. The `TRUSTED_PROXY_COUNT` env var (code default: `1`) controls how many proxy hops to skip from the right when extracting the client IP. The pilot sets it to `0`, which is right for the direct `run.app` URL (`.github/workflows/deploy-pilot.yml`); visitors to `pilot.flashnote.co` arrive through the Worker in `edge/`, which uses `EDGE_SECRETS`. The unapplied load balancer config sets it to `2` (`infra/cloudrun-service.tf`, `.github/workflows/deploy.yml`); confirm that value against a live request before relying on it (`docs/LAUNCH_CHECKLIST.md`). Set to `0` for local dev without a proxy. When `EDGE_SECRETS` is set and a request's `x-edge-secret` matches, a valid `x-edge-client-ip` takes precedence over this selection (`web/src/server/lib/edge-client-ip.ts`). Do not take the leftmost IP — it is attacker-controlled.
 
 ## Next.js Proxy Responsibilities
 

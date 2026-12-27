@@ -26,6 +26,27 @@ On dispatch, the workflow checks both CI runs for the release commit before buil
 - [x] Dashboard pages without a session, and the patients page with made-up session cookies, redirect to login (2026-12-26).
 - [x] The Stripe webhook and cleanup routes return 404 in pilot mode (2026-12-26).
 
+### Pilot address
+
+`pilot.flashnote.co` is a Cloudflare Worker (`edge/`) that forwards to Cloud Run. The Worker and the app share a secret, which is how the app knows it can trust the visitor IP the Worker reports. Do these in order, because Deploy Pilot fails until the secret exists and sends email links to the new address:
+
+- [ ] Generate one secret (`openssl rand -hex 32`). Store it as `edge-secrets` in Secret Manager, readable by the runtime account, and as `EDGE_SECRET` on the Worker (`npx wrangler secret put EDGE_SECRET` from `edge/`). Never print it or commit it.
+- [ ] Deploy the Worker with `npx wrangler deploy` from `edge/`. It does not deploy on merge.
+- [ ] Run Deploy Pilot.
+- [ ] `curl -I http://pilot.flashnote.co/login` redirects to `https`. This relies on Always Use HTTPS, a Cloudflare setting for the whole domain.
+- [ ] `curl https://pilot.flashnote.co/api/health` prints readable JSON with the database connected. Wrangler's local server returns gzip even to clients that did not ask for it, so confirm the live one does not.
+- [ ] Through `pilot.flashnote.co`: sign in, open a verification or reset email link, and generate and save a fictional note. The address bar stays on `pilot.flashnote.co`.
+- [ ] The `LOGIN` row in `audit_logs` shows your own address, including when you send made-up `x-edge-client-ip` and `X-Forwarded-For` values. A Cloudflare address means the secrets do not match. The logs then show `edge_secret_mismatch`.
+- [ ] `flashnote.co` requires TLS 1.2 or later in Cloudflare, and a TLS 1.1 request to the pilot is refused.
+- [ ] Cloudflare Web Analytics is off for `flashnote.co`, so nothing is added to the app's pages.
+- [ ] Links on `flashnote.co` (`site/public/index.html`) point to the new address.
+
+Sessions do not carry over from the `run.app` address, so testers sign in again. That address keeps working.
+
+To replace the secret, set `edge-secrets` to `old,new` and run Deploy Pilot, change the Worker's `EDGE_SECRET` to the new one, then set `edge-secrets` to the new one alone and deploy again.
+
+To go back to `run.app`, set `web_url` in the workflow to the service URL and run Deploy Pilot, then point the links in `site/public/index.html` back to it. The Worker keeps forwarding until you delete it in Cloudflare. Deleting it stops pilot traffic through Cloudflare, and breaks links in emails already sent with the new address.
+
 ### Rehearsal with a fictional case
 
 Setup:
@@ -174,6 +195,7 @@ The pilot is not approved for real patient information. Signup and the in-app re
 | Neon tables | `patients` (name, date of birth, phone, email, context), `clinical_notes` (note text, original shorthand, patient context), and `note_versions` (the text of every saved section). Archiving a note or patient only hides it. |
 | Neon history, branches, and snapshots | Earlier states of those tables. The repo does not record the history window or whether other branches or snapshots exist, so check the Neon project. |
 | Vertex AI | Each generation sends the shorthand and patient context to Google, and automatic retries send them again, even if the note was never saved. The app does not control what Google keeps. Check Google's current data governance terms for Vertex AI, including caching and abuse monitoring. |
+| Cloudflare | Traffic to `pilot.flashnote.co` passes through the Worker in `edge/`. It is set not to cache or log requests. Check Cloudflare's own terms for what it keeps. |
 | Cloud Run logs | The app avoids logging patient data and redacts known fields (`web/src/server/lib/logger.ts`), but that does not prove the logs are clean. Searching for a patient's name puts it in a query, so get advice first. |
 | `audit_logs` | Record IDs, times, and IP addresses. It is not meant to hold patient details, and its rows cannot be changed or deleted. |
 | The tester's device | An open tab, the clipboard, and anything they copied elsewhere. |
