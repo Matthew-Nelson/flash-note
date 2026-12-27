@@ -17,8 +17,8 @@ export const onRequestError: Instrumentation.onRequestError = async (
       errorType: context.routeType,
       routePath: context.routePath,
       method: request.method,
-      // request.path includes the query string, which can hold a patient's name
-      // (search) or a reset token.
+      // request.path includes the query string, which can hold a reset
+      // token or, in an old search link, a patient's name.
       url: request.path.split('?')[0],
     },
     `[${context.routeType}] ${message}`
