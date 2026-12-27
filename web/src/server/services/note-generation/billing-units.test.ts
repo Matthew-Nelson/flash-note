@@ -109,6 +109,22 @@ describe('countBillingUnits', () => {
     expect(alerts).toHaveLength(1);
   });
 
+  it.each([
+    ['TE 15 min: squats 3x15', 2, 15],
+    ['squats 3x15, TE 15 min', 2, 15],
+    ['TE 15.0 min: squats 3x15', 2, 15],
+    ['TE 15 min, NMR 15', 2, 15],
+    ['TE 15 min, MT 15 min, 3x15', 3, 30],
+    ['TE 15, NMR 15', 2, 30],
+  ])('ignores bare copies of a number written with "min": %s', (notes, count, billed) => {
+    const { billing, alerts } = countBillingUnits(
+      { charges: Array.from({ length: count }, () => charge('97110', 15)) },
+      notes,
+    );
+    expect(billing?.totalTimedMinutes).toBe(billed);
+    expect(alerts).toHaveLength(count - billed / 15);
+  });
+
   it('gives a time to the charge for exactly that time before a sum can use it', () => {
     const { billing } = countBillingUnits(
       { charges: [charge('97140', 15), charge('97110', 10)] },

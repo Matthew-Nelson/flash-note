@@ -18,6 +18,11 @@ const MAX_SEARCH_WORK = 5_000_000;
 /**
  * Find the charges the therapist's recorded times support, using each time once.
  *
+ * A number counts as a time with or without "min" ("TE 12, NMR 14"). Once it is
+ * written with "min", its bare copies do not count: in "TE 15 min: squats 3x15"
+ * the second 15 is repetitions. The cost is that "TE 15 min, NMR 15" supports
+ * one charge of 15, because billing less is the safer mistake.
+ *
  * A time goes first to a charge for exactly that many minutes. That never costs
  * another charge its support: a sum that wanted the time can use whatever the
  * exact charge would have used instead. The other charges need a sum of times
@@ -26,28 +31,24 @@ const MAX_SEARCH_WORK = 5_000_000;
  * the charges it has not reached are unsupported.
  */
 function findSupportedCharges(charges: BillingCharge[], quickNotes: string): Set<BillingCharge> {
-  const bareTimes = new Map<number, number>();
-  const minuteTimes = new Map<number, number>();
-  for (const [, stated, unit] of quickNotes.matchAll(/(\d+(?:\.\d+)?)(\s*min)?/gi)) {
-    const minutes = Number(stated);
-    const times = unit ? minuteTimes : bareTimes;
-    if (minutes > 0) times.set(minutes, (times.get(minutes) ?? 0) + 1);
+  const stated = [...quickNotes.matchAll(/(\d+(?:\.\d+)?)(\s*min)?/gi)]
+    .map(([, number, unit]) => ({ minutes: Number(number), hasUnit: Boolean(unit) }));
+  const withUnit = new Set(stated.filter((s) => s.hasUnit).map((s) => s.minutes));
+  const unused = new Map<number, number>();
+  for (const { minutes, hasUnit } of stated) {
+    if (minutes > 0 && hasUnit === withUnit.has(minutes)) unused.set(minutes, (unused.get(minutes) ?? 0) + 1);
   }
 
   const supported = new Set<BillingCharge>();
   for (const charge of charges) {
-    // Bare numbers go first because a sum cannot use them.
-    for (const times of [bareTimes, minuteTimes]) {
-      const count = times.get(charge.minutes) ?? 0;
-      if (count === 0) continue;
-      times.set(charge.minutes, count - 1);
-      supported.add(charge);
-      break;
-    }
+    const count = unused.get(charge.minutes) ?? 0;
+    if (count === 0) continue;
+    unused.set(charge.minutes, count - 1);
+    supported.add(charge);
   }
 
-  const summable = [...minuteTimes]
-    .filter(([minutes, count]) => count > 0 && minutes <= MAX_SUMMED_MINUTES)
+  const summable = [...unused]
+    .filter(([minutes, count]) => count > 0 && withUnit.has(minutes) && minutes <= MAX_SUMMED_MINUTES)
     .sort(([a], [b]) => b - a);
   const values = summable.map(([minutes]) => minutes);
   // Every distinct set of times the supported charges could leave unused, as a
