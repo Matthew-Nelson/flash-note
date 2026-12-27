@@ -103,32 +103,48 @@ export async function createUserWithClient(
   return rowToUser(result.rows[0]);
 }
 
+/**
+ * Store a new subscription. Returns false if nothing changed: the user is gone,
+ * or already has this subscription, whose later events must not be undone by a
+ * repeated checkout event.
+ */
 export async function updateUserSubscription(
   userId: string,
   stripeCustomerId: string,
   subscriptionId: string,
   status: SubscriptionStatus
-): Promise<void> {
-  await db.query(
+): Promise<boolean> {
+  const result = await db.query(
     `UPDATE users SET
        stripe_customer_id = $1,
        subscription_id = $2,
        subscription_status = $3,
        updated_at = NOW()
-     WHERE id = $4 AND NOT is_deleted`,
+     WHERE id = $4 AND NOT is_deleted
+       AND subscription_id IS DISTINCT FROM $2`,
     [stripeCustomerId, subscriptionId, status, userId]
   );
+  return (result.rowCount ?? 0) > 0;
 }
 
+/**
+ * Update the status of the subscription the user currently has. Returns false if
+ * the update did not apply. Stripe can deliver events late, so an event for
+ * another subscription is ignored, and a canceled one never becomes usable again.
+ */
 export async function updateSubscriptionStatus(
   userId: string,
+  subscriptionId: string,
   status: SubscriptionStatus
-): Promise<void> {
-  await db.query(
+): Promise<boolean> {
+  const result = await db.query(
     `UPDATE users SET subscription_status = $1, updated_at = NOW()
-     WHERE id = $2 AND NOT is_deleted`,
-    [status, userId]
+     WHERE id = $2 AND NOT is_deleted
+       AND subscription_id = $3
+       AND (subscription_status IS DISTINCT FROM 'canceled' OR $1 = 'canceled')`,
+    [status, userId, subscriptionId]
   );
+  return (result.rowCount ?? 0) > 0;
 }
 
 export async function markEmailVerified(

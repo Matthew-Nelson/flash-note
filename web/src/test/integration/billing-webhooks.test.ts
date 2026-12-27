@@ -1,0 +1,222 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TestDbHandle } from '@/test/db-harness';
+
+type StripeStatus = 'active' | 'trialing' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete';
+
+// Stripe's own record of each subscription, which can be ahead of the event being delivered.
+const stripe = vi.hoisted(() => ({
+  statuses: new Map<string, string>(),
+  userId: '',
+}));
+
+vi.mock('stripe', () => ({
+  default: class {
+    checkout = {
+      sessions: { create: () => Promise.resolve({ url: 'https://checkout.example.test/session' }) },
+    };
+    webhooks = { constructEvent: (body: Buffer): unknown => JSON.parse(body.toString()) };
+    subscriptions = {
+      retrieve: (id: string) => Promise.resolve({
+        id, status: stripe.statuses.get(id), metadata: { userId: stripe.userId },
+      }),
+    };
+  },
+}));
+
+describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQL', () => {
+  let database: TestDbHandle;
+  let billing: typeof import('@/server/services/billing');
+  let users: typeof import('@/server/dal/users');
+  let userId: string;
+  let oldSub: string;
+  let newSub: string;
+
+  const store = (subscriptionId: string | null, status: string) => database.pool.query(
+    'UPDATE users SET subscription_id = $2, subscription_status = $3 WHERE id = $1',
+    [userId, subscriptionId, status],
+  );
+
+  const stored = async () => {
+    const { rows: [row] } = await database.pool.query<{ id: string | null; status: string }>(
+      'SELECT subscription_id AS id, subscription_status AS status FROM users WHERE id = $1', [userId],
+    );
+    return row;
+  };
+
+  const auditActions = async () => {
+    const { rows } = await database.pool.query<{ action: string }>(
+      'SELECT action FROM audit_logs WHERE user_id = $1 ORDER BY created_at', [userId],
+    );
+    return rows.map((row) => row.action);
+  };
+
+  const send = (type: string, object: unknown) => billing.getBillingService().handleWebhook(
+    Buffer.from(JSON.stringify({ id: `evt_${randomUUID()}`, type, data: { object } })), 'signature',
+  );
+  const checkoutCompleted = (id: string) => send('checkout.session.completed', {
+    id: 'cs_test', customer: 'cus_test', subscription: id, metadata: { userId },
+  });
+  const updated = (id: string, status: StripeStatus) => send('customer.subscription.updated', {
+    id, status, metadata: { userId },
+  });
+  const deleted = (id: string) => send('customer.subscription.deleted', {
+    id, status: 'canceled', metadata: { userId },
+  });
+  const invoice = (type: 'invoice.paid' | 'invoice.payment_failed', id: string) => send(type, {
+    id: 'in_test', billing_reason: 'subscription_cycle',
+    parent: { subscription_details: { subscription: id } },
+  });
+  const checkout = () => billing.getBillingService()
+    .createCheckoutSession(userId, 'fictional@example.test', 'price_test');
+
+  beforeAll(async () => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fictional');
+    vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_fictional');
+    database = await (await import('@/test/db-harness')).setupTestDb();
+    billing = await import('@/server/services/billing');
+    users = await import('@/server/dal/users');
+  });
+
+  beforeEach(async () => {
+    const { rows: [row] } = await database.pool.query<{ id: string }>(
+      "INSERT INTO users (email, password_hash) VALUES ($1, 'unused') RETURNING id",
+      [`billing-${randomUUID()}@example.test`],
+    );
+    if (!row) throw new Error('Expected the test user to be created');
+    userId = row.id;
+    oldSub = `sub_old_${randomUUID()}`;
+    newSub = `sub_new_${randomUUID()}`;
+    stripe.userId = userId;
+    stripe.statuses = new Map([[oldSub, 'canceled'], [newSub, 'active']]);
+  });
+
+  afterAll(async () => {
+    await database?.cleanup();
+    if (billing) await (await import('@/server/db')).db.end();
+  });
+
+  it('lets a customer subscribe again after their subscription is deleted', async () => {
+    await store(oldSub, 'active');
+    await deleted(oldSub);
+    expect(await stored()).toEqual({ id: oldSub, status: 'canceled' });
+
+    await expect(checkout()).resolves.toBe('https://checkout.example.test/session');
+    await checkoutCompleted(newSub);
+
+    expect(await stored()).toEqual({ id: newSub, status: 'active' });
+    await expect(checkout()).rejects.toBeInstanceOf(billing.SubscriptionExistsError);
+  });
+
+  it.each(['active', 'trialing', 'past_due', 'unpaid'])('blocks a second checkout while %s', async (status) => {
+    await store(oldSub, status);
+    await expect(checkout()).rejects.toBeInstanceOf(billing.SubscriptionExistsError);
+  });
+
+  const staleEvents: [string, () => Promise<void>][] = [
+    ['subscription.deleted', () => deleted(oldSub)],
+    ['subscription.updated to canceled', () => updated(oldSub, 'canceled')],
+    ['subscription.updated to past_due', () => updated(oldSub, 'past_due')],
+    ['subscription.updated to active', () => updated(oldSub, 'active')],
+    ['invoice.paid', () => invoice('invoice.paid', oldSub)],
+    ['invoice.payment_failed', () => invoice('invoice.payment_failed', oldSub)],
+    ['checkout.session.completed', () => checkoutCompleted(oldSub)],
+  ];
+
+  it.each(staleEvents)('keeps the new subscription when a late %s arrives for the old one', async (_name, deliver) => {
+    for (const status of ['active', 'past_due']) {
+      await store(newSub, status);
+      await deliver();
+      expect(await stored()).toEqual({ id: newSub, status });
+    }
+    expect(await auditActions()).not.toEqual(expect.arrayContaining([
+      expect.stringMatching(/^SUBSCRIPTION_/),
+    ]));
+  });
+
+  it.each(staleEvents)('keeps a cancelled subscription cancelled after a late %s', async (_name, deliver) => {
+    await store(oldSub, 'canceled');
+    await deliver();
+    expect(await stored()).toEqual({ id: oldSub, status: 'canceled' });
+    await expect(checkout()).resolves.toBeTruthy();
+  });
+
+  it.each([
+    ['a first subscription', null, 'trialing'],
+    ['a replacement subscription', 'old', 'canceled'],
+  ])('gives access for %s when its other events arrive before checkout completes', async (_name, previous, status) => {
+    const before = { id: previous && oldSub, status };
+    await store(before.id, before.status);
+
+    await updated(newSub, 'active');
+    await invoice('invoice.paid', newSub);
+    expect(await stored()).toEqual(before);
+    expect(await auditActions()).toEqual([]);
+
+    await checkoutCompleted(newSub);
+    expect(await stored()).toEqual({ id: newSub, status: 'active' });
+  });
+
+  it('does not give access when a subscription was deleted before its checkout event arrived', async () => {
+    stripe.statuses.set(newSub, 'canceled');
+    await deleted(newSub);
+    await checkoutCompleted(newSub);
+
+    expect(await stored()).toEqual({ id: null, status: 'trialing' });
+    expect(await auditActions()).toEqual([]);
+  });
+
+  it.each(['past_due', 'unpaid'])('records %s when payment had already failed before the checkout event arrived', async (status) => {
+    stripe.statuses.set(newSub, status);
+    await checkoutCompleted(newSub);
+    expect(await stored()).toEqual({ id: newSub, status });
+  });
+
+  it('keeps access when failure events arrive after the customer has paid', async () => {
+    await store(newSub, 'active');
+    await invoice('invoice.payment_failed', newSub);
+    await updated(newSub, 'past_due');
+    expect(await stored()).toEqual({ id: newSub, status: 'active' });
+  });
+
+  it('applies events for the stored subscription', async () => {
+    await checkoutCompleted(newSub);
+    stripe.statuses.set(newSub, 'past_due');
+    await invoice('invoice.payment_failed', newSub);
+    expect(await stored()).toEqual({ id: newSub, status: 'past_due' });
+    await updated(newSub, 'past_due');
+    stripe.statuses.set(newSub, 'active');
+    await invoice('invoice.paid', newSub);
+    expect(await stored()).toEqual({ id: newSub, status: 'active' });
+    stripe.statuses.set(newSub, 'canceled');
+    await deleted(newSub);
+    expect(await stored()).toEqual({ id: newSub, status: 'canceled' });
+    await expect.poll(auditActions).toEqual(expect.arrayContaining([
+      'SUBSCRIPTION_CREATED', 'PAYMENT_FAILED', 'SUBSCRIPTION_RENEWED', 'SUBSCRIPTION_CANCELLED',
+    ]));
+  });
+
+  it('rechecks the stored ID for a status update that waited on a completing checkout', async () => {
+    await store(oldSub, 'past_due');
+    const completing = await database.pool.connect();
+    let waiting: ReturnType<typeof users.updateSubscriptionStatus>;
+    try {
+      await completing.query('BEGIN');
+      await completing.query(
+        "UPDATE users SET subscription_id = $2, subscription_status = 'active' WHERE id = $1", [userId, newSub],
+      );
+      waiting = users.updateSubscriptionStatus(userId, oldSub, 'canceled');
+      await expect.poll(async () => {
+        const { rows } = await database.pool.query(
+          "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        );
+        return rows.length;
+      }).toBe(1);
+      await completing.query('COMMIT');
+    } finally {
+      completing.release();
+    }
+    expect(await waiting).toBe(false);
+    expect(await stored()).toEqual({ id: newSub, status: 'active' });
+  });
+});

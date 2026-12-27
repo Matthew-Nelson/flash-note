@@ -303,33 +303,42 @@ describe('User Queries', () => {
     });
   });
 
+  describe('subscription update results', () => {
+    it.each([[1, true], [0, false], [undefined, false]])('maps rowCount %s to %s', async (rowCount, applied) => {
+      mockDbQuery.mockResolvedValue({ rows: [], rowCount });
+
+      expect(await updateUserSubscription('user-123', 'cus_abc', 'sub_xyz', 'active')).toBe(applied);
+      expect(await updateSubscriptionStatus('user-123', 'sub_123', 'active')).toBe(applied);
+    });
+  });
+
   describe('updateSubscriptionStatus', () => {
     it('should filter out soft-deleted users', async () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [] });
 
-      await updateSubscriptionStatus('user-123', 'canceled');
+      await updateSubscriptionStatus('user-123', 'sub_123', 'canceled');
 
       expect(mockDbQuery).toHaveBeenCalledWith(
         expect.stringContaining('WHERE id = $2 AND NOT is_deleted'),
-        ['canceled', 'user-123']
+        ['canceled', 'user-123', 'sub_123']
       );
     });
 
     it('should update status only', async () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [] });
 
-      await updateSubscriptionStatus('user-123', 'canceled');
+      await updateSubscriptionStatus('user-123', 'sub_123', 'canceled');
 
       expect(mockDbQuery).toHaveBeenCalledWith(
         expect.stringContaining('subscription_status = $1'),
-        ['canceled', 'user-123']
+        ['canceled', 'user-123', 'sub_123']
       );
     });
 
     it('should update updated_at timestamp', async () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [] });
 
-      await updateSubscriptionStatus('user-123', 'active');
+      await updateSubscriptionStatus('user-123', 'sub_123', 'active');
 
       expect(mockDbQuery).toHaveBeenCalledWith(
         expect.stringContaining('updated_at = NOW()'),
