@@ -1,7 +1,9 @@
 import 'server-only';
 
-import pino from 'pino';
+import pino, { type LoggerOptions } from 'pino';
 import { createGcpLoggingPinoConfig } from '@google-cloud/pino-logging-gcp-config';
+
+import { redactErrorMessage, safeStack, serializeError } from './error-redaction';
 
 /**
  * PHI field paths for Pino redaction.
@@ -58,6 +60,30 @@ const redactConfig = {
   censor: '[PHI_REDACTED]',
 };
 
+const errorRedaction = {
+  serializers: { err: serializeError },
+  hooks: { logMethod: redactErrorMessage },
+};
+
+/**
+ * The GCP config copies err.stack to stack_trace in its own log formatter, before
+ * serializers run and under a key they don't cover, so clean that copy after it.
+ */
+function withSafeStackTrace(options: LoggerOptions): LoggerOptions {
+  const formatEntry = options.formatters?.log;
+  return {
+    ...options,
+    formatters: {
+      ...options.formatters,
+      log: (input) => {
+        const entry = formatEntry ? formatEntry(input) : input;
+        if (entry.err instanceof Error) entry.stack_trace = safeStack(entry.err);
+        return entry;
+      },
+    },
+  };
+}
+
 /**
  * Pino logger singleton.
  *
@@ -71,23 +97,27 @@ const redactConfig = {
  */
 export const logger = isProduction
   ? pino(
-      createGcpLoggingPinoConfig(
-        {
-          serviceContext: {
-            service: 'flashnote-web',
-            version: process.env.DEPLOY_VERSION || 'unknown',
+      withSafeStackTrace(
+        createGcpLoggingPinoConfig(
+          {
+            serviceContext: {
+              service: 'flashnote-web',
+              version: process.env.DEPLOY_VERSION || 'unknown',
+            },
           },
-        },
-        {
-          level: process.env.LOG_LEVEL || 'info',
-          base: undefined, // Remove pid/hostname -- Cloud Run metadata provides these
-          redact: redactConfig,
-        }
+          {
+            level: process.env.LOG_LEVEL || 'info',
+            base: undefined, // Remove pid/hostname -- Cloud Run metadata provides these
+            redact: redactConfig,
+            ...errorRedaction,
+          }
+        )
       )
     )
   : pino({
       level: process.env.LOG_LEVEL || 'debug',
       redact: redactConfig,
+      ...errorRedaction,
       // pino-pretty transport is only used in dev/test.
       // In test environment, skip the transport to avoid worker thread overhead
       // and write raw JSON (tests that verify logging mock the logger anyway).

@@ -37,6 +37,20 @@ describe('instrumentation', () => {
       );
     });
 
+    it('drops the query string from the logged URL', async () => {
+      const { onRequestError } = await import('./instrumentation');
+
+      const request = { method: 'GET', path: '/dashboard/patients?q=Quillfeather', headers: {} };
+      const context = { routeType: 'render' as const, routePath: '/dashboard/patients' };
+
+      await onRequestError(new Error('boom'), request, context as never);
+
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ url: '/dashboard/patients' }),
+        '[render] boom'
+      );
+    });
+
     it('includes routeType in the log message prefix', async () => {
       const { onRequestError } = await import('./instrumentation');
 
