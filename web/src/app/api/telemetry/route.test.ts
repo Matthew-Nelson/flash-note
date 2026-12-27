@@ -40,7 +40,7 @@ vi.mock('@/server/lib/rate-limit', () => ({
 }));
 
 vi.mock('@/server/db/config', () => ({
-  config: { TRUSTED_PROXY_COUNT: 1 },
+  config: { TRUSTED_PROXY_COUNT: 1, EDGE_SECRETS: ['edge-secret-0123456789abcdef-0123456789'] },
 }));
 
 // Import after mocking
@@ -283,6 +283,19 @@ describe('POST /api/telemetry', () => {
     expect(data).toEqual({ ok: true });
     expect(mockCheckRateLimit).toHaveBeenCalledWith(null, '192.168.1.1');
     expect(mockLoggerError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the visitor when the edge secret matches', 'edge-secret-0123456789abcdef-0123456789', '203.0.113.9'],
+    ['the connecting address when it does not', 'guessed-secret-0123456789abcdef-01234567', '192.168.1.1'],
+  ])('rate limits %s', async (_label, secret, limitedIp) => {
+    const request = makeRequest({ type: 'unhandled_error', message: 'Through the edge' });
+    request.headers.set('x-edge-client-ip', '203.0.113.9');
+    request.headers.set('x-edge-secret', secret);
+
+    await POST(request);
+
+    expect(mockCheckRateLimit).toHaveBeenCalledWith(null, limitedIp);
   });
 
   it('logs debug when telemetry event is rate limited', async () => {
