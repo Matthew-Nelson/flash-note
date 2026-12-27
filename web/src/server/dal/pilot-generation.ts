@@ -16,7 +16,17 @@ export class PilotGenerationControlMissing extends Error {
   }
 }
 
-export async function reservePilotAttempt(userId: string): Promise<void> {
+export class PilotReservationExpired extends Error {
+  constructor() {
+    super('Pilot reservation came too late to be used');
+  }
+}
+
+export async function reservePilotAttempt(userId: string, latestStartMs = Infinity): Promise<void> {
+  // An attempt counted after this could not be used for a model call.
+  const assertStillUseful = () => {
+    if (Date.now() > latestStartMs) throw new PilotReservationExpired();
+  };
   const client = await getPoolClient();
   try {
     await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
@@ -47,6 +57,8 @@ export async function reservePilotAttempt(userId: string): Promise<void> {
       [control.cycle, userId, grant.tester_role === 'pt' ? 50 : 5],
     );
     if (result.rowCount !== 1) throw new PilotGenerationDenied('pilot_generation_limit');
+    // Checked only here, so that a denial is still reported as one however late.
+    assertStillUseful();
     await client.query('COMMIT');
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }

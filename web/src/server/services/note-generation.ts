@@ -1,7 +1,12 @@
 import 'server-only';
 
 import { config, isProduction } from '@/server/db/config';
-import { PilotGenerationControlMissing, PilotGenerationDenied, reservePilotAttempt } from '@/server/dal/pilot-generation';
+import {
+  PilotGenerationControlMissing,
+  PilotGenerationDenied,
+  PilotReservationExpired,
+  reservePilotAttempt,
+} from '@/server/dal/pilot-generation';
 import { logger } from '@/server/lib/logger';
 import { getSystemPrompt } from '@/server/prompts/system';
 import { assembleUserPrompt } from '@/server/prompts/assemble';
@@ -197,10 +202,12 @@ export async function generateNote(
   let beforeAttempt: LLMRequestConfig['beforeAttempt'];
   if (config.PILOT_MODE) {
     if (!userId) throw new PilotGenerationDenied('pilot_access_required');
-    beforeAttempt = async () => {
+    beforeAttempt = async (latestStartMs) => {
       try {
-        await reservePilotAttempt(userId);
+        await reservePilotAttempt(userId, latestStartMs);
+        return true;
       } catch (error) {
+        if (error instanceof PilotReservationExpired) return false;
         if (error instanceof PilotGenerationDenied) throw error;
         // Keep raw database diagnostics out of the logs. The code (SQLSTATE or
         // a Node errno) is enough to tell a timeout from a refused connection.

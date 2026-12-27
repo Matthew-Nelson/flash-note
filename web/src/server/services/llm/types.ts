@@ -24,7 +24,11 @@ export interface LLMRequestConfig {
   timeoutMs: number;
   /** Gemini 3 and later only. Earlier Gemini models reject it. */
   thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH';
-  beforeAttempt?: () => Promise<void>;
+  /**
+   * Runs before each model call. Resolves false, having reserved nothing, when
+   * it could not finish by latestStartMs.
+   */
+  beforeAttempt?: (latestStartMs?: number) => Promise<boolean | void>;
 }
 
 // Retry configuration
@@ -32,6 +36,10 @@ export interface LLMRetryConfig {
   maxRetries: number;
   baseDelayMs: number;
   maxDelayMs: number;
+  /** Bounds a whole generation, however many attempts it takes. */
+  totalBudgetMs: number;
+  /** Less time than this is not worth another attempt. */
+  minAttemptMs: number;
   retryableErrors: readonly LLMErrorCode[];
 }
 
@@ -53,6 +61,8 @@ export const DEFAULT_RETRY_CONFIG: LLMRetryConfig = {
   maxRetries: 3,
   baseDelayMs: 1000,
   maxDelayMs: 30000,
+  totalBudgetMs: 60000,
+  minAttemptMs: 10000,
   retryableErrors: [
     'rate_limited',
     'overloaded',
