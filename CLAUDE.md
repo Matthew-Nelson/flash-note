@@ -304,7 +304,7 @@ gcloud run deploy flashnote-web --image=<artifact-registry-url>/flashnote-web --
 - Session cookies: `httpOnly`, `Secure` (production only, so local HTTP dev works), `SameSite=Lax`, `Path=/`
 - Session expiry: 24-hour idle timeout with sliding refresh, 7-day absolute maximum (`web/src/server/db/config.ts`), validated against DB on every request
 - Rate limiting: Redis-backed (Upstash) — no in-memory rate limiters (serverless = no persistent memory)
-- Rate limit rules: 5 login attempts per 15 minutes per IP and email, and 30 per IP (per /64 for IPv6; see rate limit config for full list)
+- Rate limit rules: 5 login attempts per 15 minutes per IP and email, and 30 per IP. Limits keyed by IP alone on credential routes count an IPv6 /64 as one IP (see rate limit config for full list)
 - All data access requires a valid session except public pages and auth flows
 
 ### Cookie Security

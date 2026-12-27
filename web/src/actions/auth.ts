@@ -116,7 +116,7 @@ export async function registerAction(formData: FormData): Promise<ActionResult<{
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(registerRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(registerRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
     return rateLimitRefusal(rl);
   }
@@ -226,7 +226,7 @@ export async function requestPasswordResetAction(formData: FormData): Promise<Ac
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(passwordResetRequestRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(passwordResetRequestRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
     return rateLimitRefusal(rl);
   }
@@ -269,7 +269,7 @@ export async function resetPasswordAction(formData: FormData): Promise<ActionRes
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(passwordResetCompleteRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(passwordResetCompleteRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
     return rateLimitRefusal(rl);
   }
@@ -303,7 +303,7 @@ export async function verifyEmailAction(formData: FormData): Promise<ActionResul
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(verificationCompleteRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(verificationCompleteRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
     return rateLimitRefusal(rl);
   }
@@ -357,7 +357,7 @@ export async function resendVerificationAction(formData: FormData): Promise<Acti
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(verificationResendRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(verificationResendRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
     return rateLimitRefusal(rl);
   }
@@ -398,7 +398,7 @@ export async function validateResetTokenAction(token: string): Promise<ActionRes
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(passwordResetValidateRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(passwordResetValidateRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
     return rateLimitRefusal(rl);
   }
@@ -418,7 +418,7 @@ export async function validateInviteCodeAction(formData: FormData): Promise<Acti
   const context = await getRequestContext();
 
   // Rate limit by IP
-  const rl = await checkRateLimit(inviteCodeValidateRateLimit, context.ipAddress ?? 'unknown');
+  const rl = await checkRateLimit(inviteCodeValidateRateLimit, ipNetwork(context.ipAddress ?? 'unknown'));
   if (!rl.success) {
     return rateLimitRefusal(rl);
   }

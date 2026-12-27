@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { resetFakeRedis, setFakeRedisMode } from '@/test/fake-redis';
 
@@ -71,10 +73,20 @@ describe('rate limits while Redis is unavailable', () => {
     );
   });
 
-  it('a fail-open limiter still passes a Redis error to the caller', async () => {
+  it('a fail-open limiter still throws on a Redis error, without the key in the error or the log', async () => {
     setFakeRedisMode('throw');
 
-    await expect(checkRateLimit(apiRateLimit, KEY)).rejects.toThrow('ERR unavailable');
+    const thrown: unknown = await checkRateLimit(apiRateLimit, KEY).catch((error: unknown) => error);
+
+    expect(thrown).toBeInstanceOf(Error);
+    // inspect covers the stack and any cause, which is what the logger would serialize
+    expect(inspect(thrown)).toContain('Rate limit check failed');
+    expect(inspect(thrown)).not.toContain(KEY);
+    expect(mockLoggerError).toHaveBeenCalledExactlyOnceWith(
+      { source: 'rate_limit', errorType: 'rate_limit_check_failed', limiter: 'api', requestAllowed: false, errorName: 'Error' },
+      expect.any(String)
+    );
+    expect(JSON.stringify(mockLoggerError.mock.calls)).not.toContain(KEY);
   });
 
   it('does not report a limit that was really reached as unavailable', async () => {

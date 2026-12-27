@@ -95,6 +95,15 @@ describe('VerifyEmailPage', () => {
     expect(screen.queryByText(/Invalid or expired/)).not.toBeInTheDocument();
   });
 
+  it('should not call the link invalid when rate limited', async () => {
+    mockVerifyEmailAction.mockResolvedValueOnce({ success: false, error: 'rate_limit_exceeded' });
+
+    render(<VerifyEmailPage />);
+
+    expect(await screen.findByText('Too many attempts. Please open your link again later.')).toBeInTheDocument();
+    expect(screen.queryByText(/Invalid or expired/)).not.toBeInTheDocument();
+  });
+
   it('should show curated error on unexpected exception', async () => {
     mockVerifyEmailAction.mockRejectedValueOnce(new Error('Server error'));
 

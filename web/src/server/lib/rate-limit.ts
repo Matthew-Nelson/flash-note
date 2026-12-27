@@ -19,7 +19,7 @@ export interface RateLimitResult {
  *
  * - `fail-closed`: refuse. For anything that guards a password, token or code,
  *   where an outage would otherwise allow unlimited guesses. A Redis error is refused too.
- * - `fail-open`: allow. A Redis error still throws to the caller.
+ * - `fail-open`: allow. A Redis error still throws, but not the original, which can contain the key.
  */
 type OutagePolicy = 'fail-closed' | 'fail-open';
 
@@ -49,11 +49,13 @@ function createLimiter(
 }
 
 // --- Auth rate limiters ---
+// "Keyed by IP" in this section means ipNetwork(ip), so one IPv6 /64 counts as one visitor.
+// The IP:email key uses the full address.
 
 /** 5 requests per 15 min, keyed by IP:email */
 export const loginRateLimit = createLimiter(5, '15 m', 'login', 'fail-closed');
 
-/** 30 requests per 15 min, keyed by IP alone (the /64 for IPv6). Looser because a clinic can share one IP. */
+/** 30 requests per 15 min, keyed by IP. Looser because a clinic can share one IP. */
 export const loginIpRateLimit = createLimiter(30, '15 m', 'login_ip', 'fail-closed');
 
 /** 3 requests per 1 hour, keyed by IP */
@@ -118,8 +120,8 @@ export async function checkRateLimit(
   try {
     result = await limiter.limit(identifier);
   } catch (error) {
-    if (allowOnOutage) throw error;
-    // Only the error's name: Upstash puts the command in the message, and with it the IP and email
+    // Only the error's name, and no cause below: Upstash puts the command in the message, and with
+    // it the rate limit key, which can hold an IP and email. Uncaught errors are logged in full.
     logger.error(
       {
         source: 'rate_limit',
@@ -130,6 +132,7 @@ export async function checkRateLimit(
       },
       'Rate limit check failed'
     );
+    if (allowOnOutage) throw new Error('Rate limit check failed');
     return { success: false, limit: 0, remaining: 0, reset: 0, unavailable: true };
   }
 

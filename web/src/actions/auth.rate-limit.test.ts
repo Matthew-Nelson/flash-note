@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { resetFakeRedis, setFakeRedisMode } from '@/test/fake-redis';
 import { toFormData } from '@/test/form-data';
 
@@ -66,6 +66,7 @@ describe('credential action rate limits', () => {
     resetFakeRedis();
     request.ip = '203.0.113.7';
     mockLogin.mockResolvedValue(REFUSED_CREDENTIALS);
+    mockCompletePasswordReset.mockResolvedValue({ success: false, error: 'invalid_token' });
   });
 
   afterEach(() => {
@@ -124,24 +125,44 @@ describe('credential action rate limits', () => {
     });
   });
 
-  describe.each([
-    ['login', () => attemptLogin(EMAIL), mockLogin],
+  const ipLimitedActions: [name: string, limit: number, act: () => Promise<unknown>, guarded: Mock][] = [
     [
       'register',
+      3,
       () => registerAction(toFormData({ email: EMAIL, password: 'Password1', confirmPassword: 'Password1', acceptedLegalTerms: 'true', inviteCode: 'ABCD-1234' })),
       mockFindByCode,
     ],
-    ['password reset request', () => requestPasswordResetAction(toFormData({ email: EMAIL })), mockFindUserByEmail],
+    ['password reset request', 3, () => requestPasswordResetAction(toFormData({ email: EMAIL })), mockFindUserByEmail],
     [
       'password reset complete',
+      5,
       () => resetPasswordAction(toFormData({ token: 'token', password: 'Password1', confirmPassword: 'Password1' })),
       mockCompletePasswordReset,
     ],
-    ['password reset validate', () => validateResetTokenAction('token'), mockIsTokenValid],
-    ['verification complete', () => verifyEmailAction(toFormData({ token: 'token' })), mockVerifyEmail],
-    ['verification resend', () => resendVerificationAction(toFormData({ email: EMAIL })), mockFindUserByEmail],
-    ['invite code validate', () => validateInviteCodeAction(toFormData({ code: 'ABCD-1234' })), mockFindByCode],
-  ])('%s while Redis is unavailable', (_name, act, guarded) => {
+    ['password reset validate', 10, () => validateResetTokenAction('token'), mockIsTokenValid],
+    ['verification complete', 10, () => verifyEmailAction(toFormData({ token: 'token' })), mockVerifyEmail],
+    ['verification resend', 3, () => resendVerificationAction(toFormData({ email: EMAIL })), mockFindUserByEmail],
+    ['invite code validate', 10, () => validateInviteCodeAction(toFormData({ code: 'ABCD-1234' })), mockFindByCode],
+  ];
+
+  it.each(ipLimitedActions)('%s allows a whole IPv6 /64 only %i requests', async (_name, limit, act, guarded) => {
+    for (let i = 0; i < limit; i++) {
+      request.ip = `2001:db8:0:1::${(i + 1).toString(16)}`;
+      expect(await act()).not.toEqual(LIMITED);
+    }
+
+    request.ip = '2001:db8:0:1:ffff:ffff:ffff:ffff';
+    expect(await act()).toEqual(LIMITED);
+    expect(guarded).toHaveBeenCalledTimes(limit);
+
+    request.ip = '2001:db8:0:2::1';
+    expect(await act()).not.toEqual(LIMITED);
+  });
+
+  describe.each([
+    ['login', 5, () => attemptLogin(EMAIL), mockLogin] satisfies (typeof ipLimitedActions)[number],
+    ...ipLimitedActions,
+  ])('%s while Redis is unavailable', (_name, _limit, act, guarded) => {
     it.each(['hang', 'throw'] as const)('is refused with service_unavailable (%s)', async (mode) => {
       setFakeRedisMode(mode);
 

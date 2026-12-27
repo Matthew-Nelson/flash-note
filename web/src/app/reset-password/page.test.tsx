@@ -224,13 +224,16 @@ describe('ResetPasswordPage', () => {
     expect(await screen.findByText('Password reset is temporarily unavailable. Please try again in a few minutes.')).toBeInTheDocument();
   });
 
-  it('should not call the link invalid when it could not be checked', async () => {
+  it.each([
+    ['service_unavailable', 'Password reset is temporarily unavailable. Please open your reset link again in a few minutes.'],
+    ['rate_limit_exceeded', 'Too many attempts. Please open your reset link again later.'],
+  ])('should not call the link invalid when checking it returns %s', async (error, message) => {
     mockValidateResetTokenAction.mockReset();
-    mockValidateResetTokenAction.mockResolvedValueOnce({ success: false, error: 'service_unavailable' });
+    mockValidateResetTokenAction.mockResolvedValueOnce({ success: false, error });
 
     render(<ResetPasswordPage />);
 
-    expect(await screen.findByText('Password reset is temporarily unavailable. Please open your reset link again in a few minutes.')).toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.queryByText('Invalid or Expired Link')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
   });
