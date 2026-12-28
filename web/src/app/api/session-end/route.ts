@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 
 import { isSessionEndReason } from '@/lib/session-end';
 import { getSession } from '@/server/lib/get-session';
-import { clearSessionCookie } from '@/server/lib/session-cookie';
+import { clearSessionCookie, getSessionToken } from '@/server/lib/session-cookie';
 import { SessionUnavailableError } from '@/server/lib/session-unavailable-error';
 
 /**
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest): Promise<never> {
   }
   if (!ended) redirect('/dashboard');
 
-  await clearSessionCookie();
+  if ((await getSessionToken()) !== null) await clearSessionCookie();
   const reason = request.nextUrl.searchParams.get('reason');
   redirect(isSessionEndReason(reason) ? `/login?reason=${reason}` : '/login');
 }

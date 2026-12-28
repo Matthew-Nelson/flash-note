@@ -7,8 +7,12 @@ import { createMockSession } from '@/test/factories/session-factory';
 
 const mockGetSession = vi.hoisted(() => vi.fn());
 const mockClearSessionCookie = vi.hoisted(() => vi.fn());
+const mockGetSessionToken = vi.hoisted(() => vi.fn());
 vi.mock('@/server/lib/get-session', () => ({ getSession: mockGetSession }));
-vi.mock('@/server/lib/session-cookie', () => ({ clearSessionCookie: mockClearSessionCookie }));
+vi.mock('@/server/lib/session-cookie', () => ({
+  clearSessionCookie: mockClearSessionCookie,
+  getSessionToken: mockGetSessionToken,
+}));
 
 const { GET } = await import('./route');
 
@@ -16,6 +20,7 @@ const visit = (query: string) => GET(new NextRequest(`https://flashnote.co/api/s
 
 describe('GET /api/session-end', () => {
   beforeEach(() => {
+    mockGetSessionToken.mockResolvedValue('raw-token');
     vi.mocked(redirect).mockImplementation((url): never => {
       throw new Error(`NEXT_REDIRECT ${url}`);
     });
@@ -46,6 +51,14 @@ describe('GET /api/session-end', () => {
 
     expect(error).toMatchObject({ message: `NEXT_REDIRECT ${target}` });
     expect(mockClearSessionCookie).toHaveBeenCalledOnce();
+  });
+
+  it('has no cookie to clear when the request carried none', async () => {
+    mockGetSessionToken.mockResolvedValue(null);
+    mockGetSession.mockResolvedValue(null);
+
+    await expect(visit('?reason=session_expired')).rejects.toThrow('NEXT_REDIRECT /login?reason=session_expired');
+    expect(mockClearSessionCookie).not.toHaveBeenCalled();
   });
 
   it('does not hide any other error', async () => {

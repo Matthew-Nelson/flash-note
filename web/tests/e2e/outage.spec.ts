@@ -29,7 +29,12 @@ test('a page load says the outage is temporary, and Try Again recovers it', asyn
   await expect(page).toHaveURL('/dashboard/settings');
   await expect(page.getByRole('heading', { name: 'Account Settings' })).toHaveCount(0);
 
+  // The first error stays on screen until the refetch ends, so seeing it proves nothing
+  const refetch = page.waitForResponse(
+    (response) => response.request().method() === 'GET' && response.url().includes('/dashboard/settings'),
+  );
   await page.getByRole('button', { name: 'Try Again' }).click();
+  await (await refetch).finished();
   await expect(page.getByText(UNAVAILABLE)).toBeVisible();
   expect(await hasSessionCookie(context)).toBe(true);
 
