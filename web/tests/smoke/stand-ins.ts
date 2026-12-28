@@ -6,7 +6,7 @@
  *   the same code as the unit tests' in-memory Redis.
  * - The Gemini generateContent endpoint, which always returns the same note.
  *
- * Anything else gets a 404, so a call the app did not make before fails the run.
+ * Anything else gets a 404.
  */
 import { createServer, type IncomingMessage } from 'node:http';
 import { z } from 'zod';

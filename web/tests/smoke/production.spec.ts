@@ -33,6 +33,8 @@ const test = base.extend({
 
     await use(page);
 
+    // The last page can still be loading, and what it loads can be blocked too
+    await page.waitForLoadState('networkidle');
     expect(problems).toEqual([]);
   },
 });
