@@ -17,6 +17,7 @@ import {
   ContentBlockedError,
   TimeoutError,
   NetworkError,
+  OverloadedError,
 } from '@/server/services/llm';
 import {
   findTemplateWithUserStyle,
@@ -245,7 +246,7 @@ function mapLLMErrorCode(error: unknown): string {
   if (error instanceof RateLimitError) return 'ai_rate_limited';
   if (error instanceof ContentBlockedError) return 'ai_content_blocked';
   if (error instanceof TimeoutError) return 'ai_timeout';
-  if (error instanceof NetworkError) return 'ai_unavailable';
+  if (error instanceof NetworkError || error instanceof OverloadedError) return 'ai_unavailable';
   if (error instanceof LLMError) return 'ai_error';
   return 'internal_error';
 }

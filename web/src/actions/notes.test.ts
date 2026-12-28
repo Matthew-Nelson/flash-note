@@ -557,6 +557,15 @@ describe('generateNoteAction', () => {
     expect(result).toEqual({ success: false, error: 'ai_unavailable' });
   });
 
+  it('maps OverloadedError to ai_unavailable', async () => {
+    const { OverloadedError } = await import('@/server/services/llm');
+    mockGenerateNote.mockRejectedValueOnce(new OverloadedError('gemini'));
+
+    const result = await generateNoteAction(makeFormData());
+
+    expect(result).toEqual({ success: false, error: 'ai_unavailable' });
+  });
+
   it('maps generic LLMError to ai_error', async () => {
     const { LLMError } = await import('@/server/services/llm');
     mockGenerateNote.mockRejectedValueOnce(new LLMError('parse_error', 'Parse failed', 'gemini'));

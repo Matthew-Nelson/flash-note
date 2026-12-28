@@ -8,6 +8,7 @@ import {
   ParseError,
   InvalidRequestError,
   ProviderError,
+  OverloadedError,
   OutputTruncatedError,
   NetworkError,
 } from './errors';
@@ -191,7 +192,7 @@ describe('GeminiProvider', () => {
 
     it.each([
       [429, 'rate_limited', 0],
-      [503, 'provider_error', undefined],
+      [503, 'overloaded', 0],
     ])('should classify a %i with an HTML body by its status', async (status, code, retryAfterMs) => {
       mockFetch.mockImplementation(() => Promise.resolve(
         new Response('<html>busy</html>', { status, headers: { 'retry-after': '0' } }),
@@ -215,7 +216,7 @@ describe('GeminiProvider', () => {
       );
     });
 
-    it('should throw ProviderError for 503 response after retries exhausted', async () => {
+    it('should throw OverloadedError for 503 response after retries exhausted', async () => {
       const errorResponse = {
         ok: false,
         status: 503,
@@ -225,7 +226,7 @@ describe('GeminiProvider', () => {
       mockFetch.mockResolvedValue(errorResponse);
 
       await expect(provider.generatePTNote('test system prompt', 'test user prompt', requestConfig)).rejects.toThrow(
-        ProviderError,
+        OverloadedError,
       );
     });
 
@@ -1079,6 +1080,31 @@ describe('GeminiProvider time budget', () => {
 
     expect(state.value).toMatchObject({ note });
     expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits as long as a 503 asks before it retries', async () => {
+    mockFetch.mockResolvedValueOnce(httpError(503, '20')).mockResolvedValueOnce(success);
+
+    const state = track(new GeminiProvider(providerConfig).generatePTNote('s', 'u', requestConfig));
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(state.value).toMatchObject({ note });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['is over the delay limit', '40', 0],
+    ['would leave no time for another call', '30', 25_000],
+  ])('fails at once when the Retry-After of a 503 %s', async (_why, retryAfter, answeredAfterMs) => {
+    mockFetch.mockImplementationOnce(after(answeredAfterMs, httpError(503, retryAfter)));
+
+    const state = track(new GeminiProvider(providerConfig).generatePTNote('s', 'u', requestConfig));
+    await vi.advanceTimersByTimeAsync(answeredAfterMs);
+
+    expect(state.error).toBeInstanceOf(OverloadedError);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
   it('fails at once when the wait would leave no time for another call', async () => {
