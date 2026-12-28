@@ -98,6 +98,8 @@ const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 function isProductionGeminiUrl(value: string): boolean {
   // Null rather than a throw: this can run on a value the url() check rejected.
   const url = URL.parse(value);
+  // fetch refuses a URL with credentials, so stop here instead of on the first note.
+  if (url?.username || url?.password) return false;
   if (url?.protocol === 'https:') return VERTEX_AI_HOST.test(url.hostname);
   return url?.protocol === 'http:' && LOOPBACK_HOSTS.includes(url.hostname);
 }

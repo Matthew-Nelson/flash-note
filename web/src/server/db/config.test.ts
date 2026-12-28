@@ -289,6 +289,7 @@ describe('Server Config', () => {
         `https://aiplatform.googleapis.com.example.com${path}`,
         `https://example.com/aiplatform.googleapis.com${path}`,
         `https://aiplatform.googleapis.com@example.com${path}`,
+        `https://user:pw@aiplatform.googleapis.com${path}`,
         `https://notaiplatform.googleapis.com${path}`,
         `https://evil-aiplatform.googleapis.com${path}`,
         `https://aiplatform.mars.rep.googleapis.com${path}`,
