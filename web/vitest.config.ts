@@ -23,6 +23,8 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/**/*.test.{ts,tsx}'],
           exclude: [...excluded, serverTests],
+          // Not at the root: every project would inherit it and lock itself out.
+          globalSetup: ['src/test/db-run-lock.ts'],
         },
       },
     ],
@@ -42,7 +44,10 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'text-summary', 'html', 'lcov', 'json-summary'],
       reportsDirectory: './coverage',
-      include: ['src/lib/**', 'src/components/**', 'src/server/**'],
+      include: [
+        'src/lib/**', 'src/components/**', 'src/server/**',
+        'src/actions/**', 'src/hooks/**', 'src/proxy.ts',
+      ],
       exclude: [
         'src/**/*.test.{ts,tsx}',
         'src/test/**',

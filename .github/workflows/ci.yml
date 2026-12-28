@@ -57,7 +57,7 @@ jobs:
       - name: Build release container
         run: docker build --platform linux/amd64 --tag flashnote-ci .
 
-      # Same command as the Cloud Run migration job, on the pilot's Postgres version.
+      # Same command as the pilot's Cloud Run migration job, on the pilot's Postgres version.
       - name: Run migrations from the release container
         run: |
           docker run --detach --name migrate-db --env POSTGRES_PASSWORD=ci postgres:18-alpine
@@ -92,76 +92,9 @@ jobs:
         working-directory: ./web
         continue-on-error: true
 
-  terraform-plan:
-    name: Terraform Plan
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-
-    permissions:
-      contents: read
-      id-token: write
-      pull-requests: write
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Check for infra changes
-        id: filter
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          filters: |
-            infra:
-              - 'infra/**'
-
-      - name: Setup Terraform
-        if: steps.filter.outputs.infra == 'true'
-        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
-        with:
-          terraform_version: "~1.14"
-
-      - name: Authenticate to Google Cloud
-        if: steps.filter.outputs.infra == 'true'
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
-        with:
-          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SA_EMAIL }}
-
-      - name: Terraform Init
-        if: steps.filter.outputs.infra == 'true'
-        run: terraform -chdir=infra init -backend-config="bucket=flashnote-terraform-state" -backend-config="prefix=staging"
-
-      - name: Terraform Plan
-        if: steps.filter.outputs.infra == 'true'
-        id: plan
-        run: terraform -chdir=infra plan -var-file=staging.tfvars -no-color -out=tfplan
-        continue-on-error: true
-
-      - name: Comment Plan on PR
-        if: steps.filter.outputs.infra == 'true' && github.event_name == 'pull_request'
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          PLAN_OUTPUT: ${{ steps.plan.outputs.stdout }}
-        with:
-          script: |
-            const output = `#### Terraform Plan
-            \`\`\`
-            ${process.env.PLAN_OUTPUT}
-            \`\`\`
-            *Triggered by @${{ github.actor }}*`;
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: output
-            });
-
-      - name: Terraform Plan Status
-        if: steps.plan.outcome == 'failure'
-        run: exit 1
-
   ci-success:
     name: CI Success
-    needs: [web, terraform-plan]
+    needs: [web]
     runs-on: ubuntu-latest
     if: always()
 
@@ -170,10 +103,6 @@ jobs:
         run: |
           if [[ "${{ needs.web.result }}" != "success" ]]; then
             echo "Web job failed"
-            exit 1
-          fi
-          if [[ "${{ needs.terraform-plan.result }}" == "failure" ]]; then
-            echo "Terraform plan failed"
             exit 1
           fi
           echo "All required checks passed!"

@@ -49,7 +49,7 @@ For mocks referenced inside `vi.mock` factories, use `vi.hoisted(() => vi.fn())`
 | `phi-lifecycle.test.ts` | Yes | `describe.skipIf(!hasTestDb)`, gated on `DATABASE_URL_TEST`. |
 | `phi-migration.test.ts` | Yes | `describe.skipIf(!process.env.DATABASE_URL_TEST)`. Exercises triggers, constraints and foreign keys of `002_phi_storage`. |
 
-Database-backed suites use `src/test/db-harness.ts` and run serially via `pnpm test:db`. The harness requires a dedicated loopback PostgreSQL database ending in `_test`, resets its public schema, and runs the same migration command as deployment.
+Database-backed suites use `src/test/db-harness.ts` and run serially via `pnpm test:db`. The harness requires a dedicated loopback PostgreSQL database ending in `_test`, resets its public schema, and runs the same migration command as deployment. Two advisory locks protect that database. A Vitest global setup holds one from before the first test file until the run ends, so a second run against the same database stops before any of its files run. The harness holds another until each file's cleanup, so files started in parallel within one run fail instead of resetting each other. PostgreSQL frees both if a run is killed. Neither lock stops anything other than these tests, such as `psql` or the dev server, from using the database.
 
 No integration test reads Upstash credentials. The rate limiter is mocked where it appears.
 
@@ -102,17 +102,15 @@ Enforcement points:
 
 `Web` job, in order: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test:ci`, `pnpm build`, a build of the release container, a migration run from that container against a disposable PostgreSQL 18, a coverage summary written to the step summary, and `pnpm audit --audit-level=high` (`continue-on-error: true`, advisory only).
 
-`Terraform Plan` job (pull requests only) runs a plan when `infra/**` changed. `CI Success` fails if `Web` did not succeed or the plan failed.
+`CI Success` fails if `Web` did not succeed.
 
-`.github/workflows/e2e.yml` runs on pushes to `main`, relevant pull requests, and `workflow_dispatch`. It uses a `postgres:15` service container, runs `pnpm test:db` against `flashnote_test`, then installs Chromium and runs Playwright against `flashnote_e2e`. Playwright report and test results are uploaded as artifacts (7-day retention).
-
-`.github/workflows/deploy.yml` exists and is triggered after CI on `main`. Deployment is not part of testing and is out of scope here.
+`.github/workflows/e2e.yml` runs on pushes to `main`, every pull request, and `workflow_dispatch`. On a pull request its test job is skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, it uses a `postgres:15` service container, runs `pnpm test:db` against `flashnote_test`, then installs Chromium and runs Playwright against `flashnote_e2e`. Playwright report and test results are uploaded as artifacts (7-day retention).
 
 ## Known Gaps
 
-- The `Web` job in `ci.yml` runs tests without PostgreSQL. The separate E2E workflow runs `pnpm test:db` and Playwright against dedicated PostgreSQL databases on relevant PRs and on `main`.
+- The `Web` job in `ci.yml` runs tests without PostgreSQL. The separate E2E workflow runs `pnpm test:db` and Playwright against dedicated PostgreSQL databases on relevant PRs and on `main`, and reports `E2E Success`.
 - No automated accessibility assertions: `axe-core`, `vitest-axe` and `jest-axe` are not in `web/package.json`. Rules 11 to 14 in CLAUDE.md are checked only by `eslint-plugin-jsx-a11y` (`web/eslint.config.mjs`) and manual review.
 - No DAST and no secret scanning in `.github/workflows/`. The only security scan is `pnpm audit`, which is advisory.
 - E2E clipboard coverage is one test (`notes.spec.ts`: copy, then sign out clears the clipboard). Other copy paths are not covered in e2e.
 - No e2e spec exercises rate-limit behavior or its user-facing message. Rate limiting is mocked in the integration test above.
-- E2E runs on Chromium only and not on pull requests.
+- E2E runs on Chromium only.

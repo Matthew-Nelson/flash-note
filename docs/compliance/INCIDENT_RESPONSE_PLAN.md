@@ -91,7 +91,7 @@ Records carry `user_id` and optional `organization_id`, so a breach scope is det
 
 **Detection sources:**
 - Audit log anomalies (unusual `ACCESS_DENIED`, `LOGIN_FAILED`, `AUTH_RATE_LIMITED` patterns)
-- Cloud Error Reporting / Cloud Logging (Pino `error`-level entries from `web/src/server/lib/logger.ts`). No alert policies are defined in `infra/*.tf` (grep for monitoring/alert returns nothing), so these must be checked manually.
+- Cloud Error Reporting / Cloud Logging (Pino `error`-level entries from `web/src/server/lib/logger.ts`). No alert policies are defined in the repo, so these must be checked manually.
 - User reports (support email, direct communication)
 - Subprocessor notifications (Google Cloud security advisories)
 - Automated scanning results (dependency vulnerabilities, DAST)
