@@ -14,6 +14,7 @@ import type { ClinicalNoteWithPatient, NoteVersionWithSection } from '@/lib/type
 import { EditableNoteSection } from './EditableNoteSection';
 import { mapNoteError } from './error-messages';
 import { OriginalSessionNotes } from './OriginalSessionNotes';
+import { SourceDisclosure } from './SourceDisclosure';
 
 interface ClientNoteDetailProps {
   note: ClinicalNoteWithPatient;
@@ -104,6 +105,25 @@ export function ClientNoteDetail({ note, versions }: ClientNoteDetailProps) {
             shorthand={note.quickNotes}
             hint="The shorthand typed for this visit. Not part of the note below."
           />
+        </div>
+      )}
+
+      {note.patientContext?.trim() && (
+        <div className="text-fn-base">
+          {note.generationId ? (
+            <SourceDisclosure
+              title="Context given to the AI"
+              text={note.patientContext}
+              hint="Background used with the session notes to write the draft. Not part of the note below."
+            />
+          ) : (
+            // Older notes stored the patient's context at the save, which may not be what the AI saw.
+            <SourceDisclosure
+              title="Patient context"
+              text={note.patientContext}
+              hint="The patient’s saved context when this note was saved. Not part of the note below."
+            />
+          )}
         </div>
       )}
 

@@ -98,7 +98,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
       templateId: note.templateId, noteType: 'daily_note', visitDate: '2026-04-17', quickNotes: SHORTHAND,
       content: JSON.stringify(content),
       attempt: String(++attempts),
-      draft: JSON.stringify({ ...note.draft, content: note.content, ...draft }),
+      draft: JSON.stringify({ ...note.draft, content: note.content, patientContext: note.patientContext, ...draft }),
       ...fields,
     });
   }
@@ -136,6 +136,50 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
     const noteId = await save(note);
     expect(await rows('SELECT version, source FROM note_versions WHERE note_id = $1', [noteId]))
       .toEqual(note.content.map(() => ({ version: 1, source: 'generated' })));
+  });
+
+  describe('the context the AI was given', () => {
+    async function createPatient(context: string | null): Promise<string> {
+      const [patient] = await rows(
+        "INSERT INTO patients (user_id, first_name, last_name, context) VALUES ($1, 'Test', 'Fictional', $2) RETURNING id",
+        [userId, context],
+      );
+      return patient?.id as string;
+    }
+    const contextOf = async (noteId: string) =>
+      (await rows('SELECT patient_context FROM clinical_notes WHERE id = $1', [noteId]))[0]?.patient_context;
+
+    it('is saved for a note without a patient', async () => {
+      const note = await generate({ patientContext: 'Six weeks post-op' });
+      expect(await contextOf(await save(note))).toBe('Six weeks post-op');
+    });
+
+    it('is saved as it was at generation when the patient changes before the save', async () => {
+      const patientId = await createPatient('First line\nsecond line');
+      const note = await generate({ patientId });
+      await database.pool.query("UPDATE patients SET context = 'Changed since' WHERE id = $1", [patientId]);
+      expect(await contextOf(await save(note, { fields: { patientId } }))).toBe('First line\nsecond line');
+    });
+
+    it('is saved when it was typed for a patient who has none', async () => {
+      const patientId = await createPatient(null);
+      const note = await generate({ patientId, patientContext: 'Six weeks post-op' });
+      expect(await contextOf(await save(note, { fields: { patientId } }))).toBe('Six weeks post-op');
+    });
+
+    it('is empty when there was none, even if the patient has some by the time of the save', async () => {
+      const patientId = await createPatient(null);
+      const note = await generate({ patientId });
+      await database.pool.query("UPDATE patients SET context = 'Added since' WHERE id = $1", [patientId]);
+      expect(await contextOf(await save(note, { fields: { patientId } }))).toBeNull();
+    });
+
+    it("cannot be moved to another patient's note", async () => {
+      const [patientId, other] = [await createPatient('For one patient'), await createPatient(null)];
+      const note = await generate({ patientId });
+      expect(await notes.saveNoteAction(saveForm(note, { fields: { patientId: other } })))
+        .toEqual({ success: false, error: 'draft_unverified' });
+    });
   });
 
   it('returns the first note when the same draft is saved twice', async () => {
@@ -209,11 +253,13 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
     expect(await noteCount()).toBe(0);
   });
 
-  it('saves a note whose shorthand holds characters PostgreSQL cannot store', async () => {
+  it('saves a note whose shorthand and context hold characters PostgreSQL cannot store', async () => {
     const quickNotes = 'Fictional\u0000 knee pain \ud800improved.';
-    const noteId = await save(await generate({ quickNotes }), { fields: { quickNotes } });
-    expect(await rows('SELECT quick_notes FROM clinical_notes WHERE id = $1', [noteId]))
-      .toEqual([{ quick_notes: 'Fictional knee pain \ufffdimproved.' }]);
+    const note = await generate({ quickNotes, patientContext: 'Six\u0000 weeks \ud800post-op' });
+    expect(note.patientContext).toBe('Six weeks \ufffdpost-op');
+    const noteId = await save(note, { fields: { quickNotes } });
+    expect(await rows('SELECT quick_notes, patient_context FROM clinical_notes WHERE id = $1', [noteId]))
+      .toEqual([{ quick_notes: 'Fictional knee pain \ufffdimproved.', patient_context: 'Six weeks \ufffdpost-op' }]);
   });
 
   it('refuses different text once the note was edited elsewhere, and still recognises the same text', async () => {
@@ -251,6 +297,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
   it.each<[string, (note: GenerateNoteResponse) => Parameters<typeof saveForm>[1]]>([
     ['the AI text was changed', (note) => ({ draft: { content: edited(note.content, 'Not what the AI wrote.') } })],
     ['the shorthand was changed', () => ({ fields: { quickNotes: 'Different fictional shorthand.' } })],
+    ['the context was changed', () => ({ draft: { patientContext: 'Never given to the AI.' } })],
     ['the note type was changed', () => ({ fields: { noteType: 'discharge' } })],
     ['the salt is wrong', () => ({ draft: { salt: 'wrong' } })],
     ['the generation does not exist', () => ({ draft: { generationId: MISSING_ID } })],

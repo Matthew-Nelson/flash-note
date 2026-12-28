@@ -23,6 +23,7 @@ const NOTE = {
       { sectionId: '00000000-0000-0000-0000-000000000011', title: 'Subjective', content: 'Reports pain 5/10.' },
     ],
     draft: { generationId: 'g1', salt: 's1' },
+    patientContext: null,
     hallucinationIssues: [],
     metadata: { generationTimeMs: 1 },
   },

@@ -7,6 +7,7 @@ const draft: GeneratedDraft = {
   templateId: 'template',
   patientId: null,
   quickNotes: 'Fictional knee pain',
+  patientContext: null,
   sections: [{ sectionId: 'a', title: 'Subjective', content: 'One' }, { sectionId: 'b', title: 'Plan', content: 'Two' }],
 };
 const [subjective, plan] = draft.sections;
@@ -23,6 +24,9 @@ describe('fingerprintDraft', () => {
     ['template', 'salt', { templateId: 'other' }],
     ['patient', 'salt', { patientId: 'patient' }],
     ['shorthand', 'salt', { quickNotes: 'Fictional hip pain' }],
+    ['context', 'salt', { patientContext: 'Six weeks post-op' }],
+    // An empty context and none at all are different inputs.
+    ['empty context', 'salt', { patientContext: '' }],
     ['section text', 'salt', { sections: [subjective, { ...plan, content: 'Three' }] }],
     ['section title', 'salt', { sections: [subjective, { ...plan, title: 'Goals' }] }],
     ['section id', 'salt', { sections: [subjective, { ...plan, sectionId: 'c' }] }],

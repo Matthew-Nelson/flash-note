@@ -254,6 +254,22 @@ test.describe('Note generation', () => {
     await expect(versions.nth(1)).toContainText('Continue PT 2x/week for 3 weeks.');
   });
 
+  test('the saved note shows the additional context the draft was written from', async ({ page }) => {
+    await signInNewUser(page, { label: 'saved-context' });
+    await page.goto('/dashboard/notes/new');
+    await fill(page.getByLabel('Session Notes'), 'Pt reports L knee pain after stairs');
+    await fill(page.getByLabel('Additional Context'), 'Six weeks post-op');
+    await page.getByRole('button', { name: 'Generate Professional Note' }).click();
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
+
+    const context = page.getByText('Six weeks post-op', { exact: true });
+    await expect(context).toBeHidden();
+    await page.getByText('Context given to the AI').click();
+    await expect(context).toBeVisible();
+    await expect(page.getByText('Original session notes')).toBeVisible();
+  });
+
   test('saving again after a lost response opens the first note with the later edit', async ({ page }) => {
     await signInNewUser(page, { label: 'lost-response' });
     await generateNote(page, 'Pt reports L knee pain after stairs');

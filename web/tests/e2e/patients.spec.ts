@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 import { fill, recordUrls, signInNewUser } from './fixtures/web';
-import { createNote, createPatient, uniqueWord } from './helpers/db';
+import { createNote, createPatient, setPatientContext, uniqueWord } from './helpers/db';
 
 /**
  * Patient workflows: create, find, start a note for, and archive a patient.
@@ -214,6 +214,23 @@ test.describe('Patients', () => {
     const notes = page.getByRole('table', { name: 'Notes for this patient' });
     await expect(notes.getByRole('row')).toHaveCount(2); // header + the saved note
     await expect(notes).toContainText('Edited during review.');
+  });
+
+  test('a saved note keeps the patient context its draft was written from', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'context-used' });
+    const context = 'R rotator cuff repair\n"Dr. visit" in May';
+    const patient = await createPatient(user.id, { firstName: 'Grace', lastName: uniqueWord('Hopper'), context });
+    await page.goto(`/dashboard/notes/new?patientId=${patient.id}`);
+    await fill(page.getByLabel('Session Notes'), 'Pt reports R shoulder pain 3/10');
+    await page.getByRole('button', { name: 'Generate Professional Note' }).click();
+    await expect(page.getByRole('button', { name: 'Save note' })).toBeVisible();
+    await setPatientContext(patient.id, 'Changed before the save');
+    await page.getByRole('button', { name: 'Save note' }).click();
+
+    await expect(page).toHaveURL(/\/dashboard\/notes\/[0-9a-f-]{36}$/);
+    await page.getByText('Context given to the AI').click();
+    await expect(page.getByText(context, { exact: true })).toBeVisible();
+    await expect(page.getByText('Changed before the save')).toHaveCount(0);
   });
 
   test("a patient's saved notes are listed on their record and open the note", async ({ page }) => {

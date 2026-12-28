@@ -59,7 +59,7 @@ const ACTIONS: Record<string, GuardedAction> = {
     content: JSON.stringify([{ sectionId: ID, title: 'Subjective', content: 'Fictional.' }]),
     attempt: '1',
     draft: JSON.stringify({
-      generationId: ID, salt: 's1', content: [{ sectionId: ID, title: 'Subjective', content: 'Fictional.' }],
+      generationId: ID, salt: 's1', patientContext: null, content: [{ sectionId: ID, title: 'Subjective', content: 'Fictional.' }],
     }),
   }))),
   updateNoteSectionsAction: guarded('note', 'update-note', () => notes.updateNoteSectionsAction(toFormData({

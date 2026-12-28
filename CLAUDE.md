@@ -173,7 +173,7 @@ Fictional-data pilot (`PILOT_MODE`):
 
 PHI and notes:
 - `patients` - Patient records and persistent clinical context (PHI)
-- `clinical_notes` - Saved notes: SOAP content, original quick notes, patient context snapshot (PHI)
+- `clinical_notes` - Saved notes: SOAP content, original quick notes, the context given to the AI (PHI)
 - `note_generations` - One salted fingerprint per generated draft, with the model and app version; no note text. A save is refused unless its AI text matches
 - `note_versions` - Append-only version history per note (PHI; immutable via DB triggers)
 - `note_templates` / `note_template_sections` - Note templates; the default SOAP template is seeded with fixed non-RFC IDs (use `z.guid()`, not `z.uuid()`)

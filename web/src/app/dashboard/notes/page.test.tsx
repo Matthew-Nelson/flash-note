@@ -86,6 +86,7 @@ function createMockNote(id = 'n1'): ClinicalNoteWithPatient {
     modality: null,
     durationMinutes: null,
     generationTimeMs: null,
+    generationId: null,
     archivedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),

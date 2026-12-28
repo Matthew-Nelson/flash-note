@@ -92,7 +92,7 @@ describe('recruiter demo cases', () => {
     const saved = inserted.map((params) => saveNoteSchema.omit({ draft: true, attempt: true }).parse({
       patientId: params[2], templateId: params[3], noteType: params[4],
       content: JSON.parse(params[5] as string) as unknown, quickNotes: params[6],
-      patientContextSnapshot: params[7], modality: params[8],
+      modality: params[8],
       durationMinutes: params[9], generationTimeMs: params[10], visitDate: params[11],
     }));
     expect(saved.map(({ noteType, visitDate }) => [noteType, visitDate])).toEqual([

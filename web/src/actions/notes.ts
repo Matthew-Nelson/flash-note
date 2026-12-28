@@ -52,6 +52,8 @@ export interface GenerateNoteResponse {
   content: NoteSection[];
   /** Sent back unchanged with the save, to prove that `content` is the AI's text. */
   draft: { generationId: string; salt: string };
+  /** The context the AI was given. Sent back with the save, and checked the same way. */
+  patientContext: string | null;
   billing?: BillingSummary;
   goals?: GoalsTracking;
   alerts?: string[];
@@ -131,10 +133,8 @@ export async function generateNoteAction(
     return { success: false, error: 'template_unavailable' };
   }
 
-  // 6b. Load patient (if linked) for server-authoritative context snapshot
-  //     at generation time. saveNoteAction will re-load the patient INSIDE
-  //     its transaction and use the authoritative value for persistence
-  //     (M-5) — this load is for the generation call only.
+  // 6b. Load patient (if linked) for the server-authoritative context. What is
+  //     used here is also what the saved note will show.
   let contextSnapshot: string | null = patientContext ?? null;
   if (patientId) {
     const patient = await findPatientById(
@@ -174,6 +174,7 @@ export async function generateNoteAction(
       templateId: loadedTemplate.id,
       patientId: patientId ?? null,
       quickNotes,
+      patientContext: contextSnapshot,
       sections: result.content,
     });
 
@@ -215,6 +216,7 @@ export async function generateNoteAction(
         templateId: loadedTemplate.id,
         content: result.content,
         draft,
+        patientContext: contextSnapshot,
         billing: result.billing,
         goals: result.goals,
         alerts: result.alerts,
@@ -284,7 +286,6 @@ const SAVE_NOTE_FORM_FIELDS = [
   'draft',
   'attempt',
   'quickNotes',
-  'patientContextSnapshot',
   'modality',
   'durationMinutes',
   'generationTimeMs',

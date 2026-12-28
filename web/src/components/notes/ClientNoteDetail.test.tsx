@@ -38,6 +38,7 @@ function createNote(overrides: Partial<ClinicalNoteWithPatient> = {}): ClinicalN
     modality: null,
     durationMinutes: null,
     generationTimeMs: null,
+    generationId: null,
     archivedAt: null,
     visitDate: null,
     createdAt: new Date(),
@@ -90,6 +91,23 @@ describe('ClientNoteDetail', () => {
     render(<ClientNoteDetail note={multiSectionNote} versions={[]} />);
     expect(screen.getByRole('heading', { level: 3, name: 'Subjective' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Objective' })).toBeInTheDocument();
+  });
+
+  it.each([
+    { generationId: 'g1', title: 'Context given to the AI', other: 'Patient context' },
+    { generationId: null, title: 'Patient context', other: 'Context given to the AI' },
+  ])('shows the saved context as "$title" when generationId is $generationId', async ({ generationId, title, other }) => {
+    const user = userEvent.setup();
+    render(<ClientNoteDetail note={createNote({ generationId, patientContext: 'Six weeks post-op' })} versions={[]} />);
+    expect(screen.getByText('Six weeks post-op')).not.toBeVisible();
+    await user.click(screen.getByText(title));
+    expect(screen.getByText('Six weeks post-op')).toBeVisible();
+    expect(screen.queryByText(other)).not.toBeInTheDocument();
+  });
+
+  it.each([null, ' '])('shows no context panel for %j', (patientContext) => {
+    const { container } = render(<ClientNoteDetail note={createNote({ generationId: 'g1', patientContext })} versions={[]} />);
+    expect(container.querySelector('details')).toBeNull();
   });
 
   describe('original shorthand', () => {

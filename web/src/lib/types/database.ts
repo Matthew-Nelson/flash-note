@@ -274,6 +274,7 @@ export interface ClinicalNoteRow {
   modality: 'in_person' | 'telehealth' | null;
   duration_minutes: number | null;
   generation_time_ms: number | null;
+  generation_id: string | null;
   archived_at: Date | null;
   created_at: Date;
   updated_at: Date;
