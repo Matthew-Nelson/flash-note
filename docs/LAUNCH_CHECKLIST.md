@@ -234,6 +234,8 @@ Before using it on the pilot, write the procedure down and rehearse it with a fi
 
 The repo has no setup for a deployment beyond the pilot, which has its own workflow and project. The [Terraform](https://github.com/Matthew-Nelson/flash-note/tree/3f1778940d728b07b19b1fa7ce4455c2edaa762e/infra) and [Deploy workflow](https://github.com/Matthew-Nelson/flash-note/blob/3f1778940d728b07b19b1fa7ce4455c2edaa762e/.github/workflows/deploy.yml) for one were never applied and have been removed.
 
+Use the US Vertex endpoint set in [Deploy Pilot](../.github/workflows/deploy-pilot.yml). The removed files pin a retired model (`gemini-2.5-flash`) and a regional endpoint, so don't copy either.
+
 - [ ] Define staging and production hosting, database, secrets and deployment
 - [ ] Set `TRUSTED_PROXY_COUNT` for the chosen path, then send a made-up `X-Forwarded-For` value and check the recorded address. A value that is too high lets callers choose their own IP and avoid rate limits.
 - [ ] Keep at least one instance running before real traffic
