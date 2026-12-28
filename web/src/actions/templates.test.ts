@@ -63,10 +63,10 @@ describe('updateSectionStyleAction', () => {
     expect(mockUpsertUserSectionStyle).not.toHaveBeenCalled();
   });
 
-  it('returns unauthenticated when email not verified', async () => {
+  it('returns email_not_verified when email not verified', async () => {
     mockGetSession.mockResolvedValueOnce(createSession({ emailVerified: false }));
     const result = await updateSectionStyleAction(toFormData({ sectionId: SECTION_ID, verbosity: 'detailed' }));
-    expect(result).toEqual({ success: false, error: 'unauthenticated' });
+    expect(result).toEqual({ success: false, error: 'email_not_verified' });
     expect(mockUpsertUserSectionStyle).not.toHaveBeenCalled();
   });
 

@@ -77,6 +77,12 @@ describe('CheckoutButtons', () => {
     expect(buttons).toHaveLength(2); // monthly + annual
   });
 
+  it('lists no compliance claim among the plan features', () => {
+    const { container } = renderButtons();
+
+    expect(container).not.toHaveTextContent(/HIPAA/i);
+  });
+
   it('renders Start Free Trial buttons when not authenticated', () => {
     renderButtons({ isAuthenticated: false });
 
@@ -190,6 +196,18 @@ describe('CheckoutButtons', () => {
       expect(screen.getByText('Failed to start checkout. Please try again.')).toBeInTheDocument();
     });
     expect(window.location.href).toBe('');
+  });
+
+  it('says the outage is temporary on service_unavailable', async () => {
+    const user = userEvent.setup();
+    mockCreateCheckoutAction.mockResolvedValue({ success: false, error: 'service_unavailable' });
+
+    renderButtons();
+    await user.click(screen.getAllByRole('button', { name: /subscribe now/i })[0]);
+
+    expect(
+      await screen.findByText("FlashNote is temporarily unavailable. You're still signed in. Please try again in a few minutes.")
+    ).toBeInTheDocument();
   });
 
   it('shows error for email_not_verified (Rule 2: curated message)', async () => {

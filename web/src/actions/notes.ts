@@ -20,37 +20,28 @@ import {
 } from '@/server/services/llm';
 import {
   findTemplateWithUserStyle,
-  isTemplateUsableByUser,
   findPatientById,
-  createClinicalNote,
-  findClinicalNoteById,
   findClinicalNotesByScope,
   findRecentWork,
-  updateClinicalNoteContent,
-  archiveClinicalNote,
-  createInitialVersions,
-  createVersionForSection,
 } from '@/server/dal';
-import { getPoolClient } from '@/server/db';
 import { config } from '@/server/db/config';
+import { TransactionAbort } from '@/server/db/transaction';
 import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
-import { isFictionalOnlyUnconfirmed } from '@/server/lib/fictional-only';
-import { getSession } from '@/server/lib/get-session';
+import { guardAction, refuseOverLimit } from '@/server/lib/action-guard';
 import { logger } from '@/server/lib/logger';
 import { getRequestContext } from '@/server/lib/request-context';
 import {
-  apiRateLimit,
-  checkRateLimit,
   rateLimitKey,
   generateRateLimit,
 } from '@/server/lib/rate-limit';
 import { checkSubscriptionAccess } from '@/server/services/subscription';
 import { generateNote } from '@/server/services/note-generation';
+import { archiveNote, saveNote, updateNoteSections } from '@/server/services/notes';
 import { incrementUsage } from '@/server/dal/usage';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
 import { sanitizeFieldErrors } from '@/server/lib/validation';
-import type { ClinicalNote, HallucinationIssue, ListSearchPage, NoteListItem, NoteSection, QueryScope } from '@/lib/types';
+import type { ClinicalNote, HallucinationIssue, ListSearchPage, NoteListItem, NoteSection } from '@/lib/types';
 
 export interface GenerateNoteResponse {
   /** The template the note was generated from; saveNoteAction needs it. */
@@ -88,20 +79,10 @@ export async function generateNoteAction(
 
   const { noteType, quickNotes, patientContext, modality, duration, templateId, patientId } = parsed.data;
 
-  // 2. Auth check
-  const session = await getSession();
-  if (!session) {
-    return { success: false, error: 'unauthenticated' };
-  }
-
-  // 3. Email verification
-  if (!session.emailVerified) {
-    return { success: false, error: 'email_not_verified' };
-  }
-
-  if (await isFictionalOnlyUnconfirmed(session, 'note_generation')) {
-    return { success: false, error: 'fictional_only_unconfirmed' };
-  }
+  // 2–3. Access checks. No bucket: this action's limit has to follow the subscription check
+  const guard = await guardAction({ resource: 'note_generation', rateLimitBucket: null });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   // Get request context early — needed for audit logging and rate limiting
   const context = await getRequestContext();
@@ -122,13 +103,11 @@ export async function generateNoteAction(
   }
 
   // 5. Rate limit (context already obtained above)
-  const rl = await checkRateLimit(
+  const refusal = await refuseOverLimit(
     generateRateLimit,
     rateLimitKey(context.ipAddress ?? 'unknown', session.userId)
   );
-  if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
-  }
+  if (refusal) return refusal;
 
   // 6. Load template with per-user style overrides (Plan 04-03 / PROMPT-03).
   //    The DAL returns null unless the template is built-in or the user's own.
@@ -301,18 +280,6 @@ const UPDATE_NOTE_SECTIONS_FORM_FIELDS = [
 ] as const;
 
 /**
- * Release a PoolClient defensively so a double-release never masks the primary
- * error. Mirrors the pattern in actions/patients.ts.
- */
-function safeRelease(client: Awaited<ReturnType<typeof getPoolClient>>): void {
-  try {
-    client.release();
-  } catch {
-    // Primary error takes precedence.
-  }
-}
-
-/**
  * Parse FormData entries, JSON-decoding `content` / `sections` payloads that
  * arrive as strings from the client. Returns the decoded record or throws a
  * `SyntaxError` which the caller maps to `validation_error`.
@@ -329,32 +296,15 @@ function parseJsonField(
 }
 
 /**
- * saveNoteAction (Plan 04-03 Task 3 / PHI-03 / PHI-07).
- *
- * Rule 1 + Rule 9: persists a clinical_notes row, initial note_versions rows,
- * and a NOTE_SAVED audit row inside a single PoolClient transaction.
- *
- * M-5 (server-authoritative patientContext snapshot): when a patientId is
- * supplied, we RE-LOAD the patient INSIDE the transaction via
- * `findPatientById(scope, patientId, client)` and use `patient.context` as the
- * persisted snapshot. Any client-supplied `patientContextSnapshot` on the
- * FormData is accepted by the schema (for generation-time display) but is
- * OVERWRITTEN here — a malicious client cannot lie about what context was in
- * play at save time.
- *
  * M-2 (PHI-in-logs guard): catch-block logs ONLY err + userId + source. Never
  * logs quickNotes, content, patientContext, patient fields, or FormData values.
  */
 export async function saveNoteAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `save-note:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'note', rateLimitBucket: 'save-note' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const raw = Object.fromEntries(formData) as Record<string, unknown>;
   try {
@@ -375,79 +325,12 @@ export async function saveNoteAction(
     };
   }
 
-  const scope: QueryScope = { type: 'user', userId: session.userId };
   const ctx = await getRequestContext();
-  const client = await getPoolClient();
   try {
-    await client.query('BEGIN');
-
-    if (!(await isTemplateUsableByUser(client, parsed.data.templateId, session.userId))) {
-      await client.query('ROLLBACK');
-      return { success: false, error: 'template_unavailable' };
-    }
-
-    // M-5: Server-authoritative patientContext snapshot.
-    // Re-load the patient INSIDE the transaction and ignore any client-supplied
-    // parsed.data.patientContextSnapshot for persistence — defense-in-depth
-    // against a malicious client. The Zod schema still accepts the field (for
-    // generation-time display) but we overwrite it before DAL persistence.
-    let authoritativePatientContext: string | null = null;
-    if (parsed.data.patientId) {
-      const patient = await findPatientById(scope, parsed.data.patientId, client);
-      if (!patient) {
-        await client.query('ROLLBACK');
-        return { success: false, error: 'patient_not_found' };
-      }
-      authoritativePatientContext = patient.context;
-    }
-
-    const note = await createClinicalNote(
-      client,
-      { userId: session.userId, organizationId: session.organizationId },
-      {
-        patientId: parsed.data.patientId ?? null,
-        templateId: parsed.data.templateId,
-        visitDate: parsed.data.visitDate,
-        noteType: parsed.data.noteType,
-        content: parsed.data.content,
-        quickNotes: parsed.data.quickNotes,
-        patientContext: authoritativePatientContext,
-        modality: parsed.data.modality ?? null,
-        durationMinutes: parsed.data.durationMinutes ?? null,
-        generationTimeMs: parsed.data.generationTimeMs ?? null,
-      },
-    );
-
-    await createInitialVersions(
-      client,
-      note.id,
-      parsed.data.content,
-      session.userId,
-    );
-
-    await auditService.logWithClient(client, {
-      userId: session.userId,
-      action: AuditAction.NOTE_SAVED,
-      status: 'SUCCESS',
-      metadata: {
-        noteId: note.id,
-        templateId: parsed.data.templateId,
-        patientId: parsed.data.patientId ?? null,
-        noteType: parsed.data.noteType,
-        sectionCount: parsed.data.content.length,
-      },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
-    });
-
-    await client.query('COMMIT');
+    const note = await saveNote(session, ctx, parsed.data);
     return { success: true, data: { id: note.id } };
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Best-effort rollback — primary error takes precedence.
-    }
+    if (err instanceof TransactionAbort) return { success: false, error: err.code };
     // M-2: NEVER log PHI — only err + userId + source + errorType.
     logger.error(
       {
@@ -459,35 +342,23 @@ export async function saveNoteAction(
       'Save note failed',
     );
     return { success: false, error: 'internal_error' };
-  } finally {
-    safeRelease(client);
   }
 }
 
 /**
- * updateNoteSectionsAction (Plan 04-03 Task 3 / PHI-04 versioning).
- *
- * Rule 1 + Rule 9 transaction: optimistic-lock update + per-section new
- * version INSERT + NOTE_UPDATED audit — all-or-nothing.
- *
- * M-1 UNIQUE-violation handling: if a concurrent edit wins the updated_at
- * race but the note_versions INSERT collides on (note_id, section_id,
- * version) UNIQUE index (pg error code 23505), we ROLLBACK and surface
- * `conflict` — same error code as the optimistic-lock path so clients have
- * one recovery UX.
+ * M-1 UNIQUE-violation handling: if a concurrent edit makes the note_versions
+ * INSERT collide on (note_id, section_id, version) (pg error code 23505), we
+ * surface `conflict` — same error code as the optimistic-lock path so clients
+ * have one recovery UX.
  *
  * M-2: no PHI in logs.
  */
 export async function updateNoteSectionsAction(
   formData: FormData,
 ): Promise<ActionResult<{ note: ClinicalNote }>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `update-note:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'note', rateLimitBucket: 'update-note' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const raw = Object.fromEntries(formData) as Record<string, unknown>;
   try {
@@ -508,75 +379,12 @@ export async function updateNoteSectionsAction(
     };
   }
 
-  const scope: QueryScope = { type: 'user', userId: session.userId };
   const ctx = await getRequestContext();
-  const client = await getPoolClient();
   try {
-    await client.query('BEGIN');
-
-    const existing = await findClinicalNoteById(scope, parsed.data.noteId);
-    if (!existing) {
-      await client.query('ROLLBACK');
-      return { success: false, error: 'note_not_found' };
-    }
-
-    const existingIds = new Set(existing.content.map((s) => s.sectionId));
-    for (const sid of Object.keys(parsed.data.sections)) {
-      if (!existingIds.has(sid)) {
-        await client.query('ROLLBACK');
-        return { success: false, error: 'invalid_section_id' };
-      }
-    }
-
-    const merged: NoteSection[] = existing.content.map((s) =>
-      parsed.data.sections[s.sectionId] !== undefined
-        ? { ...s, content: parsed.data.sections[s.sectionId] }
-        : s,
-    );
-
-    const updated = await updateClinicalNoteContent(
-      client,
-      scope,
-      parsed.data.noteId,
-      merged,
-      parsed.data.expectedUpdatedAt,
-    );
-    if (!updated) {
-      await client.query('ROLLBACK');
-      return { success: false, error: 'conflict' };
-    }
-
-    for (const [sectionId, content] of Object.entries(parsed.data.sections)) {
-      await createVersionForSection(
-        client,
-        parsed.data.noteId,
-        sectionId,
-        content,
-        'manual',
-        session.userId,
-      );
-    }
-
-    await auditService.logWithClient(client, {
-      userId: session.userId,
-      action: AuditAction.NOTE_UPDATED,
-      status: 'SUCCESS',
-      metadata: {
-        noteId: parsed.data.noteId,
-        editedSectionCount: Object.keys(parsed.data.sections).length,
-      },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
-    });
-
-    await client.query('COMMIT');
-    return { success: true, data: { note: updated } };
+    const note = await updateNoteSections(session, ctx, parsed.data);
+    return { success: true, data: { note } };
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Best-effort rollback.
-    }
+    if (err instanceof TransactionAbort) return { success: false, error: err.code };
     // M-1: UNIQUE violation on (note_id, section_id, version) → treat as conflict.
     const pgCode = (err as { code?: string } | null | undefined)?.code;
     if (pgCode === '23505') {
@@ -594,52 +402,26 @@ export async function updateNoteSectionsAction(
       'Update note sections failed',
     );
     return { success: false, error: 'internal_error' };
-  } finally {
-    safeRelease(client);
   }
 }
 
-/**
- * archiveNoteAction (Plan 04-03 Task 3).
- *
- * Non-transactional single UPDATE + fire-and-forget audit. The archive flag
- * is a soft-delete — PHI is retained for HIPAA audit but the note disappears
- * from list views (Rule 5 DAL filters `archived_at IS NULL`).
- *
- * M-2: no PHI in logs; metadata contains only noteId.
- */
+/** M-2: no PHI in logs; the error context contains only IDs. */
 export async function archiveNoteAction(
   noteId: string,
 ): Promise<ActionResult<void>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
+  const guard = await guardAction({ resource: 'note', rateLimitBucket: 'archive-note' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const parsedId = noteIdSchema.safeParse(noteId);
   if (!parsedId.success) return { success: false, error: 'validation_error' };
 
-  const rate = await checkRateLimit(apiRateLimit, `archive-note:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
-
   const ctx = await getRequestContext();
   try {
-    const archived = await archiveClinicalNote(
-      { type: 'user', userId: session.userId },
-      parsedId.data,
-    );
-    if (!archived) return { success: false, error: 'archive_failed' };
-
-    await auditService.log({
-      userId: session.userId,
-      action: AuditAction.NOTE_ARCHIVED,
-      status: 'SUCCESS',
-      metadata: { noteId: parsedId.data },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
-    });
+    await archiveNote(session, ctx, parsedId.data);
     return { success: true };
   } catch (err) {
+    if (err instanceof TransactionAbort) return { success: false, error: err.code };
     // M-2: no PHI in logs.
     logger.error(
       {
@@ -656,11 +438,9 @@ export async function archiveNoteAction(
 }
 
 export async function loadRecentWork(): Promise<ActionResult<Awaited<ReturnType<typeof findRecentWork>>>> {
-  const session = await getSession();
-  if (!session?.emailVerified) return { success: false, error: 'unauthenticated' };
-  const { userId } = session;
-  const rate = await checkRateLimit(apiRateLimit, `recent:${userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'note', rateLimitBucket: 'recent' });
+  if (!guard.success) return guard;
+  const { userId } = guard.data;
 
   const data = await findRecentWork(userId);
   const { ipAddress, userAgent } = await getRequestContext();
@@ -687,14 +467,11 @@ export async function loadRecentWork(): Promise<ActionResult<Awaited<ReturnType<
 export async function searchNoteList(
   form: FormData,
 ): Promise<ActionResult<ListSearchPage<NoteListItem>>> {
+  const guard = await guardAction({ resource: 'note', rateLimitBucket: 'search-notes' });
+  if (!guard.success) return guard;
+  const { userId } = guard.data;
   const parsed = noteListSearchSchema.safeParse(form instanceof FormData ? Object.fromEntries(form) : null);
   if (!parsed.success) return { success: false, error: 'validation_error' };
-  const session = await getSession();
-  if (!session?.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'note')) return { success: false, error: 'fictional_only_unconfirmed' };
-  const { userId } = session;
-  const rate = await checkRateLimit(apiRateLimit, `search-notes:${userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
 
   const { query, page, noteType, patientId } = parsed.data;
   try {

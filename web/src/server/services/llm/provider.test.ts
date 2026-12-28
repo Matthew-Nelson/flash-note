@@ -46,7 +46,7 @@ class TestProvider extends BaseLLMProvider {
   }
 
   public testWithRetry<T>(fn: () => Promise<T>): Promise<T> {
-    return this.withRetry(fn);
+    return this.withRetry(fn, Date.now() + this.retryConfig.totalBudgetMs);
   }
 
   doGeneratePTNoteImpl: () => Promise<PTNoteResult> = () =>
@@ -74,6 +74,8 @@ const FAST_RETRY_CONFIG: LLMRetryConfig = {
   maxRetries: 3,
   baseDelayMs: 10,
   maxDelayMs: 50,
+  totalBudgetMs: 60_000,
+  minAttemptMs: 10_000,
   retryableErrors: ['rate_limited', 'overloaded', 'network_error', 'timeout', 'provider_error'] as const,
 };
 

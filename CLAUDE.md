@@ -114,6 +114,7 @@ web/src/
       webhooks/stripe/    # Stripe webhook Route Handler
       health/             # Health check (probes the DB)
       telemetry/          # Client error reports -> server logger
+      session-end/        # Clears the cookie of a session that has ended, then /login
       cleanup/webhook-events/  # Webhook event cleanup (not yet scheduled)
     layout.tsx, error.tsx, not-found.tsx, global-error.tsx
   components/             # React components
@@ -212,6 +213,7 @@ export async function updateProfile(formData: FormData) {
 }
 ```
 
+- Note, patient and style-preference actions call `guardAction` (`web/src/server/lib/action-guard.ts`) before any data access and return its refusal unchanged
 - Validate with Zod before any DB access
 - Read and validate the session cookie via the DAL
 - Return a discriminated union — `{ success: true, data: T }` or `{ success: false, error: string }` where `error` is an error code, not a raw message (Rule 2 still applies)
@@ -264,11 +266,12 @@ ID fields use `z.guid()`, never `z.uuid()`. The seeded default SOAP template and
 Standard error codes:
 - `unauthenticated` - No valid session
 - `session_expired` - Session timed out or was revoked
+- `email_not_verified` - Signed in, but the email address is not verified yet
 - `invalid_credentials` - Wrong email/password
 - `trial_expired` - Free trial ended
 - `subscription_required` - Payment needed
 - `rate_limit_exceeded` - Too many requests
-- `service_unavailable` - A credential route could not check its rate limit, so it refused the request
+- `service_unavailable` - The database could not look up the session, or a rate limit could not be checked, so the request was refused
 
 ## File Naming Conventions
 
@@ -347,7 +350,7 @@ The following rules address specific patterns that have caused issues in this co
 
 ### Rule 1: Multi-Step Security Operations MUST Use Database Transactions
 
-Any operation that performs multiple database writes that must succeed or fail together MUST use a dedicated `PoolClient` with `BEGIN`/`COMMIT`/`ROLLBACK`. Never rely on sequential `pool.query()` calls — they may go to different connections and provide zero transactional guarantees.
+Any operation that performs multiple database writes that must succeed or fail together MUST run in `withTransaction` (`web/src/server/db/transaction.ts`), which holds one `PoolClient` for `BEGIN`/`COMMIT`/`ROLLBACK`. Never rely on sequential `pool.query()` calls — they may go to different connections and provide zero transactional guarantees.
 
 **This applies to:**
 - Password reset (update password + invalidate sessions + reset lockout)
@@ -356,19 +359,12 @@ Any operation that performs multiple database writes that must succeed or fail t
 - Any multi-table write operation
 
 ```typescript
-// CORRECT: Dedicated client with transaction
-const client = await getPoolClient();
-try {
-  await client.query('BEGIN');
+// CORRECT: One client, one transaction. Any throw rolls back and is rethrown.
+// For an expected refusal, throw new TransactionAbort('error_code').
+await withTransaction(async (client) => {
   await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, userId]);
   await client.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
-  await client.query('COMMIT');
-} catch (err) {
-  await client.query('ROLLBACK');
-  throw err;
-} finally {
-  client.release();
-}
+});
 
 // WRONG: Sequential pool queries (no transaction isolation)
 await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, userId]);
@@ -504,7 +500,7 @@ Every protected resource must be enforced on the server. Client-side auth checks
 3. **DAL functions**: Enforce resource-level authorization (e.g., user can only access their own data, org members can only access their org's data).
 
 **Specifically:**
-- Protected pages must call `getSession()` and redirect if null — don't rely solely on the proxy
+- Protected pages must call `getSession()` and redirect if null — don't rely solely on the proxy. It throws when the lookup fails; let that reach `error.tsx`, and never redirect to `/login` for it
 - Server Actions must validate the session before performing any operation
 - Subscription-gated features must check subscription status server-side via the DAL
 - Client-side `useAuth()` or similar hooks are for UI state only — never for security decisions
@@ -602,7 +598,7 @@ The proxy (`proxy.ts`) runs on every matched request on the Node.js runtime. Kee
 **Proxy DOES:**
 - Generate CSP nonces and set `Content-Security-Policy` headers
 - Read the session cookie and redirect unauthenticated users away from `/dashboard/*` (optimistic check — cookie exists)
-- Redirect users with a session cookie away from `/login` and `/signup` to `/dashboard`, unless the URL carries a known session-end `?reason=`, in which case the stale cookie is cleared
+- Redirect users with a session cookie away from `/login` and `/signup` to `/dashboard`. `/login` with a known session-end `?reason=` goes to `/api/session-end` instead, which looks the session up and clears the cookie only if it has ended
 - Redirect old `/dashboard/patients` and `/dashboard/notes` links to drop a `?q=` search term (search terms are PHI and are only sent in a request body)
 - Pass every other route through untouched (there is no public-route allowlist; only `/dashboard/*` is gated)
 - Skip `/api/*` entirely (excluded by the matcher), so Route Handlers get no proxy-set CSP header

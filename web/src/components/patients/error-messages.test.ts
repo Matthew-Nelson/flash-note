@@ -10,11 +10,13 @@ describe('patient error-messages', () => {
     const required = [
       'unauthenticated',
       'session_expired',
+      'email_not_verified',
       'validation_error',
       'patient_not_found',
       'archive_failed',
       'context_save_failed',
       'rate_limit_exceeded',
+      'service_unavailable',
       'internal_error',
     ];
     for (const code of required) {

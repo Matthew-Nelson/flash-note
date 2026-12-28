@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { MarketingNav } from '@/components/MarketingNav';
 import { Footer } from '@/components/Footer';
 import { Movement } from '@/components/Movement';
+import { RequestAccess } from '@/components/RequestAccess';
 import { config } from '@/server/db/config';
 
 export const metadata: Metadata = {
@@ -47,6 +48,11 @@ export default function Home() {
                 ? 'Invite-only evaluation. Use fictional cases only.'
                 : '14 days free. No credit card required.'}
             </p>
+            {config.PILOT_MODE && (
+              <div className="mt-3 max-w-md">
+                <RequestAccess />
+              </div>
+            )}
           </div>
           <figure className="relative overflow-hidden bg-fn-sidebar-bg text-white rounded-fn-lg px-5 sm:px-12 py-10 sm:py-14">
             <div className="absolute -right-1/4 -top-16 sm:-top-32 w-[85%] text-[#bcde99]"><Movement /></div>

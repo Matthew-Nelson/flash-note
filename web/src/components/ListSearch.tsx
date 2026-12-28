@@ -81,10 +81,14 @@ export function ListSearch<T>({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Only the latest request may update the results.
   const requestRef = useRef(0);
+  // The term last sent. A ref, because the debounce can send one before a
+  // render, and handlers would still see the previous term in `state`.
+  const searchedRef = useRef<string | null>(null);
 
   const cleanupRef = useRef(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     requestRef.current++;
+    searchedRef.current = null;
     setQuery('');
     setState(null);
   });
@@ -115,7 +119,8 @@ export function ListSearch<T>({
     const request = ++requestRef.current;
     // Paging keeps the current rows (and the focused pager button) on screen. A
     // new term must not show the old term's matches under it.
-    const paging = state?.term === term && state.result !== null;
+    const paging = searchedRef.current === term && state?.term === term && state.result !== null;
+    searchedRef.current = term;
     setState({ term, page, pending: true, error: null, result: paging ? state.result : null });
 
     let response = await fetchPage(term, page);
@@ -143,7 +148,8 @@ export function ListSearch<T>({
       result: response.success ? { ...response.data, page } : null,
     });
     // As a page link would; the pager is below the rows.
-    if (paging && response.success) window.scrollTo(0, 0);
+    // Not if the box has moved on: this page is then hidden.
+    if (paging && response.success && inputRef.current?.value.trim() === term) window.scrollTo(0, 0);
   }
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>): void {
@@ -157,7 +163,7 @@ export function ListSearch<T>({
     setQuery(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     // Same term (e.g. a trailing space): keep the results and their page.
-    if (term === state?.term) return;
+    if (term === searchedRef.current) return;
     debounceRef.current = setTimeout(() => void run(term, 1), DEBOUNCE_MS);
   }
 
@@ -165,12 +171,19 @@ export function ListSearch<T>({
     if (state && !state.pending) void run(state.term, page);
   }
 
-  const result = state?.result ?? null;
+  // `state` belongs to the last term searched, and the box runs ahead of it until
+  // the debounce fires. Hidden here rather than discarded, so that typing the
+  // term back restores its results, or keeps its open request, at no extra cost.
+  const view: SearchState<T> | null =
+    state && state.term !== query.trim()
+      ? { ...state, pending: true, error: null, result: null }
+      : state;
+  const result = view?.result ?? null;
   const totalPages = result ? pageCount(result.total) : 1;
   const count = result ? `${result.total} ${result.total === 1 ? noun.one : noun.many}` : '';
 
   let status = '';
-  if (state?.pending) status = `Searching ${noun.many}`;
+  if (view?.pending) status = `Searching ${noun.many}`;
   else if (result?.total === 0) status = `No ${noun.many} found`;
   else if (result) {
     status = `${count} found${totalPages > 1 ? `, page ${result.page} of ${totalPages}` : ''}`;
@@ -204,12 +217,12 @@ export function ListSearch<T>({
         {status}
       </p>
       <div aria-live="assertive" className="text-fn-error text-fn-base">
-        {state?.error}
+        {view?.error}
       </div>
 
-      {state === null && children}
-      {state?.pending && !result && skeleton}
-      {state?.error && (
+      {view === null && children}
+      {view?.pending && !result && skeleton}
+      {view?.error && (
         <Button
           variant="secondary"
           size="sm"
@@ -217,15 +230,15 @@ export function ListSearch<T>({
           onClick={() => {
             // This button is about to unmount; don't drop keyboard focus.
             inputRef.current?.focus();
-            void run(state.term, state.page);
+            void run(view.term, view.page);
           }}
         >
           Try again
         </Button>
       )}
-      {state && result && (
-        <div aria-busy={state.pending} className={state.pending ? 'opacity-60' : undefined}>
-          {result.items.length === 0 ? renderEmpty(state.term) : renderItems(result.items)}
+      {view && result && (
+        <div aria-busy={view.pending} className={view.pending ? 'opacity-60' : undefined}>
+          {result.items.length === 0 ? renderEmpty(view.term) : renderItems(result.items)}
           {totalPages > 1 && (
             <nav
               ref={pagerRef}

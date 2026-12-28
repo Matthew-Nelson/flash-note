@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { redirect } from 'next/navigation';
 import type { SessionData } from '@/server/types';
 import { createMockPatient } from '@/test/factories/patient-factory';
@@ -36,9 +36,15 @@ vi.mock('@/components/TopBar', () => ({
 
 // The real SearchPatients and PatientRow are Client Components; avoid Next's
 // client-only runtime in a Server Component test by swapping them for stubs.
+// The unsearched list (the Suspense boundary) is rendered only on request: most
+// tests would otherwise suspend on the async PatientsTable.
+const search = vi.hoisted(() => ({ showList: false }));
 vi.mock('@/components/patients/SearchPatients', () => ({
-  SearchPatients: ({ toolbar }: { toolbar: React.ReactNode }) => (
-    <div data-testid="search-patients">{toolbar}</div>
+  SearchPatients: ({ toolbar, children }: { toolbar: React.ReactNode; children: React.ReactNode }) => (
+    <div data-testid="search-patients">
+      {toolbar}
+      {search.showList && children}
+    </div>
   ),
 }));
 const patientRowProps = vi.hoisted(() => vi.fn());
@@ -63,6 +69,7 @@ function session(overrides: Partial<SessionData> = {}): SessionData {
 
 describe('PatientsPage', () => {
   beforeEach(() => {
+    search.showList = false;
     vi.mocked(redirect).mockImplementation((): never => {
       throw new Error('NEXT_REDIRECT');
     });
@@ -83,6 +90,20 @@ describe('PatientsPage', () => {
     render(await PatientsPage({ searchParams: Promise.resolve({}) }));
     const main = screen.getByRole('main');
     expect(main).toHaveAttribute('id', 'main-content');
+  });
+
+  // SearchPatients is remounted on every page render, and a region inserted
+  // along with its text announces nothing.
+  it('announces the list loading in a status region outside the search box', async () => {
+    mockGetSession.mockResolvedValue(session());
+    mockFindPatientsByScope.mockReturnValue(new Promise(() => {}));
+    search.showList = true;
+    const page = await PatientsPage({ searchParams: Promise.resolve({ page: '2' }) });
+    await act(() => Promise.resolve(render(page)));
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Loading patients');
+    expect(screen.getByTestId('search-patients')).not.toContainElement(status);
   });
 
   it('keeps the add action in the toolbar across search states', async () => {
@@ -161,6 +182,19 @@ describe('PatientsTable', () => {
     render(await PatientsTable({ userId: 'u', page: 2 }));
     expect(screen.getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/dashboard/patients?page=1');
     expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/dashboard/patients?page=3');
+  });
+
+  // aria-disabled on a link leaves it focusable, and Enter follows its href.
+  it.each([
+    [1, 'Previous'],
+    [3, 'Next'],
+  ])('on page %i of 3 shows %s as disabled text, not a link', async (page, name) => {
+    mockFindPatientsByScope.mockResolvedValueOnce({ patients: [createMockPatient()], total: 125 });
+    render(await PatientsTable({ userId: 'u', page }));
+    expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+    const text = screen.getByText(name);
+    expect(text).toHaveAttribute('aria-disabled', 'true');
+    expect(text.closest('a, button, [tabindex]:not(main)')).toBeNull();
   });
 
   it('renders PatientRow for each patient', async () => {

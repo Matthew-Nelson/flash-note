@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { archiveNoteAction } from '@/actions/notes';
-import { Alert, Button, ConfirmDialog } from '@/components/ui';
+import { Button, ConfirmDialog } from '@/components/ui';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import type { ClinicalNoteWithPatient, NoteVersionWithSection } from '@/lib/types';
 
@@ -62,6 +62,7 @@ export function ClientNoteDetail({ note, versions }: ClientNoteDetailProps) {
   }
 
   function handleArchiveConfirm() {
+    setArchiveError(null);
     startTransition(async () => {
       const result = await archiveNoteAction(note.id);
       if (result.success) {
@@ -90,12 +91,6 @@ export function ClientNoteDetail({ note, versions }: ClientNoteDetailProps) {
 
       {note.visitDate && (
         <p className="mb-4 text-fn-base text-fn-text-secondary">Visit {formatCalendarDate(note.visitDate)}</p>
-      )}
-
-      {archiveError && (
-        <Alert variant="error" className="mb-4">
-          {mapNoteError(archiveError)}
-        </Alert>
       )}
 
       {/* Saving requires shorthand, but the column only forbids NULL. */}
@@ -134,8 +129,12 @@ export function ClientNoteDetail({ note, versions }: ClientNoteDetailProps) {
         cancelLabel="Cancel"
         confirmVariant="destructive"
         onConfirm={handleArchiveConfirm}
-        onCancel={() => setArchiveOpen(false)}
+        onCancel={() => {
+          setArchiveOpen(false);
+          setArchiveError(null);
+        }}
         loading={isPending}
+        errorMessage={archiveError ? mapNoteError(archiveError) : null}
       />
     </div>
   );

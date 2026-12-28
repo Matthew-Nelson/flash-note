@@ -1,3 +1,5 @@
+import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
+
 /**
  * Curated client-facing strings for patient Server Action error codes.
  *
@@ -12,6 +14,7 @@
 export const PATIENT_ERROR_MESSAGES: Record<string, string> = {
   unauthenticated: 'Please sign in to continue.',
   session_expired: 'Your session has expired. Please sign in again.',
+  email_not_verified: 'Please verify your email to continue.',
   fictional_only_unconfirmed:
     'Please confirm that you’ll use fictional patients first. Open the dashboard in a new tab to do that, then try again here.',
   validation_error: 'Please check the highlighted fields and try again.',
@@ -20,6 +23,7 @@ export const PATIENT_ERROR_MESSAGES: Record<string, string> = {
   archive_failed: "We couldn't archive this patient. Please try again.",
   context_save_failed: "We couldn't save the patient context. Please try again.",
   rate_limit_exceeded: 'Too many requests. Please wait a moment and try again.',
+  service_unavailable: SERVICE_UNAVAILABLE_MESSAGE,
   internal_error: 'Something went wrong. Please try again.',
 };
 

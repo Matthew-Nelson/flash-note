@@ -1,3 +1,5 @@
+import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
+
 /**
  * Curated client-facing strings for note Server Action error codes.
  *
@@ -18,13 +20,14 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
   session_expired: 'Your session has expired. Please sign in again.',
   fictional_only_unconfirmed:
     'Please confirm that you’ll use fictional patients first. Open the dashboard in a new tab to do that, then try again here.',
-  email_not_verified: 'Please verify your email before generating notes.',
+  email_not_verified: 'Please verify your email to continue.',
   validation_error: 'Please check the highlighted fields and try again.',
   subscription_required: 'An active subscription is required to generate notes.',
   trial_expired: 'Your free trial has ended. Please subscribe to continue.',
   clinic_subscription_expired:
     "Your clinic's subscription has expired. Please contact your administrator.",
   rate_limit_exceeded: 'Too many requests. Please wait a moment and try again.',
+  service_unavailable: SERVICE_UNAVAILABLE_MESSAGE,
 
   // Plan 04-03 additions
   note_not_found:

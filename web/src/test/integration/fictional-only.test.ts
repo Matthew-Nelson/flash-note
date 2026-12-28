@@ -4,7 +4,7 @@
  * and email are faked.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TestDbHandle } from '@/test/db-harness';
+import { withFailingInsert, type TestDbHandle } from '@/test/db-harness';
 import { toFormData } from '@/test/form-data';
 import { FICTIONAL_ONLY } from '@/lib/pilot';
 
@@ -89,19 +89,6 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('fictional-only confirmation wit
     return id;
   }
 
-  /** Make inserts matching a condition fail for the duration of a callback. */
-  async function withFailingInsert(table: string, condition: string, run: () => Promise<void>) {
-    await database.pool.query(
-      `CREATE FUNCTION reject_insert() RETURNS trigger AS $$
-       BEGIN RAISE EXCEPTION 'forced failure'; END; $$ LANGUAGE plpgsql;
-       CREATE TRIGGER reject_insert BEFORE INSERT ON ${table}
-       FOR EACH ROW WHEN (${condition}) EXECUTE FUNCTION reject_insert()`,
-    );
-    try { await run(); } finally {
-      await database.pool.query('DROP FUNCTION reject_insert() CASCADE');
-    }
-  }
-
   it.each(['pt', 'recruiter'] as const)('refuses a %s signup without the confirmation and keeps the invite usable', async (role) => {
     const email = `refused-${role}@example.test`;
     const { inviteCode, result } = await signUp(email, role, { acceptedLegalTerms: 'true' });
@@ -127,7 +114,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('fictional-only confirmation wit
     const email = 'rolled-back@example.test';
     const inviteCode = await pilot.issuePilotInvite(operatorId, email, 'pt');
     const form = toFormData({ email, password, confirmPassword: password, inviteCode, fictionalOnly: 'true' });
-    await withFailingInsert('legal_acceptances', "NEW.document_type = 'fictional_only'", async () => {
+    await withFailingInsert(database.pool, 'legal_acceptances', "NEW.document_type = 'fictional_only'", async () => {
       await expect(auth.registerAction(form)).rejects.toMatchObject({ code: 'P0001' });
     });
     expect(await count('users WHERE email = $1', [email])).toBe(0);
@@ -157,7 +144,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('fictional-only confirmation wit
 
     // A failed audit write must leave the account blocked (Rule 9).
     const confirm = () => auth.confirmFictionalOnlyAction(toFormData({ fictionalOnly: 'true' }));
-    await withFailingInsert('audit_logs', "NEW.action = 'LEGAL_CONSENT_ACCEPTED'", async () => {
+    await withFailingInsert(database.pool, 'audit_logs', "NEW.action = 'LEGAL_CONSENT_ACCEPTED'", async () => {
       expect(await confirm()).toEqual({ success: false, error: 'internal_error' });
     });
     expect(await session.getSession()).toMatchObject({ mustConfirmFictionalOnly: true });

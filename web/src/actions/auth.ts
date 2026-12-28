@@ -14,7 +14,7 @@ import {
   validateResetTokenSchema,
   validateInviteCodeSchema,
 } from '@/lib/schemas/auth';
-import { getSession } from '@/server/lib/get-session';
+import { refuseOverLimit, requireSession } from '@/server/lib/action-guard';
 import { getRequestContext } from '@/server/lib/request-context';
 import { ipNetwork } from '@/server/lib/request-utils';
 import { setSessionCookie, clearSessionCookie } from '@/server/lib/session-cookie';
@@ -164,11 +164,12 @@ export async function registerAction(formData: FormData): Promise<ActionResult<{
 
 /** For pilot accounts created before signup asked for this confirmation. */
 export async function confirmFictionalOnlyAction(formData: FormData): Promise<ActionResult> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
+  const auth = await requireSession();
+  if (!auth.success) return auth;
+  const session = auth.data;
 
-  const rl = await checkRateLimit(apiRateLimit, `confirm-fictional-only:${session.userId}`);
-  if (!rl.success) return { success: false, error: 'rate_limit_exceeded' };
+  const refusal = await refuseOverLimit(apiRateLimit, `confirm-fictional-only:${session.userId}`);
+  if (refusal) return refusal;
 
   const parsed = confirmFictionalOnlySchema.safeParse({ fictionalOnly: formData.get('fictionalOnly') === 'true' });
   if (!parsed.success) return { success: false, error: 'validation_error' };
@@ -185,10 +186,11 @@ export async function confirmFictionalOnlyAction(formData: FormData): Promise<Ac
 }
 
 export async function logoutAction(): Promise<void> {
-  const session = await getSession();
+  const auth = await requireSession();
   const context = await getRequestContext();
 
-  if (session) {
+  if (auth.success) {
+    const session = auth.data;
     // Delete current session only (not all sessions)
     let sessionDeleted = false;
     try {
@@ -207,6 +209,9 @@ export async function logoutAction(): Promise<void> {
       ipAddress: context.ipAddress,
       userAgent: context.userAgent,
     });
+  } else if (auth.error === 'service_unavailable') {
+    // No user ID to put in an audit row, so this log is the only record that the session row remains
+    logger.error({ source: 'action_logout', errorType: 'session_lookup_failed', audit: true }, 'Signed out without deleting the session: its lookup failed');
   }
 
   await clearSessionCookie();
@@ -274,7 +279,14 @@ export async function resetPasswordAction(formData: FormData): Promise<ActionRes
     return rateLimitRefusal(rl);
   }
 
-  const result = await completePasswordReset(token, password, context);
+  let result: Awaited<ReturnType<typeof completePasswordReset>>;
+  try {
+    result = await completePasswordReset(token, password, context);
+  } catch (error) {
+    // A failure here says nothing about the link, so it must not be reported as expired.
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_reset_password', errorType: 'password_reset_failed', audit: true }, 'Password reset failed');
+    return { success: false, error: 'service_unavailable' };
+  }
   if (!result.success) {
     // Audit with appropriate action based on error type (fire-and-forget)
     const isTokenError = result.error === 'invalid_token';
@@ -308,7 +320,14 @@ export async function verifyEmailAction(formData: FormData): Promise<ActionResul
     return rateLimitRefusal(rl);
   }
 
-  const userId = await verifyEmail(token);
+  let userId: string | null;
+  try {
+    userId = await verifyEmail(token, context);
+  } catch (error) {
+    // A failure here says nothing about the link, so it must not be reported as expired.
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_verify_email', errorType: 'email_verification_failed', audit: true }, 'Email verification failed');
+    return { success: false, error: 'service_unavailable' };
+  }
 
   if (!userId) {
     // Token invalid — check if user is already verified (idempotent handling)
@@ -333,15 +352,6 @@ export async function verifyEmailAction(formData: FormData): Promise<ActionResul
 
     return { success: false, error: 'invalid_token' };
   }
-
-  // Audit (fire-and-forget)
-  await auditService.log({
-    userId,
-    action: AuditAction.EMAIL_VERIFICATION_SUCCESS,
-    status: 'SUCCESS',
-    ipAddress: context.ipAddress,
-    userAgent: context.userAgent,
-  });
 
   return { success: true, data: {} };
 }

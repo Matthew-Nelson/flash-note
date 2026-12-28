@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Alert } from '@/components/ui';
 import { createCheckoutAction } from '@/actions/billing';
+import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
 import { isAllowedRedirectUrl } from '@/lib/utils/redirect-validation';
 
 function CheckIcon() {
@@ -94,6 +95,9 @@ export function CheckoutButtons({
         case 'invalid_price_id':
           setError('Pricing is not configured. Please contact support.');
           break;
+        case 'service_unavailable':
+          setError(SERVICE_UNAVAILABLE_MESSAGE);
+          break;
         default:
           setError('Failed to start checkout. Please try again.');
       }
@@ -156,10 +160,6 @@ export function CheckoutButtons({
             <li className="flex items-center gap-3 text-fn-text-secondary">
               <CheckIcon />
               All note types (daily, eval, progress, discharge)
-            </li>
-            <li className="flex items-center gap-3 text-fn-text-secondary">
-              <CheckIcon />
-              HIPAA-compliant
             </li>
             <li className="flex items-center gap-3 text-fn-text-secondary">
               <CheckIcon />

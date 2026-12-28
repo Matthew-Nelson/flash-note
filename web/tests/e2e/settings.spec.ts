@@ -19,19 +19,15 @@ test.describe('Settings Page', () => {
     await expect(page).toHaveURL('/dashboard');
   });
 
-  test('clicking delete shows confirmation with the support contact', async ({ page }) => {
-    await page.getByRole('button', { name: 'Delete Account' }).click();
+  test('account deletion is a support email request, with no delete button', async ({ page }) => {
+    const main = page.getByRole('main');
 
-    await expect(page.getByText('Are you sure you want to delete your account?')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'support@flashnote.co' })).toBeVisible();
-  });
-
-  test('cancel hides the delete confirmation', async ({ page }) => {
-    await page.getByRole('button', { name: 'Delete Account' }).click();
-    await expect(page.getByText('Are you sure you want to delete your account?')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByText('Are you sure you want to delete your account?')).toHaveCount(0);
+    await expect(main.getByText('To ask us to delete your account, email support@flashnote.co.')).toBeVisible();
+    await expect(main.getByRole('link', { name: 'support@flashnote.co' })).toHaveAttribute(
+      'href',
+      'mailto:support@flashnote.co',
+    );
+    await expect(main.getByRole('button', { name: 'Delete Account' })).toHaveCount(0);
   });
 });
 

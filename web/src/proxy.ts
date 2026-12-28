@@ -1,14 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { SessionEndReason } from '@/lib/types';
-
-// ReadonlySet<string> so .has() accepts untrusted strings from URL params;
-// satisfies ensures only valid SessionEndReason values are in the set.
-const VALID_SESSION_END_REASONS: ReadonlySet<string> = new Set([
-  'session_invalidated',
-  'session_expired',
-  'session_limit',
-  'session_revoked',
-] satisfies readonly SessionEndReason[]);
+import { isSessionEndReason } from '@/lib/session-end';
 
 const LIST_PATHS: ReadonlySet<string> = new Set(['/dashboard/patients', '/dashboard/notes']);
 
@@ -69,23 +60,18 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
-  // Redirect authenticated users away from /login and /signup — UNLESS the request
-  // carries a valid session-end reason (e.g., ?reason=session_expired). That means the
-  // dashboard layout detected an invalid session and redirected here. In that case
-  // the cookie is stale: clear it and let the user through to the login page.
-  // Only known SessionEndReason values are trusted — arbitrary query params are ignored
-  // to prevent crafted URLs from clearing valid session cookies.
+  // Redirect authenticated users away from /login and /signup. A known session-end
+  // reason on /login (e.g., ?reason=session_expired) usually means the dashboard
+  // rejected the session and redirected here, so the cookie is stale and /dashboard
+  // would only send the user back. The reason alone doesn't show that the session has
+  // ended, so that route looks it up before it clears the cookie.
   if ((pathname === '/login' || pathname === '/signup') && hasSession) {
     const reason = request.nextUrl.searchParams.get('reason');
-    if (reason && VALID_SESSION_END_REASONS.has(reason)) {
-      const response = NextResponse.next({
-        request: { headers: requestHeaders },
-      });
-      response.cookies.delete('session_id');
-      response.headers.set(cspHeaderName, cspHeader);
-      return response;
-    }
-    const response = NextResponse.redirect(new URL('/dashboard', request.url));
+    const target =
+      pathname === '/login' && isSessionEndReason(reason)
+        ? `/api/session-end?reason=${reason}`
+        : '/dashboard';
+    const response = NextResponse.redirect(new URL(target, request.url));
     response.headers.set(cspHeaderName, cspHeader);
     return response;
   }

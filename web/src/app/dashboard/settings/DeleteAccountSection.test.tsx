@@ -1,74 +1,28 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { DeleteAccountSection } from './DeleteAccountSection';
 
-// Mock UI components
-vi.mock('@/components/ui', () => ({
-  Button: ({
-    children,
-    onClick,
-    ...props
-  }: {
-    children: React.ReactNode;
-    onClick?: () => void;
-    variant?: string;
-    size?: string;
-    className?: string;
-  }) => (
-    <button onClick={onClick} {...props}>
-      {children}
-    </button>
-  ),
-}));
-
 describe('DeleteAccountSection', () => {
-  it('renders initial state with warning and delete button', () => {
-    render(<DeleteAccountSection />);
+  it('says how to ask for deletion without promising that everything is deleted', () => {
+    const { container } = render(<DeleteAccountSection />);
 
-    expect(screen.getByText(/Once you delete your account/)).toBeInTheDocument();
-    expect(screen.getByText('Delete Account')).toBeInTheDocument();
-  });
-
-  it('shows confirmation panel on delete button click', async () => {
-    const user = userEvent.setup();
-    render(<DeleteAccountSection />);
-
-    await user.click(screen.getByText('Delete Account'));
-
-    expect(
-      screen.getByText('Are you sure you want to delete your account?')
-    ).toBeInTheDocument();
-    expect(screen.getByText('Contact Support')).toBeInTheDocument();
-    expect(screen.getByText('Cancel')).toBeInTheDocument();
-  });
-
-  it('returns to initial state on cancel', async () => {
-    const user = userEvent.setup();
-    render(<DeleteAccountSection />);
-
-    await user.click(screen.getByText('Delete Account'));
-    expect(
-      screen.getByText('Are you sure you want to delete your account?')
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByText('Cancel'));
-    expect(screen.getByText(/Once you delete your account/)).toBeInTheDocument();
-    expect(
-      screen.queryByText('Are you sure you want to delete your account?')
-    ).not.toBeInTheDocument();
-  });
-
-  it('has correct mailto link for support', async () => {
-    const user = userEvent.setup();
-    render(<DeleteAccountSection />);
-
-    await user.click(screen.getByText('Delete Account'));
-
-    const contactLink = screen.getByText('Contact Support');
-    expect(contactLink.closest('a')).toHaveAttribute(
-      'href',
-      'mailto:support@flashnote.co?subject=Account%20Deletion%20Request'
+    expect(container.textContent).toBe(
+      'To ask us to delete your account, email support@flashnote.co. Some records, such as note history and activity logs, may be kept.'
     );
+  });
+
+  it('links the support address as an email link', () => {
+    render(<DeleteAccountSection />);
+
+    expect(screen.getByRole('link', { name: 'support@flashnote.co' })).toHaveAttribute(
+      'href',
+      'mailto:support@flashnote.co'
+    );
+  });
+
+  it('offers no button, because the app cannot delete an account', () => {
+    render(<DeleteAccountSection />);
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

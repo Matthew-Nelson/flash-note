@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { db, getPoolClient } from '@/server/db';
+import { withTransaction } from '@/server/db/transaction';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
 
@@ -16,9 +17,20 @@ export class PilotGenerationControlMissing extends Error {
   }
 }
 
-export async function reservePilotAttempt(userId: string): Promise<void> {
+export class PilotReservationExpired extends Error {
+  constructor() {
+    super('Pilot reservation came too late to be used');
+  }
+}
+
+export async function reservePilotAttempt(userId: string, latestStartMs = Infinity): Promise<void> {
+  // An attempt counted after this could not be used for a model call.
+  const assertStillUseful = () => {
+    if (Date.now() > latestStartMs) throw new PilotReservationExpired();
+  };
   const client = await getPoolClient();
   try {
+    // withTransaction takes the database's default isolation level, and this depends on this one.
     await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
     // Serialize reservations and operator changes. The next statement sees the
     // attempts committed by any reservation that held this lock before us.
@@ -47,6 +59,8 @@ export async function reservePilotAttempt(userId: string): Promise<void> {
       [control.cycle, userId, grant.tester_role === 'pt' ? 50 : 5],
     );
     if (result.rowCount !== 1) throw new PilotGenerationDenied('pilot_generation_limit');
+    // Checked only here, so that a denial is still reported as one however late.
+    assertStillUseful();
     await client.query('COMMIT');
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
@@ -67,9 +81,7 @@ export async function getPilotGenerationStatus() {
 }
 
 export async function updatePilotGeneration(operatorId: string, action: 'pause' | 'resume' | 'reset'): Promise<void> {
-  const client = await getPoolClient();
-  try {
-    await client.query('BEGIN');
+  await withTransaction(async (client) => {
     const { rows: [control] } = await client.query<{ cycle: number; paused: boolean }>(
       `UPDATE pilot_generation_control
        SET cycle = cycle + CASE WHEN $1 = 'reset' THEN 1 ELSE 0 END,
@@ -84,11 +96,5 @@ export async function updatePilotGeneration(operatorId: string, action: 'pause' 
       status: 'SUCCESS',
       metadata: { operation: action, ...control },
     });
-    await client.query('COMMIT');
-  } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }

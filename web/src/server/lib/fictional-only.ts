@@ -6,8 +6,8 @@ import { AuditAction } from '@/server/types';
 import type { SessionData } from '@/server/types';
 
 /**
- * For actions that create or change patients and notes. The dashboard layout
- * already redirects these testers, but an action can be called without it.
+ * One of the checks in `guardAction`. The dashboard layout already redirects
+ * these testers, but an action can be called without it.
  */
 export async function isFictionalOnlyUnconfirmed(session: SessionData, resource: string): Promise<boolean> {
   if (!session.mustConfirmFictionalOnly) return false;

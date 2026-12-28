@@ -1,6 +1,7 @@
 'use client';
 
 import { formatCalendarDate } from '@/lib/utils/calendar-date';
+import { findUnitNumbers } from '@/lib/utils/unit-numbers';
 import { useState, useRef, useEffect } from 'react';
 import type { GenerateNoteResponse } from '@/actions/notes';
 import { Button } from '@/components/ui';
@@ -472,14 +473,6 @@ function GoalsSection({ goals }: { goals: GoalsData }) {
   );
 }
 
-/** Whether a flagged number is still written in the section, and not as the end of a longer one. */
-function containsNumber(content: string, text: string): boolean {
-  for (let i = content.indexOf(text); i !== -1; i = content.indexOf(text, i + 1)) {
-    if (!/\d\.?$/.test(content.slice(0, i))) return true;
-  }
-  return false;
-}
-
 function buildFullNoteText(
   sections: NoteSectionData[],
   edits: Partial<Record<string, string>> = {},
@@ -537,13 +530,15 @@ export function GeneratedNote({
 
   // A warning goes once the clinician saves the section without that number.
   // Edits still being typed don't count, so the list holds still until then.
-  const openIssues = note.hallucinationIssues.filter((issue) =>
-    note.content.some(
-      (s) =>
-        s.title === issue.sectionTitle &&
-        containsNumber(getDisplayContent(s.sectionId, s.content), issue.text),
-    ),
-  );
+  // Each warning takes the section's first spelling of its number, so one
+  // rewritten from "115°" to "115 degrees" is neither dropped nor listed twice.
+  const openIssues = note.hallucinationIssues.flatMap((issue) => {
+    const found = note.content
+      .filter((s) => s.title === issue.sectionTitle)
+      .flatMap((s) => findUnitNumbers(getDisplayContent(s.sectionId, s.content), issue.kind))
+      .find((n) => n.value === issue.value);
+    return found ? [{ ...issue, text: found.text }] : [];
+  });
 
   const hasSuggestions =
     (note.alerts && note.alerts.length > 0) ||

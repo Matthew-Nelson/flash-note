@@ -34,6 +34,8 @@ const FAST_RETRY_CONFIG: LLMRetryConfig = {
   maxRetries: 1,
   baseDelayMs: 5,
   maxDelayMs: 10,
+  totalBudgetMs: 60_000,
+  minAttemptMs: 10_000,
   retryableErrors: ['rate_limited', 'overloaded', 'network_error', 'timeout', 'provider_error'] as const,
 };
 

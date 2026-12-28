@@ -51,6 +51,24 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/actions/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          {
+            regex: '(^|/)server/db(/(index(\\.[jt]s)?)?)?$',
+            message: 'Actions call a service or the DAL. Run transactions in a service with withTransaction.',
+          },
+          {
+            regex: '(^|/)server/db/transaction(\\.[jt]s)?$',
+            importNames: ['withTransaction'],
+            message: 'Run transactions in a service. Actions only map a TransactionAbort to its code.',
+          },
+        ],
+      }],
+    },
+  },
+  {
     files: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts', '**/*.spec.tsx', 'src/test/**/*.ts'],
     rules: {
       '@typescript-eslint/unbound-method': 'off',

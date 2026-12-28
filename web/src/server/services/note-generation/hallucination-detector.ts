@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { HallucinationIssue, HallucinationKind } from '@/lib/types';
+import { findUnitNumbers } from '@/lib/utils/unit-numbers';
 
 /**
  * Post-generation hallucination detector (PROMPT-02).
@@ -13,22 +14,6 @@ import type { HallucinationIssue, HallucinationKind } from '@/lib/types';
  *
  * See §7.2 of https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/.planning/phases/04-phi-storage/04-RESEARCH.md
  */
-
-// Each pattern captures the whole number in group 1, decimals included, so
-// "12.5°" is read as 12.5 and not as 5.
-
-// Matches "120°", "12.5°", "110 deg", "45-degree".
-const ROM_PATTERN = /(\d+(?:\.\d+)?)[\s-]*(?:°|(?:deg|degrees?)\b)/gi;
-
-// Matches "4/5", "3+/5", "5-/5"; group 1 is the grade. The lookahead skips
-// dates such as "3/5/2026".
-const MMT_PATTERN = /\b([0-5](?:\.\d+)?[+-]?)\s*\/\s*5\b(?!\/\d{2})/g;
-
-// Matches "15 min", "30 mins", "45-minute".
-const BILLING_MIN_PATTERN = /(\d+(?:\.\d+)?)[\s-]*(?:mins?|minutes?)\b/gi;
-
-// Matches "75%", "100 %".
-const PERCENT_PATTERN = /(\d+(?:\.\d+)?)\s*%/g;
 
 /**
  * Extract every numeric token (and MMT-style grades like "4+/5") from the
@@ -61,26 +46,14 @@ export function extractAllNumbers(text: string): Set<string> {
   return allowed;
 }
 
-function scanForPattern(
+function scanForKind(
   section: { title: string; content: string },
-  pattern: RegExp,
   kind: HallucinationKind,
   allowed: Set<string>,
 ): HallucinationIssue[] {
-  const issues: HallucinationIssue[] = [];
-  // Create a fresh copy so we don't share lastIndex state with the caller.
-  const re = new RegExp(pattern.source, pattern.flags);
-  for (const match of section.content.matchAll(re)) {
-    const value = match[1];
-    if (allowed.has(value)) continue;
-    issues.push({
-      kind,
-      value,
-      text: match[0],
-      sectionTitle: section.title,
-    });
-  }
-  return issues;
+  return findUnitNumbers(section.content, kind)
+    .filter(({ value }) => !allowed.has(value))
+    .map(({ value, text }) => ({ kind, value, text, sectionTitle: section.title }));
 }
 
 /**
@@ -97,9 +70,9 @@ export function detectHallucinations(
   const allowed = extractAllNumbers(input);
 
   return sections.flatMap((section) => [
-    ...scanForPattern(section, ROM_PATTERN, 'rom_degrees', allowed),
-    ...scanForPattern(section, MMT_PATTERN, 'mmt_grade', allowed),
-    ...scanForPattern(section, BILLING_MIN_PATTERN, 'billing_minutes', allowed),
-    ...scanForPattern(section, PERCENT_PATTERN, 'goal_percent', allowed),
+    ...scanForKind(section, 'rom_degrees', allowed),
+    ...scanForKind(section, 'mmt_grade', allowed),
+    ...scanForKind(section, 'billing_minutes', allowed),
+    ...scanForKind(section, 'goal_percent', allowed),
   ]);
 }

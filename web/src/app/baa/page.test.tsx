@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import BaaPage from './page';
+import BaaPage, { metadata } from './page';
 
 const mockConfig = vi.hoisted(() => ({ PILOT_MODE: false }));
 vi.mock('@/server/db/config', () => ({ config: mockConfig }));
@@ -50,6 +50,12 @@ describe('BaaPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: /business associate agreement/i })
     ).toBeInTheDocument();
+  });
+
+  it('describes the agreement as an unavailable draft', () => {
+    expect(metadata.description).toBe(
+      'FlashNote Business Associate Agreement. Draft, not yet available.'
+    );
   });
 
   it('has main#main-content', () => {

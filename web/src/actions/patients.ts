@@ -3,13 +3,7 @@
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
 
-import {
-  createPatient,
-  findPatientById,
-  findPatientsByScope,
-  updatePatient,
-  archivePatient,
-} from '@/server/dal';
+import { findPatientById, findPatientsByScope } from '@/server/dal';
 import {
   createPatientSchema,
   updatePatientSchema,
@@ -19,15 +13,18 @@ import {
 import { listSearchSchema } from '@/lib/schemas/list-params';
 import { LIST_PAGE_SIZE } from '@/lib/search-limits';
 import { toPatientListItem } from '@/lib/utils/list-items';
-import { isFictionalOnlyUnconfirmed } from '@/server/lib/fictional-only';
-import { getSession } from '@/server/lib/get-session';
-import { apiRateLimit, checkRateLimit } from '@/server/lib/rate-limit';
+import { guardAction } from '@/server/lib/action-guard';
 import { getRequestContext } from '@/server/lib/request-context';
 import { auditService } from '@/server/services/audit';
+import {
+  archivePatientRecord,
+  createPatientRecord,
+  updatePatientRecord,
+} from '@/server/services/patients';
 import { AuditAction } from '@/server/types';
 import { logger } from '@/server/lib/logger';
 import { sanitizeFieldErrors } from '@/server/lib/validation';
-import { getPoolClient } from '@/server/db';
+import { TransactionAbort } from '@/server/db/transaction';
 import type { ActionResult } from '@/lib/types/actions';
 import type { ListSearchPage, NotePatient, Patient, PatientListItem, PatientMatch } from '@/lib/types';
 
@@ -72,33 +69,12 @@ function normalizeFormData(
   return cleaned;
 }
 
-/**
- * Release a pool client defensively — swallow the (rare) double-release error
- * so callers' primary errors still surface.
- */
-function safeRelease(client: Awaited<ReturnType<typeof getPoolClient>>): void {
-  try {
-    client.release();
-  } catch {
-    // Ignore release errors — the primary error path takes precedence.
-  }
-}
-
-/**
- * M-6: Create a patient inside a PoolClient transaction. The DAL insert and the
- * `PATIENT_CREATED` audit insert commit together (Rule 9) so audit trail is
- * never out-of-sync with patient state.
- */
 export async function createPatientAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const parsed = createPatientSchema.safeParse(normalizeFormData(formData, 'drop'));
   if (!parsed.success) {
@@ -113,38 +89,18 @@ export async function createPatientAction(
   }
 
   const ctx = await getRequestContext();
-  const client = await getPoolClient();
   try {
-    await client.query('BEGIN');
-    const patient = await createPatient(
-      { userId: session.userId, organizationId: session.organizationId },
-      {
-        firstName: parsed.data.firstName,
-        lastName: parsed.data.lastName,
-        dateOfBirth: parsed.data.dateOfBirth ?? null,
-        pronoun: parsed.data.pronoun ?? null,
-        phone: parsed.data.phone ?? null,
-        email: parsed.data.email ?? null,
-        context: parsed.data.context ?? null,
-      },
-      client,
-    );
-    await auditService.logWithClient(client, {
-      userId: session.userId,
-      action: AuditAction.PATIENT_CREATED,
-      status: 'SUCCESS',
-      metadata: { patientId: patient.id },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
+    const patient = await createPatientRecord(session, ctx, {
+      firstName: parsed.data.firstName,
+      lastName: parsed.data.lastName,
+      dateOfBirth: parsed.data.dateOfBirth ?? null,
+      pronoun: parsed.data.pronoun ?? null,
+      phone: parsed.data.phone ?? null,
+      email: parsed.data.email ?? null,
+      context: parsed.data.context ?? null,
     });
-    await client.query('COMMIT');
     return { success: true, data: { id: patient.id } };
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Connection may be unusable after the primary error — best-effort rollback.
-    }
     logger.error(
       {
         err: err instanceof Error ? err : new Error(String(err)),
@@ -155,27 +111,16 @@ export async function createPatientAction(
       'Create patient failed',
     );
     return { success: false, error: 'internal_error' };
-  } finally {
-    safeRelease(client);
   }
 }
 
-/**
- * M-6: Update a patient inside a PoolClient transaction. If the DAL returns
- * null (not found / archived / out-of-scope) we ROLLBACK and return a curated
- * 'patient_not_found' code so the audit entry isn't written on a no-op.
- */
 export async function updatePatientAction(
   patientId: string,
   formData: FormData,
 ): Promise<ActionResult<{ patient: Patient }>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const idParsed = patientIdSchema.safeParse(patientId);
   if (!idParsed.success) return { success: false, error: 'patient_not_found' };
@@ -193,37 +138,11 @@ export async function updatePatientAction(
   }
 
   const ctx = await getRequestContext();
-  const client = await getPoolClient();
   try {
-    await client.query('BEGIN');
-    const updated = await updatePatient(
-      { type: 'user', userId: session.userId },
-      idParsed.data,
-      parsed.data,
-      client,
-    );
-    if (!updated) {
-      await client.query('ROLLBACK');
-      return { success: false, error: 'patient_not_found' };
-    }
-    // Field names only — never values (Rule 7, PHI protection).
-    const fields = Object.keys(parsed.data);
-    await auditService.logWithClient(client, {
-      userId: session.userId,
-      action: AuditAction.PATIENT_UPDATED,
-      status: 'SUCCESS',
-      metadata: { patientId: updated.id, fields },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
-    });
-    await client.query('COMMIT');
-    return { success: true, data: { patient: updated } };
+    const patient = await updatePatientRecord(session, ctx, idParsed.data, parsed.data);
+    return { success: true, data: { patient } };
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Best-effort rollback.
-    }
+    if (err instanceof TransactionAbort) return { success: false, error: err.code };
     logger.error(
       {
         err: err instanceof Error ? err : new Error(String(err)),
@@ -234,16 +153,10 @@ export async function updatePatientAction(
       'Update patient failed',
     );
     return { success: false, error: 'internal_error' };
-  } finally {
-    safeRelease(client);
   }
 }
 
 /**
- * M-6: Archive a patient inside a PoolClient transaction. ROLLBACK when the
- * DAL returns false (row was already archived, or out-of-scope) so we don't
- * emit a PATIENT_ARCHIVED audit for a no-op.
- *
  * On success the action calls `redirect('/dashboard/patients')` which throws a
  * NEXT_REDIRECT error that Next.js catches upstream and returns to the client
  * as a server-side navigation directive. Client code that awaits this action
@@ -257,47 +170,18 @@ export async function updatePatientAction(
 export async function archivePatientAction(
   patientId: string,
 ): Promise<ActionResult<void>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const idParsed = patientIdSchema.safeParse(patientId);
   if (!idParsed.success) return { success: false, error: 'patient_not_found' };
 
   const ctx = await getRequestContext();
-  const client = await getPoolClient();
-  let committed = false;
   try {
-    await client.query('BEGIN');
-    const archived = await archivePatient(
-      { type: 'user', userId: session.userId },
-      idParsed.data,
-      client,
-    );
-    if (!archived) {
-      await client.query('ROLLBACK');
-      return { success: false, error: 'archive_failed' };
-    }
-    await auditService.logWithClient(client, {
-      userId: session.userId,
-      action: AuditAction.PATIENT_ARCHIVED,
-      status: 'SUCCESS',
-      metadata: { patientId: idParsed.data },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
-    });
-    await client.query('COMMIT');
-    committed = true;
+    await archivePatientRecord(session, ctx, idParsed.data);
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Best-effort rollback.
-    }
+    if (err instanceof TransactionAbort) return { success: false, error: err.code };
     logger.error(
       {
         err: err instanceof Error ? err : new Error(String(err)),
@@ -308,36 +192,18 @@ export async function archivePatientAction(
       'Archive patient failed',
     );
     return { success: false, error: 'internal_error' };
-  } finally {
-    safeRelease(client);
   }
 
-  // Server-side redirect AFTER the transaction commits and client is released.
-  // `redirect()` throws a NEXT_REDIRECT error that Next.js handles — control
-  // does not return here on success. Only reached if `committed === true`.
-  if (committed) {
-    redirect('/dashboard/patients');
-  }
-  // Unreachable, but satisfies TS return type.
-  return { success: true };
+  redirect('/dashboard/patients');
 }
 
-/**
- * M-6: Save the per-patient persistent context. Transaction wraps the DAL
- * update and the PATIENT_UPDATED audit entry (metadata.fields = ['context'])
- * so audit trail always matches column state.
- */
 export async function updatePatientContextAction(
   patientId: string,
   context: string | null,
 ): Promise<ActionResult<{ patient: Patient }>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
-  if (!session.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
-
-  const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const session = guard.data;
 
   const idParsed = patientIdSchema.safeParse(patientId);
   if (!idParsed.success) return { success: false, error: 'patient_not_found' };
@@ -355,35 +221,13 @@ export async function updatePatientContextAction(
   }
 
   const ctx = await getRequestContext();
-  const client = await getPoolClient();
   try {
-    await client.query('BEGIN');
-    const updated = await updatePatient(
-      { type: 'user', userId: session.userId },
-      idParsed.data,
-      { context: parsed.data.context },
-      client,
-    );
-    if (!updated) {
-      await client.query('ROLLBACK');
-      return { success: false, error: 'context_save_failed' };
-    }
-    await auditService.logWithClient(client, {
-      userId: session.userId,
-      action: AuditAction.PATIENT_UPDATED,
-      status: 'SUCCESS',
-      metadata: { patientId: updated.id, fields: ['context'] },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
+    const patient = await updatePatientRecord(session, ctx, idParsed.data, {
+      context: parsed.data.context,
     });
-    await client.query('COMMIT');
-    return { success: true, data: { patient: updated } };
+    return { success: true, data: { patient } };
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Best-effort rollback.
-    }
+    if (err instanceof TransactionAbort) return { success: false, error: 'context_save_failed' };
     logger.error(
       {
         err: err instanceof Error ? err : new Error(String(err)),
@@ -394,8 +238,6 @@ export async function updatePatientContextAction(
       'Update patient context failed',
     );
     return { success: false, error: 'context_save_failed' };
-  } finally {
-    safeRelease(client);
   }
 }
 
@@ -404,21 +246,12 @@ export type UpdatePatientContextInput = z.infer<
   typeof updatePatientContextSchema
 >;
 
-
-async function authorizePatientLookup() {
-  const session = await getSession();
-  if (!session?.emailVerified) return { error: 'unauthenticated' } as const;
-  const rate = await checkRateLimit(apiRateLimit, `patient:${session.userId}`);
-  if (!rate.success) return { error: 'rate_limit_exceeded' } as const;
-  return { userId: session.userId } as const;
-}
-
 export async function searchNotePatients(form: FormData): Promise<ActionResult<PatientMatch[]>> {
   const parsed = z.string().trim().min(2).max(100).safeParse(form instanceof FormData && form.get('query'));
   if (!parsed.success) return { success: false, error: 'validation_error' };
-  const auth = await authorizePatientLookup();
-  if (auth.error) return { success: false, error: auth.error };
-  const { userId } = auth;
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const { userId } = guard.data;
   const { patients } = await findPatientsByScope(
     { type: 'user', userId },
     { search: parsed.data, limit: 10 },
@@ -437,9 +270,9 @@ export async function searchNotePatients(form: FormData): Promise<ActionResult<P
 export async function loadNotePatient(form: FormData): Promise<ActionResult<NotePatient>> {
   const parsed = patientIdSchema.safeParse(form instanceof FormData && form.get('id'));
   if (!parsed.success) return { success: false, error: 'validation_error' };
-  const auth = await authorizePatientLookup();
-  if (auth.error) return { success: false, error: auth.error };
-  const { userId } = auth;
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'patient' });
+  if (!guard.success) return guard;
+  const { userId } = guard.data;
   const patient = await findPatientById({ type: 'user', userId }, parsed.data);
   const { ipAddress, userAgent } = await getRequestContext();
   await auditService.log({
@@ -458,14 +291,12 @@ export async function loadNotePatient(form: FormData): Promise<ActionResult<Note
 export async function searchPatientList(
   form: FormData,
 ): Promise<ActionResult<ListSearchPage<PatientListItem>>> {
+  // Its own bucket, so typing in the search box can't block saving a patient.
+  const guard = await guardAction({ resource: 'patient', rateLimitBucket: 'search-patients' });
+  if (!guard.success) return guard;
+  const session = guard.data;
   const parsed = listSearchSchema.safeParse(form instanceof FormData ? Object.fromEntries(form) : null);
   if (!parsed.success) return { success: false, error: 'validation_error' };
-  const session = await getSession();
-  if (!session?.emailVerified) return { success: false, error: 'unauthenticated' };
-  if (await isFictionalOnlyUnconfirmed(session, 'patient')) return { success: false, error: 'fictional_only_unconfirmed' };
-  // Its own bucket, so typing in the search box can't block saving a patient.
-  const rate = await checkRateLimit(apiRateLimit, `search-patients:${session.userId}`);
-  if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
 
   const { query, page } = parsed.data;
   try {

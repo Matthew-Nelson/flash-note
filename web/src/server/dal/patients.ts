@@ -3,6 +3,7 @@ import 'server-only';
 import type pg from 'pg';
 
 import { db } from '@/server/db';
+import { scopeWhereClause } from '@/server/dal/scope';
 import type { Patient, Pronoun, QueryScope } from '@/lib/types';
 import type { PatientRow } from '@/lib/types/database';
 
@@ -20,7 +21,7 @@ import type { PatientRow } from '@/lib/types/database';
  * before accessing `rows[0]`.
  *
  * M-6 (Plan 04-02): createPatient / updatePatient / archivePatient accept an
- * optional `client: pg.PoolClient` so Server Actions can share a single
+ * optional `client: pg.PoolClient` so services/patients.ts can share a single
  * transaction between the business write and `auditService.logWithClient` per
  * Rule 9. When `client` is omitted the function falls back to the shared pool.
  */
@@ -56,24 +57,6 @@ function rowToPatient(row: PatientRow): Patient {
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-  };
-}
-
-/**
- * Build a scope WHERE-clause fragment starting at the given parameter index.
- * Returns both the SQL snippet ("user_id = $N") and the params array that
- * populates it, so the caller can append further params without shifting indexes.
- */
-function scopeWhereClause(
-  scope: QueryScope,
-  startIdx: number
-): { sql: string; params: unknown[] } {
-  if (scope.type === 'user') {
-    return { sql: `user_id = $${startIdx}`, params: [scope.userId] };
-  }
-  return {
-    sql: `organization_id = $${startIdx}`,
-    params: [scope.organizationId],
   };
 }
 

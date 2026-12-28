@@ -4,6 +4,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 
 import { db } from '@/server/db';
+import { scopeWhereClause } from '@/server/dal/scope';
 import type {
   ClinicalNote,
   ClinicalNoteWithPatient,
@@ -19,9 +20,9 @@ import type {
 /**
  * Data Access Layer for clinical_notes table.
  *
- * Rule 5 boundary: every read/write is scope-filtered. Create and update
- * require a transactional PoolClient — they only ever run inside the
- * save-note / update-note transactions (Rule 1 + Rule 9).
+ * Rule 5 boundary: every read/write is scope-filtered. Create, update and
+ * archive require a transactional PoolClient — they only ever run inside the
+ * transactions in services/notes.ts (Rule 1 + Rule 9).
  *
  * Rule 3: clinical_notes.content is JSONB. pg returns it as `unknown`; the
  * row mapper Zod-parses it into NoteSection[] so any hand-written DB content
@@ -79,24 +80,6 @@ function rowToClinicalNoteWithPatient(
     ...rowToClinicalNote(row),
     patientFirstName: row.patient_first_name,
     patientLastName: row.patient_last_name,
-  };
-}
-
-function scopeWhereClause(
-  scope: QueryScope,
-  startIdx: number,
-  columnPrefix = ''
-): { sql: string; params: unknown[] } {
-  const prefix = columnPrefix ? `${columnPrefix}.` : '';
-  if (scope.type === 'user') {
-    return {
-      sql: `${prefix}user_id = $${startIdx}`,
-      params: [scope.userId],
-    };
-  }
-  return {
-    sql: `${prefix}organization_id = $${startIdx}`,
-    params: [scope.organizationId],
   };
 }
 
@@ -163,11 +146,12 @@ export async function createClinicalNote(
  */
 export async function findClinicalNoteById(
   scope: QueryScope,
-  noteId: string
+  noteId: string,
+  client?: pg.PoolClient
 ): Promise<ClinicalNoteWithPatient | null> {
   const { sql: scopeSql, params: scopeParams } = scopeWhereClause(scope, 1, 'cn');
   const idIndex = scopeParams.length + 1;
-  const result = await db.query<ClinicalNoteWithPatientRow>(
+  const result = await (client ?? db).query<ClinicalNoteWithPatientRow>(
     `SELECT cn.id, cn.user_id, cn.organization_id, cn.patient_id, cn.template_id,
             cn.note_type, cn.content, cn.quick_notes, cn.patient_context,
             cn.modality, cn.duration_minutes, cn.generation_time_ms,
@@ -331,12 +315,13 @@ export async function updateClinicalNoteContent(
  * Soft-delete a note within scope. Returns true if a row was archived.
  */
 export async function archiveClinicalNote(
+  client: pg.PoolClient,
   scope: QueryScope,
   noteId: string
 ): Promise<boolean> {
   const { sql: scopeSql, params: scopeParams } = scopeWhereClause(scope, 1);
   const idIndex = scopeParams.length + 1;
-  const result = await db.query<{ id: string }>(
+  const result = await client.query<{ id: string }>(
     `UPDATE clinical_notes SET archived_at = NOW()
      WHERE ${scopeSql} AND id = $${idIndex} AND archived_at IS NULL
      RETURNING id`,

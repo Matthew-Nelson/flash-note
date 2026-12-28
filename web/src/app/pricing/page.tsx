@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/server/lib/get-session';
+import { SessionUnavailableError } from '@/server/lib/session-unavailable-error';
 import { config } from '@/server/db/config';
 import type { SessionData } from '@/server/types';
 import { MarketingNav } from '@/components/MarketingNav';
@@ -89,15 +90,6 @@ function PricingContent({
               </div>
               <div className="py-6">
                 <h3 className="text-lg font-semibold text-fn-text-primary mb-2">
-                  Is FlashNote HIPAA compliant?
-                </h3>
-                <p className="text-fn-text-secondary">
-                  Yes. We use encrypted connections, don&apos;t store patient notes, and maintain
-                  audit logs. We can provide a BAA for your clinic.
-                </p>
-              </div>
-              <div className="py-6">
-                <h3 className="text-lg font-semibold text-fn-text-primary mb-2">
                   Can I cancel anytime?
                 </h3>
                 <p className="text-fn-text-secondary">
@@ -124,8 +116,18 @@ function PricingContent({
   );
 }
 
+/** This page is public, so a failed session lookup shows it as signed out instead of an error. */
+async function getOptionalSession(): Promise<SessionData | null> {
+  try {
+    return await getSession();
+  } catch (error) {
+    if (error instanceof SessionUnavailableError) return null;
+    throw error;
+  }
+}
+
 export default async function PricingPage() {
-  const session = await getSession();
+  const session = await getOptionalSession();
   if (config.PILOT_MODE) redirect(session ? '/dashboard' : '/');
 
   return (

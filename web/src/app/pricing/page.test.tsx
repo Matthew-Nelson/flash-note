@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import PricingPage from './page';
 import type { SessionData } from '@/server/types';
+import { SessionUnavailableError } from '@/server/lib/session-unavailable-error';
 import { createMockSession } from '@/test/factories/session-factory';
 
 // Mock getSession
@@ -64,6 +65,20 @@ describe('PricingPage', () => {
     expect(nav).toHaveAttribute('data-show-dashboard', 'false');
   });
 
+  it('shows the signed-out page when the session lookup fails', async () => {
+    mockGetSession.mockRejectedValue(new SessionUnavailableError());
+
+    render(await PricingPage());
+
+    expect(screen.getByTestId('checkout-buttons')).toHaveAttribute('data-authenticated', 'false');
+  });
+
+  it('does not hide any other error', async () => {
+    mockGetSession.mockRejectedValue(new Error('other'));
+
+    await expect(PricingPage()).rejects.toThrow('other');
+  });
+
   it('renders Footer component', async () => {
     mockGetSession.mockResolvedValue(null);
 
@@ -98,6 +113,14 @@ describe('PricingPage', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: 'Frequently Asked Questions' })
     ).toBeInTheDocument();
+  });
+
+  it('makes no compliance, BAA or note storage claim', async () => {
+    mockGetSession.mockResolvedValue(null);
+
+    render(await PricingPage());
+
+    expect(screen.getByRole('main')).not.toHaveTextContent(/HIPAA|BAA|store patient notes/i);
   });
 
   it('passes the configured Stripe price IDs to CheckoutButtons', async () => {

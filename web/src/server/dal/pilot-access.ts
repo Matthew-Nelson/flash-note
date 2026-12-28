@@ -2,7 +2,7 @@ import 'server-only';
 
 import type pg from 'pg';
 
-import { getPoolClient } from '@/server/db';
+import { withTransaction } from '@/server/db/transaction';
 import { generateUniqueCode } from '@/server/dal/invite-codes';
 import { deleteSessionsByUserId } from '@/server/dal/sessions';
 import { auditService } from '@/server/services/audit';
@@ -22,9 +22,7 @@ export async function redeemPilotAccess(client: pg.PoolClient, inviteId: string,
 /** Operator-only. Call from a process authorized to administer the database. */
 export async function issuePilotInvite(operatorId: string, email: string, role: 'pt' | 'recruiter'): Promise<string> {
   const code = await generateUniqueCode();
-  const client = await getPoolClient();
-  try {
-    await client.query('BEGIN');
+  return withTransaction(async (client) => {
     const result = await client.query<{ invite_code_id: string }>(
       `WITH invite AS (
          INSERT INTO invite_codes (code, type, created_by, expires_at)
@@ -43,14 +41,8 @@ export async function issuePilotInvite(operatorId: string, email: string, role: 
       status: 'SUCCESS',
       metadata: { codeId: invite.invite_code_id, pilot: true, role },
     });
-    await client.query('COMMIT');
     return code;
-  } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 /**
@@ -59,9 +51,7 @@ export async function issuePilotInvite(operatorId: string, email: string, role: 
  * so an invite redeemed in the meantime is left alone.
  */
 export async function revokePilotInvites(operatorId: string, email: string): Promise<number> {
-  const client = await getPoolClient();
-  try {
-    await client.query('BEGIN');
+  return withTransaction(async (client) => {
     const { rows } = await client.query<{ id: string }>(
       `UPDATE invite_codes i SET is_active = FALSE
        FROM pilot_access p
@@ -78,14 +68,8 @@ export async function revokePilotInvites(operatorId: string, email: string): Pro
         metadata: { codeId: id, pilot: true },
       });
     }
-    await client.query('COMMIT');
     return rows.length;
-  } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 /**
@@ -98,9 +82,7 @@ export async function setPilotAccessDisabled(
   userId: string,
   disabled: boolean,
 ): Promise<'changed' | 'unchanged' | 'not_found'> {
-  const client = await getPoolClient();
-  try {
-    await client.query('BEGIN');
+  return withTransaction(async (client) => {
     const result = await client.query(
       `UPDATE pilot_access SET disabled_at = CASE WHEN $2 THEN NOW() ELSE NULL END
        WHERE user_id = $1 AND (disabled_at IS NOT NULL) <> $2`,
@@ -117,15 +99,9 @@ export async function setPilotAccessDisabled(
       });
     }
     const grant = changed ? null : await client.query('SELECT 1 FROM pilot_access WHERE user_id = $1', [userId]);
-    await client.query('COMMIT');
     if (!grant) return 'changed';
     return grant.rows.length > 0 ? 'unchanged' : 'not_found';
-  } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 /**
@@ -137,9 +113,7 @@ export async function extendPilotAccess(
   operatorId: string,
   userId: string,
 ): Promise<{ expiresAt: Date; disabled: boolean } | null> {
-  const client = await getPoolClient();
-  try {
-    await client.query('BEGIN');
+  return withTransaction(async (client) => {
     const { rows: [grant] } = await client.query<{ expires_at: Date; disabled: boolean }>(
       `UPDATE pilot_access SET expires_at = GREATEST(expires_at, NOW()) + INTERVAL '7 days'
        WHERE user_id = $1 RETURNING expires_at, disabled_at IS NOT NULL AS disabled`,
@@ -153,12 +127,6 @@ export async function extendPilotAccess(
         metadata: { targetUserId: userId, expiresAt: grant.expires_at.toISOString() },
       });
     }
-    await client.query('COMMIT');
     return grant ? { expiresAt: grant.expires_at, disabled: grant.disabled } : null;
-  } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }

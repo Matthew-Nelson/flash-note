@@ -55,7 +55,7 @@ No integration test reads Upstash credentials. The rate limiter is mocked where 
 
 ## End-to-End Tests (`web/tests/e2e/`)
 
-Spec files: `auth`, `authorization`, `dashboard`, `email-verification`, `landing`, `navigation`, `notes`, `password-reset`, `patients`, `pricing`, `settings` (11 `*.spec.ts` files), plus `auth.setup.ts`.
+Spec files: `auth`, `authorization`, `dashboard`, `email-verification`, `landing`, `list-pagination`, `navigation`, `notes`, `outage`, `password-reset`, `patients`, `pre-hydration-submit`, `pricing`, `settings`, plus `auth.setup.ts`.
 
 ### Isolation
 
@@ -75,6 +75,7 @@ Details:
 ### Users and sessions
 
 - `auth.setup.ts` (Playwright project `setup`) creates a shared verified user, logs in through the real `/login` form, and saves cookies to `tests/e2e/.auth/shared-user.json` (git-ignored). The `chromium` project depends on `setup`.
+- `outage.spec.ts` renames the `sessions` table, which breaks sign-in for every test on the server, so it has its own project that starts after `chromium` finishes. Alone: `pnpm exec playwright test --project=outage --no-deps`.
 - Read-only specs opt in with `test.use({ storageState: SHARED_USER_STATE })`.
 - Specs that log out or assert on per-account data create their own user (`createUser`, `signInNewUser`) because logout deletes the session row and would sign out every test sharing the state.
 - `tests/e2e/helpers/db.ts` is for arrangement only (users, email tokens, patients, notes); assertions go through the UI.
