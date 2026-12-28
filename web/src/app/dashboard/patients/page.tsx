@@ -9,6 +9,7 @@ import { LIST_PAGE_SIZE } from '@/lib/search-limits';
 import { toPatientListItem } from '@/lib/utils/list-items';
 import { TopBar } from '@/components/TopBar';
 import { AnnounceLoading, ListLoadingStatus } from '@/components/ListLoadingStatus';
+import { PagerNav } from '@/components/ListPager';
 import { PatientListTable, PatientListTableSkeleton } from '@/components/patients/PatientListTable';
 import { SearchPatients } from '@/components/patients/SearchPatients';
 
@@ -93,40 +94,41 @@ export async function PatientsTable({ userId, page }: PatientsTableProps) {
         <PatientListTable patients={patients.map(toPatientListItem)} />
       )}
 
-      {(hasPrev || hasNext) && (
-        <nav
-          aria-label="Pagination"
-          className="mt-6 flex items-center justify-between"
-        >
-          {hasPrev ? (
-            <Link
-              href={{ pathname: '/dashboard/patients', query: { page: page - 1 } }}
-              className={PAGER_LINK_CLASSES}
-            >
-              Previous
-            </Link>
-          ) : (
-            <span aria-disabled="true" className={PAGER_DISABLED_CLASSES}>
-              Previous
-            </span>
-          )}
-          <span className="text-fn-xs text-fn-text-secondary">
-            Page {page} of {totalPages}
+      <PagerNav
+        label="Pagination"
+        visible={hasPrev || hasNext}
+        className="mt-6 flex items-center justify-between"
+      >
+        {hasPrev ? (
+          <Link
+            href={{ pathname: '/dashboard/patients', query: { page: page - 1 } }}
+            rel="prev"
+            className={PAGER_LINK_CLASSES}
+          >
+            Previous
+          </Link>
+        ) : (
+          <span aria-disabled="true" className={PAGER_DISABLED_CLASSES}>
+            Previous
           </span>
-          {hasNext ? (
-            <Link
-              href={{ pathname: '/dashboard/patients', query: { page: page + 1 } }}
-              className={PAGER_LINK_CLASSES}
-            >
-              Next
-            </Link>
-          ) : (
-            <span aria-disabled="true" className={PAGER_DISABLED_CLASSES}>
-              Next
-            </span>
-          )}
-        </nav>
-      )}
+        )}
+        <span className="text-fn-xs text-fn-text-secondary">
+          Page {page} of {totalPages}
+        </span>
+        {hasNext ? (
+          <Link
+            href={{ pathname: '/dashboard/patients', query: { page: page + 1 } }}
+            rel="next"
+            className={PAGER_LINK_CLASSES}
+          >
+            Next
+          </Link>
+        ) : (
+          <span aria-disabled="true" className={PAGER_DISABLED_CLASSES}>
+            Next
+          </span>
+        )}
+      </PagerNav>
     </>
   );
 }

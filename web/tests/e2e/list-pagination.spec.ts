@@ -91,4 +91,40 @@ test.describe('List pagination', () => {
     await expect(pager.locator(':focus')).toHaveCount(0);
     expect((await previous.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   });
+
+  for (const list of [
+    { name: 'notes', path: '/dashboard/notes', label: 'Notes pagination' },
+    { name: 'patients', path: '/dashboard/patients', label: 'Pagination' },
+  ] as const) {
+    test(`${list.name}: paging from the keyboard keeps focus in the pager`, async ({ page }) => {
+      const user = await signInNewUser(page, { label: `${list.name}-focus` });
+      for (let i = 0; i < 101; i++) {
+        if (list.name === 'notes') await createNote(user.id, { subjective: `Fictional visit ${i}.` });
+        else await createPatient(user.id, { firstName: 'Pat', lastName: `Sample${i}` });
+      }
+      await page.goto(list.path);
+      const pager = page.getByRole('navigation', { name: list.label, exact: true });
+      const previous = pager.getByRole('link', { name: 'Previous' });
+      const next = pager.getByRole('link', { name: 'Next' });
+
+      await next.press('Enter');
+      await expect(pager).toContainText('Page 2 of 3');
+      await expect(next).toBeFocused();
+
+      // The used link is gone on the last page, so the pager itself takes focus.
+      await page.keyboard.press('Enter');
+      await expect(pager).toContainText('Page 3 of 3');
+      await expect(pager).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(previous).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await expect(pager).toContainText('Page 2 of 3');
+      await expect(previous).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await expect(pager).toContainText('Page 1 of 3');
+      await expect(pager).toBeFocused();
+    });
+  }
 });
