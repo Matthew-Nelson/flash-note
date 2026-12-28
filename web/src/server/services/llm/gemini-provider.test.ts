@@ -308,7 +308,7 @@ describe('GeminiProvider', () => {
       expect(body.contents).toEqual([{ role: 'user', parts: [{ text: 'test user prompt' }] }]);
     });
 
-    it('should include explicit safetySettings in request body (PROMPT-01)', async () => {
+    it('should include explicit safetySettings in request body', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         json: () =>

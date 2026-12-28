@@ -14,7 +14,7 @@ vi.mock('@/server/lib/get-session', () => ({
   getSession: (): Promise<SessionData | null> => mockGetSession(),
 }));
 
-// Plan 04-03 Task 4c: settings page loads SOAP template with user style overlay
+// Settings page loads SOAP template with user style overlay
 const mockFindTemplateWithUserStyle =
   vi.fn<(id: string, userId: string) => Promise<unknown>>();
 vi.mock('@/server/dal', () => ({
@@ -87,7 +87,7 @@ describe('SettingsPage', () => {
     mockConfig.PILOT_MODE = false;
   });
 
-  it('renders NoteStylePreferencesSection (Plan 04-03)', async () => {
+  it('renders NoteStylePreferencesSection', async () => {
     mockGetSession.mockResolvedValue(createMockSession());
     render(await SettingsPage());
     expect(screen.getByTestId('style-prefs-section')).toBeInTheDocument();

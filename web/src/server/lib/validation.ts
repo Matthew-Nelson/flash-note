@@ -1,7 +1,7 @@
 import 'server-only';
 
 /**
- * Sanitize Zod validation errors to prevent schema detail leaks (Rule L-3).
+ * Sanitize Zod validation errors to prevent schema detail leaks.
  *
  * Zod error messages expose validation logic details that can inform attack strategies.
  * This helper strips those details while preserving field-to-error mapping for UI display.
@@ -15,7 +15,7 @@ import 'server-only';
  * Why allowlist approach (not generic field_N indices):
  * - Preserves field-to-input mapping so forms can display errors next to correct fields
  * - Strips Zod messages that reveal validation logic
- * - Allows Phase 1.5 D (Dashboard UI) to show per-field error styling
+ * - Allows the UI to show per-field error styling
  */
 export function sanitizeFieldErrors(
   fieldErrors: Record<string, string[]>,

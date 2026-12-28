@@ -32,10 +32,9 @@ function firstSectionPreview(content: ClinicalNoteWithPatient['content']): strin
 }
 
 /**
- * PatientNotesTable (Plan 04-03) — real notes list for a single patient.
+ * PatientNotesTable — notes list for a single patient.
  *
- * Server Component consumed by /dashboard/patients/[id]. Replaces the
- * 04-02 stub. Empty state copy per 04-UI-SPEC §Empty states.
+ * Server Component consumed by /dashboard/patients/[id].
  */
 export function PatientNotesTable({
   patient: _patient,

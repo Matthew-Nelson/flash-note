@@ -86,7 +86,7 @@ describe('Button', () => {
     expect(screen.getByRole('button').className).toContain('cursor-pointer');
   });
 
-  // ----- destructive variant (Plan 04-02) -----
+  // ----- destructive variant -----
 
   it('should apply destructive variant', () => {
     render(<Button variant="destructive">Archive patient</Button>);

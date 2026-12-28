@@ -1,10 +1,10 @@
 -- 003_seed_soap_prompts.sql
 --
--- Plan 04-03 Task 2: Populate SOAP template sections with actual
+-- Populate SOAP template sections with actual
 -- prompt_instructions content ported from the deleted
 -- web/src/server/prompts/pt-prompts.ts.
 --
--- Split rationale (Research §2.8 / §6.4):
+-- Split rationale:
 --   - System-level rules (anti-hallucination meta-rules, shorthand
 --     disambiguation, security rules, output format expectations) remain
 --     in code: web/src/server/prompts/system.ts → getSystemPrompt().
@@ -12,9 +12,8 @@
 --     billing rules + goal tracking) lives here so a future template editor
 --     can customize it without code changes.
 --
--- Migration 002 seeded the 4 section rows with placeholder prompt_instructions
--- ("<Subjective section — prompt content ported in Plan 04-03>"). This
--- migration UPDATEs those rows with the ported content.
+-- Migration 002 seeded the 4 section rows with placeholder prompt_instructions.
+-- This migration UPDATEs those rows with the ported content.
 
 -- Subjective: patient-reported symptoms, pain, functional limitations,
 --             response to treatment, HEP compliance.

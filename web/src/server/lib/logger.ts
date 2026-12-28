@@ -13,7 +13,7 @@ import { redactErrorMessage, safeStack, serializeError } from './error-redaction
  * Pino uses fast-redact (~2% overhead) for path-based censoring.
  */
 export const PHI_REDACT_PATHS = [
-  // Phase 2 paths (02-01) — MUST remain for regression compatibility
+  // MUST remain: removing a path stops redacting that field
   'patient',
   'patientName',
   'patientData',
@@ -28,7 +28,7 @@ export const PHI_REDACT_PATHS = [
   'medicalRecordNumber',
   'req.body',
   'res.body',
-  // Phase 4 (04-01) — new PHI fields introduced by patients + clinical_notes schema.
+  // PHI fields from the patients + clinical_notes schema.
   // Append-only (Pino fast-redact evaluates all paths; adding does not break existing).
   'firstName',
   'lastName',
@@ -54,7 +54,7 @@ export const PHI_REDACT_PATHS = [
 // Read NODE_ENV directly -- not from config.ts to avoid circular dependency.
 // config.ts runs console.error + process.exit on validation failure (before
 // the logger is available), and importing config.ts from here would create
-// a circular init path. See Research Pitfall 1.
+// a circular init path.
 const isProduction = process.env.NODE_ENV === 'production';
 
 const redactConfig = {

@@ -4,10 +4,7 @@ import type { NoteTemplateSection, NoteType } from '@/lib/types';
 import { wrapWithDelimiters } from '@/server/lib/prompt-sanitization';
 
 /**
- * Plan 04-03 prompt assembly module.
- *
- * Replaces the hardcoded per-section content from the deleted `pt-prompts.ts`
- * with template-driven assembly:
+ * Template-driven prompt assembly:
  *   - System-level rules live in `system.ts`
  *   - Per-section content lives in `note_template_sections.prompt_instructions`
  *     (populated by migration 003_seed_soap_prompts.sql)
@@ -81,7 +78,7 @@ function stylingHint(styling: NoteTemplateSection['styling']): string {
  * Structure (in order):
  *   1. Note-type preamble (daily / initial / progress / discharge)
  *   2. Per-section instructions (title + promptInstructions + verbosity + styling)
- *   3. Patient context block (wrapped in <patient_context> XML delimiters — H-16 defense)
+ *   3. Patient context block (wrapped in <patient_context> XML delimiters)
  *   4. Clinician quick notes block (wrapped in <clinician_notes> XML delimiters)
  *   5. Section-to-field mapping and a final check against the notes
  *   6. Security reminder (sandwich defense)

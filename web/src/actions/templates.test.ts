@@ -162,7 +162,7 @@ describe('updateSectionStyleAction', () => {
     expect(result).toEqual({ success: false, error: 'style_prefs_save_failed' });
   });
 
-  it('M-2: catch-block logger never includes PHI (metadata has sectionId only)', async () => {
+  it('catch-block logger never includes PHI (metadata has sectionId only)', async () => {
     mockUpsertUserSectionStyle.mockRejectedValueOnce(new Error('db down'));
     await updateSectionStyleAction(toFormData({
       sectionId: SECTION_ID,

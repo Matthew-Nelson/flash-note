@@ -5,7 +5,7 @@ import { GeminiProvider } from './gemini-provider';
 import type { LLMRequestConfig, LLMRetryConfig } from './types';
 
 /**
- * PROMPT-01 — Explicit Gemini safety settings coverage (Plan 04-03 Task 1).
+ * Explicit Gemini safety settings coverage.
  *
  * Every Gemini request must send explicit `safetySettings` with `BLOCK_ONLY_HIGH`
  * threshold across all four harm categories. `BLOCK_MEDIUM_AND_ABOVE` false-positives
@@ -13,7 +13,7 @@ import type { LLMRequestConfig, LLMRetryConfig } from './types';
  *
  * See §7.1 of https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/.planning/phases/04-phi-storage/04-RESEARCH.md
  *
- * m-7 fallback: if Vertex AI rejects the string literal 'BLOCK_ONLY_HIGH', the provider
+ * Fallback: if Vertex AI rejects the string literal 'BLOCK_ONLY_HIGH', the provider
  * may fall back to the SDK's `HarmBlockThreshold.BLOCK_ONLY_HIGH` enum — but must NEVER
  * drop safetySettings or downgrade the threshold.
  */
@@ -51,7 +51,7 @@ const validPTNoteResponse = {
   plan: 'Continue PT 2x/week.',
 };
 
-describe('Gemini safety settings (PROMPT-01)', () => {
+describe('Gemini safety settings', () => {
   let provider: GeminiProvider;
 
   beforeEach(() => {
@@ -109,7 +109,7 @@ describe('Gemini safety settings (PROMPT-01)', () => {
 
     const thresholds = (body.safetySettings as { threshold: string }[]).map((s) => s.threshold);
 
-    // m-7: threshold must remain BLOCK_ONLY_HIGH (not BLOCK_NONE, OFF, or MEDIUM_AND_ABOVE)
+    // Threshold must remain BLOCK_ONLY_HIGH (not BLOCK_NONE, OFF, or MEDIUM_AND_ABOVE)
     expect(thresholds).toHaveLength(4);
     for (const t of thresholds) {
       expect(t).toBe('BLOCK_ONLY_HIGH');
@@ -153,7 +153,7 @@ describe('Gemini safety settings (PROMPT-01)', () => {
 
   it('exposes GEMINI_SAFETY_SETTINGS as a named constant in the provider source', () => {
     // Lint-style assertion: the named constant exists in the source file so it's
-    // grep-verifiable (acceptance criterion) and can be audited across the repo.
+    // grep-verifiable and can be audited across the repo.
     const sourcePath = path.resolve(__dirname, 'gemini-provider.ts');
     const source = readFileSync(sourcePath, 'utf8');
     expect(source).toMatch(/GEMINI_SAFETY_SETTINGS/);

@@ -18,14 +18,11 @@ const envBoolean = z
 
 /**
  * Server configuration — Zod-validated environment variables.
- *
- * Only includes variables needed by the DAL and database layer.
- * Expand in later phases as services are ported.
  */
 const baseSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
 
-  // L-7 fix: Validate DATABASE_URL starts with postgres:// or postgresql://
+  // Validate DATABASE_URL starts with postgres:// or postgresql://
   DATABASE_URL: z
     .string()
     .refine(

@@ -1,5 +1,5 @@
 /**
- * Real-database integration harness for Phase 4 PHI integration tests.
+ * Real-database integration harness for PHI integration tests.
  *
  * Boots a clean Postgres pool against DATABASE_URL_TEST and applies
  * schema migrations in order. Tests using this harness must be skipped when

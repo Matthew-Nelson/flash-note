@@ -672,8 +672,6 @@ describe('NoteGenerationForm', () => {
     });
   });
 
-  // --- New B-2 tests ---
-
   it('renders modality select with "In Person" and "Telehealth" options', () => {
     render(<NoteGenerationForm />);
 
@@ -707,7 +705,7 @@ describe('NoteGenerationForm', () => {
     expect(screen.getByRole('button', { name: 'Generate Professional Note' })).toBeDisabled();
   });
 
-  it('renders patient selector as readonly when no patient selected (Plan 04-03)', () => {
+  it('renders patient selector as readonly when no patient selected', () => {
     render(<NoteGenerationForm />);
 
     const patientInput = screen.getByRole('textbox', { name: /Patient/i });
@@ -721,7 +719,7 @@ describe('NoteGenerationForm', () => {
     );
   });
 
-  it('displays preselected patient name when selectedPatient prop provided (Plan 04-03)', () => {
+  it('displays preselected patient name when selectedPatient prop provided', () => {
     render(
       <NoteGenerationForm
         selectedPatient={{
@@ -738,7 +736,7 @@ describe('NoteGenerationForm', () => {
     expect(patientInput).toHaveValue('Jane Doe');
   });
 
-  it('submits patientId when initialPatientId prop provided (Plan 04-03)', async () => {
+  it('submits patientId when initialPatientId prop provided', async () => {
     const { generateNoteAction: mock } = await import('@/actions/notes');
     const mockFn = vi.mocked(mock);
     mockFn.mockResolvedValue({
@@ -913,7 +911,7 @@ describe('NoteGenerationForm', () => {
     });
   }
 
-  it('replaces the form with the review view once a note is generated (BUG-UI-12)', async () => {
+  it('replaces the form with the review view once a note is generated', async () => {
     mockGenerateNoteAction.mockResolvedValue(buildSuccessResponse());
     const user = userEvent.setup();
     render(<NoteGenerationForm />);

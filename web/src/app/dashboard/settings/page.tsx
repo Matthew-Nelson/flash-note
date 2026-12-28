@@ -18,7 +18,7 @@ export default async function SettingsPage() {
   const session = await getSession();
   if (!session) redirect('/login?reason=session_expired');
 
-  // Plan 04-03 Task 4c: load the SOAP template with user style overlay applied
+  // Load the SOAP template with user style overlay applied
   // so the Note style preferences section renders the clinician's effective
   // verbosity/styling per section.
   const soapTemplate = await findTemplateWithUserStyle(
@@ -67,7 +67,7 @@ export default async function SettingsPage() {
             </CardContent>
           </Card>
 
-          {/* Note style preferences (Plan 04-03) */}
+          {/* Note style preferences */}
           {soapTemplate && (
             <NoteStylePreferencesSection sections={soapTemplate.sections} />
           )}

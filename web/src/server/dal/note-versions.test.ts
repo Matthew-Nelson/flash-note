@@ -103,7 +103,7 @@ describe('note-versions DAL', () => {
       expect(result.source).toBe('manual');
     });
 
-    it('accepts source = magic_edit (reserved for Phase 6)', async () => {
+    it('accepts source = magic_edit (reserved)', async () => {
       mockClientQuery.mockResolvedValueOnce({
         rows: [createMockVersionRow({ source: 'magic_edit' })],
       });

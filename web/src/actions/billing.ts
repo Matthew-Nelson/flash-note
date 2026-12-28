@@ -9,7 +9,7 @@ import { checkoutRateLimit, portalRateLimit } from '@/server/lib/rate-limit';
 import { config } from '@/server/db/config';
 import type { ActionResult } from '@/lib/types/actions';
 
-// H-1: Fail-closed price ID validation — computed at module load.
+// Fail-closed price ID validation — computed at module load.
 // If no price IDs are configured, ALL checkout attempts are rejected.
 const allowedPriceIds: string[] = [
   config.STRIPE_PRICE_MONTHLY,
@@ -32,8 +32,8 @@ const checkoutSchema = z.object({
  *
  * Security:
  * - Session required (email verified enforced server-side)
- * - Price ID validated against allowlist (H-1)
- * - Duplicate subscription blocked (H-2, in billing service)
+ * - Price ID validated against allowlist
+ * - Duplicate subscription blocked (in billing service)
  */
 export async function createCheckoutAction(
   formData: FormData

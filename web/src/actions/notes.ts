@@ -115,7 +115,7 @@ export async function generateNoteAction(
   );
   if (refusal) return refusal;
 
-  // 6. Load template with per-user style overrides (Plan 04-03 / PROMPT-03).
+  // 6. Load template with per-user style overrides.
   //    The DAL returns null unless the template is built-in or the user's own.
   //    No fallback to another template: a requested template the user can't
   //    see must fail, not silently generate from a different one.
@@ -268,7 +268,7 @@ function mapLLMErrorCode(error: unknown): string {
 }
 
 // ---------------------------------------------------------------------------
-// Plan 04-03 Task 3 — save / update / archive note Server Actions.
+// Save / update / archive note Server Actions.
 // Rule 1 transactions with Rule 9 in-transaction audit.
 // ---------------------------------------------------------------------------
 
@@ -314,7 +314,7 @@ function parseJsonField(
 }
 
 /**
- * M-2 (PHI-in-logs guard): catch-block logs ONLY err + userId + source. Never
+ * PHI-in-logs guard: catch-block logs ONLY err + userId + source. Never
  * logs quickNotes, content, patientContext, patient fields, or FormData values.
  */
 export async function saveNoteAction(
@@ -364,7 +364,7 @@ export async function saveNoteAction(
       }
       return { success: false, error: err.code };
     }
-    // M-2: NEVER log PHI — only err + userId + source + errorType.
+    // NEVER log PHI — only err + userId + source + errorType.
     logger.error(
       {
         err: err instanceof Error ? err : new Error(String(err)),
@@ -379,12 +379,12 @@ export async function saveNoteAction(
 }
 
 /**
- * M-1 UNIQUE-violation handling: if a concurrent edit makes the note_versions
+ * UNIQUE-violation handling: if a concurrent edit makes the note_versions
  * INSERT collide on (note_id, section_id, version) (pg error code 23505), we
  * surface `conflict` — same error code as the optimistic-lock path so clients
  * have one recovery UX.
  *
- * M-2: no PHI in logs.
+ * No PHI in logs.
  */
 export async function updateNoteSectionsAction(
   formData: FormData,
@@ -418,12 +418,12 @@ export async function updateNoteSectionsAction(
     return { success: true, data: { note } };
   } catch (err) {
     if (err instanceof TransactionAbort) return { success: false, error: err.code };
-    // M-1: UNIQUE violation on (note_id, section_id, version) → treat as conflict.
+    // UNIQUE violation on (note_id, section_id, version) → treat as conflict.
     const pgCode = (err as { code?: string } | null | undefined)?.code;
     if (pgCode === '23505') {
       return { success: false, error: 'conflict' };
     }
-    // M-2: no PHI in logs.
+    // No PHI in logs.
     logger.error(
       {
         err: err instanceof Error ? err : new Error(String(err)),
@@ -438,7 +438,7 @@ export async function updateNoteSectionsAction(
   }
 }
 
-/** M-2: no PHI in logs; the error context contains only IDs. */
+/** No PHI in logs; the error context contains only IDs. */
 export async function archiveNoteAction(
   noteId: string,
 ): Promise<ActionResult<void>> {
@@ -455,7 +455,7 @@ export async function archiveNoteAction(
     return { success: true };
   } catch (err) {
     if (err instanceof TransactionAbort) return { success: false, error: err.code };
-    // M-2: no PHI in logs.
+    // No PHI in logs.
     logger.error(
       {
         err: err instanceof Error ? err : new Error(String(err)),

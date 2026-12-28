@@ -1,9 +1,5 @@
 /**
- * PHI-10 code-side prerequisite: DB pool TLS enforcement.
- *
- * Per Phase 4 CONTEXT D-10, the code-side half of PHI-10 (encryption-in-transit
- * for Postgres connections) ships in Plan 04-01. Ops-side verification (Cloud
- * Logging sink, Cloud SQL flag audit) is deferred to the deploy phase.
+ * DB pool TLS enforcement.
  *
  * This test asserts the pg.Pool config builder enforces TLS in production
  * unless the connection string signals a local/Cloud-SQL-proxy tunnel (which is
@@ -30,7 +26,7 @@ vi.mock('@/server/db/config', () => ({
   isTest: true,
 }));
 
-describe('DB pool TLS configuration (PHI-10 code-side)', () => {
+describe('DB pool TLS configuration', () => {
   const originalNodeEnv = process.env.NODE_ENV;
   // Next.js types declare NODE_ENV as readonly; cast to a writable shape for tests.
   const env = process.env as Record<string, string | undefined>;

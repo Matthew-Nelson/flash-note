@@ -146,9 +146,9 @@ describe('NoteDetailPage', () => {
     );
   });
 
-  // B-2: NOTE_VIEWED + NOTE_HISTORY_VIEWED audit verification (mirrors 04-02 PATIENT_VIEWED pattern)
+  // NOTE_VIEWED + NOTE_HISTORY_VIEWED audit verification
 
-  it('fires NOTE_VIEWED audit event on render (B-2)', async () => {
+  it('fires NOTE_VIEWED audit event on render', async () => {
     mockGetSession.mockResolvedValue(createMockSession({ userId: 'user-1' }));
     await NoteDetailPage({ params: Promise.resolve({ id: NOTE_ID }) });
     expect(mockAuditLog).toHaveBeenCalledWith(
@@ -161,7 +161,7 @@ describe('NoteDetailPage', () => {
     );
   });
 
-  it('fires NOTE_HISTORY_VIEWED audit event on render (B-2)', async () => {
+  it('fires NOTE_HISTORY_VIEWED audit event on render', async () => {
     mockGetSession.mockResolvedValue(createMockSession({ userId: 'user-1' }));
     mockFindVersionsByNoteId.mockResolvedValue([
       {
@@ -185,7 +185,7 @@ describe('NoteDetailPage', () => {
     );
   });
 
-  it('fires both audit events in a single render call (B-2 verified)', async () => {
+  it('fires both audit events in a single render call', async () => {
     mockGetSession.mockResolvedValue(createMockSession({ userId: 'user-1' }));
     await NoteDetailPage({ params: Promise.resolve({ id: NOTE_ID }) });
     expect(mockAuditLog).toHaveBeenCalledTimes(2);

@@ -19,7 +19,7 @@ import type {
 /**
  * Data Access Layer for note_versions table.
  *
- * PHI-05 (append-only): this module contains NO UPDATE or DELETE SQL. The DB
+ * Append-only: this module contains NO UPDATE or DELETE SQL. The DB
  * also enforces immutability via triggers (see 002_phi_storage.sql). The only
  * write paths are createInitialVersions (called on save) and
  * createVersionForSection (called on per-section edit).

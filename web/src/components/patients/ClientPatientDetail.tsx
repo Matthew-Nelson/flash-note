@@ -27,7 +27,7 @@ interface ClientPatientDetailProps {
  *  - Wire `usePhiCleanup` — Rule 4 clears PHI state on route change + logout.
  *    The cleanup ref is updated per-render so child Client Components can
  *    register additional cleanup by calling `registerCleanup` from context in
- *    the future (kept minimal for Plan 04-02 — base cleanup lives here).
+ *    the future (base cleanup lives here).
  *  - Host the archive ConfirmDialog (bottom-of-page archive button). Reuses
  *    the shared `ConfirmDialog` + new `destructive` Button variant.
  */

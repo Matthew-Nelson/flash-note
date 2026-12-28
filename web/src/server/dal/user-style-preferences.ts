@@ -7,7 +7,7 @@ import type { UserStylePreferenceRow } from '@/lib/types/database';
 /**
  * Data Access Layer for user_style_preferences (overlay table).
  *
- * Per Research §6.2 Option A: the built-in SOAP template seed is never
+ * The built-in SOAP template seed is never
  * mutated. Per-user preferences for section verbosity/styling live in this
  * overlay and are LEFT JOINed into note-template queries via
  * findTemplateWithUserStyle().

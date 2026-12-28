@@ -64,7 +64,7 @@ export async function findUserById(id: string): Promise<User | null> {
   return rowToUser(result.rows[0]);
 }
 
-// H-12 fix: Check rows.length before accessing result.rows[0]
+// Check rows.length before accessing result.rows[0]
 export async function createUserWithClient(
   client: pg.PoolClient,
   email: string,

@@ -125,7 +125,7 @@ describe('PatientDetailPage', () => {
       throw new Error('NEXT_NOT_FOUND');
     });
     mockAuditLog.mockResolvedValue(undefined);
-    // Plan 04-03: patient detail page now loads this patient's notes.
+    // The patient detail page loads this patient's notes.
     mockFindClinicalNotesByScope.mockResolvedValue({ notes: [], total: 0 });
   });
 
@@ -261,7 +261,6 @@ describe('PatientDetailPage', () => {
     expect(screen.getByTestId(`context-${PATIENT_ID}`)).toBeInTheDocument();
     const notes = screen.getByTestId(`notes-${PATIENT_ID}`);
     expect(notes).toBeInTheDocument();
-    // 04-02 passes notes=[] until 04-03 wires real data.
     expect(notes).toHaveAttribute('data-count', '0');
   });
 

@@ -285,7 +285,7 @@ describe('BillingService', () => {
       ).rejects.toMatchObject({ code: 'user_not_found' });
     });
 
-    it('throws SubscriptionExistsError when user has existing subscription (H-2)', async () => {
+    it('throws SubscriptionExistsError when user has existing subscription', async () => {
       mockFindUserById.mockResolvedValue(makeUser({ subscriptionId: 'sub_existing' }));
 
       await expect(
@@ -310,7 +310,7 @@ describe('BillingService', () => {
       );
     });
 
-    it.each(['active', 'past_due', 'unpaid'])('throws SubscriptionExistsError for %s user with existing subscription (H-2)', async (subscriptionStatus) => {
+    it.each(['active', 'past_due', 'unpaid'])('throws SubscriptionExistsError for %s user with existing subscription', async (subscriptionStatus) => {
       mockFindUserById.mockResolvedValue(makeUser({
         subscriptionStatus,
         subscriptionId: 'sub_existing',
@@ -617,7 +617,7 @@ describe('BillingService', () => {
       expect((context.err as Error).message).toBe('pg: terminating connection');
     });
 
-    it('logs warn and completes successfully for unknown event types (BUG-10)', async () => {
+    it('logs warn and completes successfully for unknown event types', async () => {
       const event = makeEvent('charge.dispute.created', { id: 'ch_123' });
       mockStripeWebhooksConstructEvent.mockReturnValue(event);
 
@@ -1326,7 +1326,7 @@ describe('BillingService', () => {
       expect(mockUpdateSubscriptionStatus).toHaveBeenCalledWith(mockClient, TEST_USER_ID, 'v1', 'active');
     });
 
-    it('does NOT reactivate canceled subscriptions (H-3)', async () => {
+    it('does NOT reactivate canceled subscriptions', async () => {
       const invoice = makeInvoice({ billing_reason: null });
       const event = makeEvent('invoice.paid', invoice);
       mockStripeWebhooksConstructEvent.mockReturnValue(event);
@@ -1483,7 +1483,7 @@ describe('BillingService', () => {
   // -------------------------------------------------------------------------
 
   describe('handleInvoicePaymentFailed', () => {
-    it('sets status to past_due and calls auditService.log with PAYMENT_FAILED (L-11)', async () => {
+    it('sets status to past_due and calls auditService.log with PAYMENT_FAILED', async () => {
       const invoice = makeInvoice();
       const event = makeEvent('invoice.payment_failed', invoice);
       mockStripeWebhooksConstructEvent.mockReturnValue(event);

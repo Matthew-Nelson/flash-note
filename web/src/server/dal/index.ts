@@ -7,7 +7,7 @@ export * from './organization-members';
 export * from './legal-acceptances';
 export * from './invite-codes';
 export * from './webhooks';
-// Phase 4 (04-01) — PHI Storage DAL modules
+// PHI Storage DAL modules
 export * from './patients';
 export * from './clinical-notes';
 export * from './note-versions';

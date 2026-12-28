@@ -219,7 +219,7 @@ class BillingService {
    * Create a Stripe checkout session.
    * Returns the checkout URL for client-side redirect.
    *
-   * H-2 guard: blocks checkout if user already has a subscription that has not ended.
+   * Blocks checkout if user already has a subscription that has not ended.
    */
   async createCheckoutSession(
     userId: string,
@@ -229,7 +229,7 @@ class BillingService {
     const user = await findUserById(userId);
     if (!user) throw new BillingError('user_not_found', 'User not found');
 
-    // H-2 guard: Block checkout if user already has a Stripe subscription.
+    // Block checkout if user already has a Stripe subscription.
     // Checking subscriptionId (not just 'active' status) prevents duplicate
     // subscriptions for users in 'past_due' or 'unpaid' states who already
     // have a billing relationship with Stripe. A canceled subscription has ended
@@ -519,7 +519,7 @@ class BillingService {
     const renewalInvoiceId = invoice.billing_reason === 'subscription_cycle' ? invoice.id : undefined;
 
     // One paid invoice does not mean the subscription is paid up: another can be open.
-    // H-3: this never reactivates a canceled subscription, which needs a new checkout.
+    // This never reactivates a canceled subscription, which needs a new checkout.
     const result = await this.storeStatus(userId, subscription.id, () => this.readStatus(subscription.id), renewalInvoiceId);
 
     if (result === 'user_not_found') {

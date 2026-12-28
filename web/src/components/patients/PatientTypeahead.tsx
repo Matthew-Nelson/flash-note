@@ -20,7 +20,7 @@ interface PatientTypeaheadProps {
    */
   fetchPatients: (query: string, signal: AbortSignal) => Promise<PatientMatch[]>;
   placeholder?: string;
-  /** Show a visible helper hint beneath the input. Defaults to UI-SPEC copy. */
+  /** Show a visible helper hint beneath the input. */
   helperText?: string;
 }
 
@@ -31,7 +31,7 @@ const MAX_RESULTS = 10;
 /**
  * WAI-ARIA 1.2 combobox for patient selection.
  *
- * Contract (locked in 04-UI-SPEC §Patient typeahead):
+ * Contract:
  *  - 250ms debounce on input change, AbortController per keystroke
  *  - Min 2 chars before firing search
  *  - Max 10 visible options; server may return more but UI clamps
@@ -39,7 +39,7 @@ const MAX_RESULTS = 10;
  *  - Selection collapses listbox, replaces input value with "{first} {last}",
  *    and renders a Clear (X) button on the right
  *  - Visually hidden aria-live region announces "{N} patients found"
- *  - M-7: listbox options, Clear button, and arrow button all expose 44px
+ *  - Listbox options, Clear button, and arrow button all expose 44px
  *    hit areas
  */
 export function PatientTypeahead({

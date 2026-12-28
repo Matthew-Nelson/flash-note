@@ -326,7 +326,7 @@ describe('generateNoteAction', () => {
     expect(mockGenerateNote).not.toHaveBeenCalled();
   });
 
-  it('logs ACCESS_DENIED audit when trial is expired (Fix 5 / HIPAA)', async () => {
+  it('logs ACCESS_DENIED audit when trial is expired (HIPAA)', async () => {
     mockGetSession.mockResolvedValueOnce(createSession({
       subscriptionStatus: 'trialing',
       trialEndsAt: new Date(0),
@@ -708,7 +708,7 @@ describe('generateNoteAction', () => {
     });
   });
 
-  // --- Plan 04-03 Task 3: findTemplateWithUserStyle + findPatientById wiring ---
+  // --- findTemplateWithUserStyle + findPatientById wiring ---
 
   it('prefers findTemplateWithUserStyle for the template load (user style overlay)', async () => {
     await generateNoteAction(makeFormData());
@@ -800,7 +800,7 @@ describe('generateNoteAction — unsupported numbers', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Task 3: saveNoteAction
+// saveNoteAction
 // ---------------------------------------------------------------------------
 
 function createMockPoolClient() {
@@ -1113,9 +1113,9 @@ describe('saveNoteAction', () => {
     expect(poolClient.release).toHaveBeenCalled();
   });
 
-  // --- M-2: PHI-in-logs guard ---
+  // --- PHI-in-logs guard ---
 
-  it('M-2: catch-block logger never includes PHI (quickNotes, content, patientContext, patient PII)', async () => {
+  it('catch-block logger never includes PHI (quickNotes, content, patientContext, patient PII)', async () => {
     mockCreateClinicalNote.mockRejectedValueOnce(new Error('db down'));
     const PHI_PATIENT_ID = '99999999-9999-9999-9999-999999999999';
     mockFindPatientById.mockResolvedValueOnce({
@@ -1144,7 +1144,7 @@ describe('saveNoteAction', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Task 3: updateNoteSectionsAction
+// updateNoteSectionsAction
 // ---------------------------------------------------------------------------
 
 function makeUpdateFormData(overrides: Record<string, string> = {}): FormData {
@@ -1251,9 +1251,9 @@ describe('updateNoteSectionsAction', () => {
     expect(mockAuditLogWithClient).not.toHaveBeenCalled();
   });
 
-  // --- M-1: UNIQUE (note_id, section_id, version) violation ---
+  // --- UNIQUE (note_id, section_id, version) violation ---
 
-  it('M-1: UNIQUE violation (pg 23505) on version INSERT surfaces as conflict with ROLLBACK + release', async () => {
+  it('UNIQUE violation (pg 23505) on version INSERT surfaces as conflict with ROLLBACK + release', async () => {
     const uniqueError = Object.assign(new Error('duplicate key'), { code: '23505' });
     mockCreateVersionForSection.mockRejectedValueOnce(uniqueError);
 
@@ -1294,7 +1294,7 @@ describe('updateNoteSectionsAction', () => {
     expect(poolClient.query).toHaveBeenCalledWith('COMMIT');
   });
 
-  it('M-2: catch-block logger never includes PHI', async () => {
+  it('catch-block logger never includes PHI', async () => {
     mockUpdateClinicalNoteContent.mockRejectedValueOnce(new Error('db down'));
     await updateNoteSectionsAction(makeUpdateFormData({
       sections: JSON.stringify({ [SUB_ID]: 'PHI_NEW_CONTENT' }),
@@ -1306,7 +1306,7 @@ describe('updateNoteSectionsAction', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Task 3: archiveNoteAction
+// archiveNoteAction
 // ---------------------------------------------------------------------------
 
 describe('archiveNoteAction', () => {
@@ -1364,7 +1364,7 @@ describe('archiveNoteAction', () => {
     );
   });
 
-  it('M-2: catch-block logger never includes PHI', async () => {
+  it('catch-block logger never includes PHI', async () => {
     mockArchiveClinicalNote.mockRejectedValueOnce(new Error('db down'));
     const result = await archiveNoteAction(NOTE_ID);
     expect(result).toEqual({ success: false, error: 'internal_error' });

@@ -25,7 +25,7 @@ const isNewPool = !globalForDb._flashnoteDb;
 /**
  * Build pg.Pool options with TLS enforcement in production.
  *
- * PHI-10 code-side prerequisite (per Phase 4 CONTEXT D-10): in production the
+ * In production the
  * connection to Postgres MUST be encrypted. Two acceptable paths:
  *   (a) Cloud SQL Auth Proxy sidecar — provides a local-socket tunnel that is
  *       already encrypted by Google's managed proxy. No app-level SSL needed;

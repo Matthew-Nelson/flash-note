@@ -11,7 +11,7 @@ interface HallucinationFlagProps {
 
 /**
  * HallucinationFlag: lists numbers in the draft that the clinician did not
- * enter, by section (PROMPT-02). It never blocks saving.
+ * enter, by section. It never blocks saving.
  *
  * The live region stays mounted while empty (Rule 13). Alert's default
  * role="alert" is assertive and would interrupt, so it is replaced.

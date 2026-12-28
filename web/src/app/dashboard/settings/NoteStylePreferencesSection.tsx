@@ -16,7 +16,7 @@ interface NoteStylePreferencesSectionProps {
 }
 
 /**
- * NoteStylePreferencesSection (Plan 04-03 Task 4c / PROMPT-03).
+ * NoteStylePreferencesSection
  *
  * Per-section radio groups for verbosity and styling. onChange fires
  * updateSectionStyleAction optimistically; on error, state reverts.

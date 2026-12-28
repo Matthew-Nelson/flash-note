@@ -53,7 +53,7 @@ describe('Server Config', () => {
     expect(log).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ PILOT_MODE: expect.any(Array) }));
   });
 
-  // L-7 fix: DATABASE_URL must start with postgres:// or postgresql://
+  // DATABASE_URL must start with postgres:// or postgresql://
   describe('DATABASE_URL validation', () => {
     it('should accept postgres:// prefix', async () => {
       env.DATABASE_URL = 'postgres://localhost:5432/flashnote';

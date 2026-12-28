@@ -46,7 +46,7 @@ export function hashToken(token: string): string {
 
 /**
  * Create and store a new token for a user.
- * H-7: Invalidates existing tokens of the same type in a transaction
+ * Invalidates existing tokens of the same type in a transaction
  * to prevent orphaned invalidation if the INSERT fails.
  * Returns the plain token for emailing.
  */

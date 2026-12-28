@@ -20,7 +20,7 @@ import type { PatientRow } from '@/lib/types/database';
  * Rule 10: all RETURNING paths defensively check `result.rows.length === 0`
  * before accessing `rows[0]`.
  *
- * M-6 (Plan 04-02): createPatient / updatePatient / archivePatient accept an
+ * createPatient / updatePatient / archivePatient accept an
  * optional `client: pg.PoolClient` so services/patients.ts can share a single
  * transaction between the business write and `auditService.logWithClient` per
  * Rule 9. When `client` is omitted the function falls back to the shared pool.
@@ -75,7 +75,7 @@ export interface CreatePatientDalInput {
  * to a single creating user) and may optionally include organizationId for
  * clinic-scoped patients.
  *
- * M-6: accepts an optional PoolClient so the insert can share a transaction
+ * Accepts an optional PoolClient so the insert can share a transaction
  * with a matching `auditService.logWithClient(PATIENT_CREATED)` write.
  */
 export async function createPatient(
@@ -210,7 +210,7 @@ export interface UpdatePatientDalInput {
  *
  * Returns null if the row does not exist, is archived, or is out-of-scope.
  *
- * M-6: accepts an optional PoolClient to share a transaction with
+ * Accepts an optional PoolClient to share a transaction with
  * `auditService.logWithClient(PATIENT_UPDATED)`.
  */
 export async function updatePatient(
@@ -263,7 +263,7 @@ export async function updatePatient(
  * Soft-delete a patient within scope. Returns true if a row was archived,
  * false otherwise (not found / already archived / out-of-scope).
  *
- * M-6: accepts an optional PoolClient to share a transaction with
+ * Accepts an optional PoolClient to share a transaction with
  * `auditService.logWithClient(PATIENT_ARCHIVED)`.
  */
 export async function archivePatient(

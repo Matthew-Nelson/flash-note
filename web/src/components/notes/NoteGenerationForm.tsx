@@ -314,12 +314,12 @@ function NoteDraftForm({
     <div>
       <StepIndicator activeStep={stage.name === 'editing' ? 1 : 2} />
 
-      {/* Error display — above form per spec */}
+      {/* Error display — above form */}
       <div ref={errorRef} tabIndex={-1} className="scroll-mt-36" aria-live="assertive">
         {errorCode && (
           <Alert variant="error" className="mb-5">
             {/* Prefer curated message from local table; fall back to shared
-                mapNoteError() which covers the Plan 04-03 codes. */}
+                mapNoteError(). */}
             {NOTE_ERROR_MESSAGES[errorCode] ?? mapNoteError(errorCode)}
           </Alert>
         )}

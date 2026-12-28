@@ -1,5 +1,5 @@
 -- 002_phi_storage.sql
--- Phase 4: PHI Storage — patients, clinical notes, per-section append-only versioning, templates.
+-- PHI Storage — patients, clinical notes, per-section append-only versioning, templates.
 --
 -- Adds 6 new tables:
 --   1. note_templates              (user/org-owned OR built-in; SOAP seeded below)
@@ -7,9 +7,9 @@
 --   3. patients                    (PHI: first/last name, DOB, contact, persistent context)
 --   4. clinical_notes              (PHI: JSONB content, quick_notes, patient_context snapshot)
 --   5. note_versions               (append-only per-section amendment trail; DB-level immutability triggers)
---   6. user_style_preferences      (per-user overlay for section verbosity/styling — Research §6.2 Option A)
+--   6. user_style_preferences      (per-user overlay for section verbosity/styling)
 --
--- Schema is additive-only (forward-only migration rule from Phase 3).
+-- Schema is additive-only (forward-only migrations).
 -- No changes to existing tables.
 
 -- Ensure pgcrypto for gen_random_uuid() (already present from 001, but defensive)
@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS patients (
   pronoun         TEXT,  -- validated by Zod (app layer), not CHECK — allows future pronoun values without migration
   phone           TEXT,
   email           TEXT,
-  context         TEXT,  -- persistent per-patient free-text context (PHI-04)
+  context         TEXT,  -- persistent per-patient free-text context
   archived_at     TIMESTAMPTZ,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -163,7 +163,7 @@ CREATE TRIGGER clinical_notes_updated_at
 -- NOTE_VERSIONS (append-only, DB-enforced immutability)
 -- ============================================================================
 -- Mirrors audit_logs immutability pattern (001_initial_schema.sql:95-127).
--- PHI-05 requires "original never deleted" and "immutable amendment trail";
+-- The original is never deleted and the amendment trail is immutable;
 -- DB triggers are the defense-in-depth layer on top of the DAL "no UPDATE/DELETE"
 -- convention. A developer cannot accidentally UPDATE a version row even via raw SQL.
 CREATE TABLE IF NOT EXISTS note_versions (
@@ -210,7 +210,7 @@ CREATE TRIGGER note_versions_no_delete
 -- ============================================================================
 -- USER_STYLE_PREFERENCES (per-user overlay for built-in template sections)
 -- ============================================================================
--- Research §6.2 Option A: users never mutate the built-in template seed row.
+-- Users never mutate the built-in template seed row.
 -- Instead, per-user overrides for (verbosity, styling) live in this overlay table.
 -- Generation DAL does LEFT JOIN and COALESCEs user values over template defaults.
 CREATE TABLE IF NOT EXISTS user_style_preferences (
@@ -234,9 +234,7 @@ CREATE TRIGGER user_style_preferences_updated_at
 -- ============================================================================
 -- Hard-coded UUIDs are stable across environments (dev, CI, staging, prod) —
 -- clinical_notes.content[].sectionId references them, so they must not drift.
--- prompt_instructions use placeholder strings that Plan 04-03 replaces during
--- the prompt-system cutover (clean cutover per D-06). Placeholder strings are
--- valid SQL so the seed applies cleanly even before the cutover.
+-- prompt_instructions start as placeholder strings, which migration 003 replaces.
 INSERT INTO note_templates (id, user_id, organization_id, name, is_builtin)
 VALUES ('00000000-0000-0000-0000-000000000001', NULL, NULL, 'SOAP Note', TRUE)
 ON CONFLICT (id) DO NOTHING;

@@ -154,7 +154,7 @@ describe('PatientInfoCard', () => {
     expect(screen.getByText('they/them')).toBeInTheDocument();
   });
 
-  // Phone formatting regression (UAT issue #1) — stored raw 10-digit string
+  // Phone formatting regression — stored raw 10-digit string
   // must render as (XXX) XXX-XXXX on the detail view.
   it('formats 10-digit phone as (XXX) XXX-XXXX on display', () => {
     const patient = createMockPatient({ phone: '5550100' });

@@ -324,10 +324,10 @@ describe('createPortalAction', () => {
 });
 
 // ---------------------------------------------------------------------------
-// H-1: price ID allowlist behavior
+// Price ID allowlist behavior
 // ---------------------------------------------------------------------------
 
-describe('H-1: price ID allowlist', () => {
+describe('price ID allowlist', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     mockCheckRateLimit.mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: 0 });

@@ -61,7 +61,7 @@ describe('PatientRow', () => {
     expect(btn.className).toContain('min-w-[44px]');
   });
 
-  it('clicking archive opens ConfirmDialog with UI-SPEC copy', async () => {
+  it('clicking archive opens ConfirmDialog with the archive copy', async () => {
     const user = userEvent.setup();
     const patient = mockItem({
       firstName: 'Jane',
@@ -77,7 +77,6 @@ describe('PatientRow', () => {
     expect(
       screen.getByText(/will be hidden from your active patient list/i),
     ).toBeInTheDocument();
-    // Buttons use UI-SPEC "Keep patient" / "Archive patient" labels
     expect(
       screen.getByRole('button', { name: 'Keep patient' }),
     ).toBeInTheDocument();

@@ -720,7 +720,7 @@ describe('GeneratedNote', () => {
     });
   });
 
-  // --- B-4: Inline editing tests ---
+  // --- Inline editing tests ---
 
   it('edit button toggles section into edit mode', async () => {
     const user = userEvent.setup();

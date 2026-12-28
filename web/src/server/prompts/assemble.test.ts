@@ -209,7 +209,7 @@ describe('assembleUserPrompt', () => {
     expect(prompt).not.toContain('You are a professional physical therapy documentation assistant');
   });
 
-  it('strips boundary-breakout attempts inside quickNotes (H-16)', () => {
+  it('strips boundary-breakout attempts inside quickNotes', () => {
     const prompt = assembleUserPrompt({
       noteType: 'daily_note',
       sections: soapSections,

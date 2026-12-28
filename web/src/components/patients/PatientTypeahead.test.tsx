@@ -264,7 +264,7 @@ describe('PatientTypeahead', () => {
     expect(screen.getByRole('combobox')).toHaveFocus();
   });
 
-  it('Clear button exposes 44px touch target (M-7)', () => {
+  it('Clear button exposes 44px touch target', () => {
     const selected = createMockPatient({
       id: 'p1',
       firstName: 'Jane',
@@ -282,7 +282,7 @@ describe('PatientTypeahead', () => {
     expect(clearBtn.className).toContain('min-w-[44px]');
   });
 
-  it('arrow toggle button exposes 44px touch target (M-7)', () => {
+  it('arrow toggle button exposes 44px touch target', () => {
     render(
       <PatientTypeahead
         selectedPatient={null}
@@ -295,7 +295,7 @@ describe('PatientTypeahead', () => {
     expect(arrow.className).toContain('min-w-[44px]');
   });
 
-  it('listbox options expose 44px touch targets (M-7)', async () => {
+  it('listbox options expose 44px touch targets', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const fetchFn = vi.fn(() => Promise.resolve(patients(3)));
     render(

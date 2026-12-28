@@ -11,7 +11,7 @@ vi.mock('@/server/db/config', () => ({
   },
 }));
 
-// T1 fix: Do NOT mock sanitizeIpAddress — let the real function run.
+// Do NOT mock sanitizeIpAddress — let the real function run.
 // This verifies that the source code actually calls sanitizeIpAddress.
 
 describe('legal-acceptances queries', () => {
@@ -158,7 +158,7 @@ describe('legal-acceptances queries', () => {
       expect(sql).toContain('document_type');
     });
 
-    // H-12 fix: Verify that empty rows throw
+    // Verify that empty rows throw
     it('should throw when INSERT RETURNING returns no rows', async () => {
       mockClient.query.mockResolvedValue({ rows: [] });
 

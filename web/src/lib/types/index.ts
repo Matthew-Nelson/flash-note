@@ -33,7 +33,7 @@ export type {
 } from './client';
 
 // ============================================================================
-// Phase 4 (04-01) — PHI Storage domain types
+// PHI Storage domain types
 // ============================================================================
 
 export type Verbosity = 'concise' | 'detailed';

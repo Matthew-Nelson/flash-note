@@ -249,6 +249,7 @@ Use the US Vertex endpoint set in [Deploy Pilot](../.github/workflows/deploy-pil
 - [ ] Register → verify email → log in → generate → save → log out
 - [ ] Stripe checkout (test mode) → webhook → subscription active → generation unlocked
 - [ ] TLS 1.2+ only at the public endpoint (check with SSL Labs)
+- [ ] Cloud SQL refuses unencrypted connections (check the instance's SSL mode). The app side is tested in `web/src/test/integration/db-config.test.ts`.
 - [ ] OWASP ZAP baseline scan against staging
 - [ ] No PHI in logs: generate a note with synthetic patient data and search the logs for it
 

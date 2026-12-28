@@ -92,8 +92,8 @@ export enum AuditAction {
   PILOT_ACCESS_EXTENDED = 'PILOT_ACCESS_EXTENDED',
   PILOT_GENERATION_CHANGED = 'PILOT_GENERATION_CHANGED',
   // ------------------------------------------------------------------
-  // Phase 4 (04-01) — PHI Storage audit actions.
-  // Added per Research §5.4. Existing values above MUST NOT be removed
+  // PHI Storage audit actions.
+  // Existing values above MUST NOT be removed
   // or reordered — external audit log queries depend on the string values.
   // ------------------------------------------------------------------
   PATIENT_CREATED = 'PATIENT_CREATED',

@@ -67,7 +67,7 @@ const ADCTokenResponseSchema = z.object({
 const ADC_TOKEN_TIMEOUT_MS = 5_000;
 
 /**
- * PROMPT-01 — Explicit Gemini safety settings (Plan 04-03 Task 1).
+ * Explicit Gemini safety settings.
  *
  * Every generateContent request sends this array so Gemini applies the clinician-
  * appropriate threshold instead of its (unstable) defaults. BLOCK_ONLY_HIGH is
@@ -76,7 +76,7 @@ const ADC_TOKEN_TIMEOUT_MS = 5_000;
  *
  * Rationale: §7.1 of https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/.planning/phases/04-phi-storage/04-RESEARCH.md
  *
- * m-7 — If Vertex AI ever rejects the string literal 'BLOCK_ONLY_HIGH' with a 400
+ * If Vertex AI ever rejects the string literal 'BLOCK_ONLY_HIGH' with a 400
  * Bad Request, switch this constant to the SDK enum form
  * ({ category: HarmCategory.HARM_CATEGORY_*, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH })
  * from @google-cloud/vertexai — DO NOT drop the setting, DO NOT downgrade to
@@ -217,7 +217,7 @@ export class GeminiProvider extends BaseLLMProvider {
             responseSchema: this.geminiSchema,
             ...(config.thinkingLevel && { thinkingConfig: { thinkingLevel: config.thinkingLevel } }),
           },
-          // PROMPT-01: explicit safety thresholds — top-level sibling per Vertex AI spec.
+          // Explicit safety thresholds — top-level sibling per Vertex AI spec.
           safetySettings: GEMINI_SAFETY_SETTINGS,
         }),
         signal: controller.signal,

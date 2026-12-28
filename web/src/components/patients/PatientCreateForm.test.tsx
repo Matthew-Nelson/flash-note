@@ -145,7 +145,7 @@ describe('PatientCreateForm', () => {
     expect(fd.get('context')).toBe('Chronic knee pain');
   });
 
-  // Phone mask regression (UAT issue #1) — input should format progressively
+  // Phone mask regression — input should format progressively
   // and submit the formatted value through FormData.
   it('formats phone input progressively as the user types', async () => {
     const user = userEvent.setup();
