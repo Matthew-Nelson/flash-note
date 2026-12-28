@@ -30,10 +30,15 @@ vi.mock('@/components/auth', () => ({
 const defaultUser = { email: 'therapist@example.com' };
 
 function renderSidebar(
-  props: { isOpen?: boolean; onClose?: () => void; user?: { email: string } } = {}
+  props: {
+    isOpen?: boolean;
+    onClose?: () => void;
+    onNavigate?: (href: string) => void;
+    user?: { email: string };
+  } = {}
 ) {
-  const { isOpen = false, onClose = vi.fn(), user = defaultUser } = props;
-  return render(<Sidebar user={user} isOpen={isOpen} onClose={onClose} />);
+  const { isOpen = false, onClose = vi.fn(), onNavigate = vi.fn(), user = defaultUser } = props;
+  return render(<Sidebar user={user} isOpen={isOpen} onClose={onClose} onNavigate={onNavigate} />);
 }
 
 describe('Sidebar', () => {
@@ -202,7 +207,7 @@ describe('Sidebar', () => {
   });
 
   // Mobile drawer auto-close regression (UAT issue #5) — clicking a nav link
-  // inside the mobile drawer fires onClose so the drawer dismisses as the
+  // inside the mobile drawer fires onNavigate so the drawer dismisses as the
   // route changes. Desktop nav links do NOT close (desktop has no drawer).
   describe('mobile drawer auto-close', () => {
     function getMobileDrawerLinks(): HTMLElement {
@@ -215,53 +220,53 @@ describe('Sidebar', () => {
       return drawer as HTMLElement;
     }
 
-    it('calls onClose when a nav link inside the mobile drawer is clicked', async () => {
+    it('calls onNavigate when a nav link inside the mobile drawer is clicked', async () => {
       const user = userEvent.setup();
-      const onClose = vi.fn();
-      renderSidebar({ isOpen: true, onClose });
+      const onNavigate = vi.fn();
+      renderSidebar({ isOpen: true, onNavigate });
       const drawer = getMobileDrawerLinks();
       const patientsLink = drawer.querySelector(
         'a[href="/dashboard/patients"]',
       );
       expect(patientsLink).not.toBeNull();
       await user.click(patientsLink!);
-      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/dashboard/patients');
     });
 
-    it('calls onClose when Dashboard link in mobile drawer is clicked', async () => {
+    it('calls onNavigate when Dashboard link in mobile drawer is clicked', async () => {
       const user = userEvent.setup();
-      const onClose = vi.fn();
-      renderSidebar({ isOpen: true, onClose });
+      const onNavigate = vi.fn();
+      renderSidebar({ isOpen: true, onNavigate });
       const drawer = getMobileDrawerLinks();
       const link = drawer.querySelector('a[href="/dashboard"]');
       await user.click(link!);
-      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/dashboard');
     });
 
-    it('calls onClose when Settings link in mobile drawer is clicked', async () => {
+    it('calls onNavigate when Settings link in mobile drawer is clicked', async () => {
       const user = userEvent.setup();
-      const onClose = vi.fn();
-      renderSidebar({ isOpen: true, onClose });
+      const onNavigate = vi.fn();
+      renderSidebar({ isOpen: true, onNavigate });
       const drawer = getMobileDrawerLinks();
       const link = drawer.querySelector('a[href="/dashboard/settings"]');
       await user.click(link!);
-      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/dashboard/settings');
     });
 
-    it('calls onClose when the New Note CTA in mobile drawer is clicked', async () => {
+    it('calls onNavigate when the New Note CTA in mobile drawer is clicked', async () => {
       const user = userEvent.setup();
-      const onClose = vi.fn();
-      renderSidebar({ isOpen: true, onClose });
+      const onNavigate = vi.fn();
+      renderSidebar({ isOpen: true, onNavigate });
       const drawer = getMobileDrawerLinks();
       const link = drawer.querySelector('a[href="/dashboard/notes/new"]');
       await user.click(link!);
-      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/dashboard/notes/new');
     });
 
     it('does NOT call onClose when a DESKTOP nav link is clicked', async () => {
       const user = userEvent.setup();
-      const onClose = vi.fn();
-      renderSidebar({ isOpen: false, onClose });
+      const onNavigate = vi.fn();
+      renderSidebar({ isOpen: false, onNavigate });
       // Desktop sidebar lives in `.hidden.lg\:flex`; click its Dashboard link.
       const desktop = document.querySelector('.hidden.lg\\:flex');
       expect(desktop).not.toBeNull();
@@ -269,7 +274,7 @@ describe('Sidebar', () => {
         'a[href="/dashboard"]',
       );
       await user.click(link!);
-      expect(onClose).not.toHaveBeenCalled();
+      expect(onNavigate).not.toHaveBeenCalled();
     });
   });
 });
