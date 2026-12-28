@@ -90,15 +90,6 @@ function PricingContent({
               </div>
               <div className="py-6">
                 <h3 className="text-lg font-semibold text-fn-text-primary mb-2">
-                  Is FlashNote HIPAA compliant?
-                </h3>
-                <p className="text-fn-text-secondary">
-                  Yes. We use encrypted connections, don&apos;t store patient notes, and maintain
-                  audit logs. We can provide a BAA for your clinic.
-                </p>
-              </div>
-              <div className="py-6">
-                <h3 className="text-lg font-semibold text-fn-text-primary mb-2">
                   Can I cancel anytime?
                 </h3>
                 <p className="text-fn-text-secondary">
