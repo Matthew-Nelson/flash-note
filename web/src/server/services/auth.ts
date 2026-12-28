@@ -102,7 +102,7 @@ export async function login(
     try {
       ({ alreadyLocked } = await recordFailedAttempt(user?.id ?? null, context));
     } catch (error) {
-      logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_record_failed', audit: true }, 'Lockout service error during failed attempt recording');
+      logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'service_auth', errorType: 'lockout_record_failed', audit: true }, 'Lockout service error during failed attempt recording');
     }
     await auditFailure(alreadyLocked ? 'account_locked' : undefined);
     return { success: false, error: 'invalid_credentials' };
@@ -114,7 +114,7 @@ export async function login(
     lockoutStatus = await getAccountLockoutStatus(user.id);
   } catch (error) {
     // Fail-secure: can't check lockout → deny access
-    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_check_failed', audit: true }, 'Lockout service error during status check');
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'service_auth', errorType: 'lockout_check_failed', audit: true }, 'Lockout service error during status check');
     await auditFailure('lockout_check_failed');
     return { success: false, error: 'invalid_credentials' };
   }
@@ -129,7 +129,7 @@ export async function login(
   try {
     await resetFailedAttempts(user.id);
   } catch (error) {
-    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_reset_failed', audit: true }, 'Lockout service error during failed attempts reset');
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'service_auth', errorType: 'lockout_reset_failed', audit: true }, 'Lockout service error during failed attempts reset');
   }
 
   // Transaction: recheck the password + create session (Rule 1). A reset that finished
@@ -331,7 +331,7 @@ export async function register(
     await sendVerificationEmail(email, verificationToken);
     emailSent = true;
   } catch (error) {
-    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'verification_email_failed' }, 'Failed to send verification email');
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'service_auth', errorType: 'verification_email_failed' }, 'Failed to send verification email');
   }
   await auditService.log({
     userId: user.id,

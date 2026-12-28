@@ -676,10 +676,13 @@ try {
 | Component Type | Pattern | Examples |
 |----------------|---------|----------|
 | DAL modules | `dal_{name}` | `dal_auth`, `dal_users`, `dal_billing` |
+| Services | `service_{name}` | `service_auth`, `service_note_generation` |
 | Server Actions | `action_{name}` | `action_login`, `action_generate_note` |
 | Route Handlers | `route_{name}` | `route_webhook`, `route_health` |
 | Proxy | `proxy` | `proxy` |
 | Client libs | `client_{name}` | `client_auth_context` |
+
+Other services keep their existing names, such as `audit_service`.
 
 **NEVER include (PHI/PII):**
 

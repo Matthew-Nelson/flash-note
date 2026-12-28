@@ -290,7 +290,7 @@ describe('auth service', () => {
 
       expect(result).toEqual({ success: false, error: 'invalid_credentials' });
       expect(mockLogger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ source: 'dal_auth', errorType: 'lockout_record_failed' }),
+        expect.objectContaining({ source: 'service_auth', errorType: 'lockout_record_failed' }),
         'Lockout service error during failed attempt recording'
       );
     });
@@ -394,7 +394,7 @@ describe('auth service', () => {
         token: expect.any(String),
       });
       expect(mockLogger.error).toHaveBeenCalledWith(
-        { err: resetErr, source: 'dal_auth', errorType: 'lockout_reset_failed', audit: true },
+        { err: resetErr, source: 'service_auth', errorType: 'lockout_reset_failed', audit: true },
         'Lockout service error during failed attempts reset'
       );
     });
@@ -434,7 +434,7 @@ describe('auth service', () => {
       expect(result).toEqual({ success: false, error: 'invalid_credentials' });
       expect(mockLogger.error).toHaveBeenCalledTimes(1);
       const [logContext] = mockLogger.error.mock.calls[0] as [Record<string, unknown>];
-      expect(logContext).toMatchObject({ source: 'dal_auth', errorType: 'lockout_record_failed', audit: true });
+      expect(logContext).toMatchObject({ source: 'service_auth', errorType: 'lockout_record_failed', audit: true });
       expect((logContext.err as Error).message).toBe('connection reset');
     });
 
@@ -450,7 +450,7 @@ describe('auth service', () => {
       expect(mockGetPoolClient).not.toHaveBeenCalled();
       expect(mockResetFailedAttempts).not.toHaveBeenCalled();
       const [logContext] = mockLogger.error.mock.calls[0] as [Record<string, unknown>];
-      expect(logContext).toMatchObject({ source: 'dal_auth', errorType: 'lockout_check_failed', audit: true });
+      expect(logContext).toMatchObject({ source: 'service_auth', errorType: 'lockout_check_failed', audit: true });
       expect((logContext.err as Error).message).toBe('query cancelled');
     });
   });
@@ -616,7 +616,7 @@ describe('auth service', () => {
       expect(mockSendVerificationEmail).toHaveBeenCalledWith('new@example.com', 'verification-token');
       const [logContext, message] = mockLogger.error.mock.calls[0] as [Record<string, unknown>, string];
       expect(message).toBe('Failed to send verification email');
-      expect(logContext).toMatchObject({ source: 'dal_auth', errorType: 'verification_email_failed' });
+      expect(logContext).toMatchObject({ source: 'service_auth', errorType: 'verification_email_failed' });
       expect((logContext.err as Error).message).toBe('resend 503');
       // PII: the email address must not appear in the log context or the audit row
       expect(JSON.stringify(logContext)).not.toContain('new@example.com');
