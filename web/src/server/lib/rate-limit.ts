@@ -29,6 +29,11 @@ interface RateLimiter {
   onOutage: OutagePolicy;
 }
 
+export interface AuthRateLimiter extends RateLimiter {
+  /** Allows one per window, so that only the first refusal in it is recorded. See `isFirstRefusal`. */
+  firstRefusal: RateLimiter | null;
+}
+
 /**
  * Create a rate limiter instance. Returns null when Redis is not configured (dev/test).
  */
@@ -48,36 +53,46 @@ function createLimiter(
   return { limit, name, onOutage };
 }
 
+/** A fail-closed limiter whose refusals go to the audit log, at most once per window. */
+function createAuthLimiter(
+  tokens: number,
+  window: Parameters<typeof Ratelimit.slidingWindow>[1],
+  name: string
+): AuthRateLimiter | null {
+  const limiter = createLimiter(tokens, window, name, 'fail-closed');
+  return limiter && { ...limiter, firstRefusal: createLimiter(1, window, `${name}_first_refusal`, 'fail-closed') };
+}
+
 // --- Auth rate limiters ---
 // "Keyed by IP" in this section means ipNetwork(ip), so one IPv6 /64 counts as one visitor.
 // The IP:email key uses the full address.
 
 /** 5 requests per 15 min, keyed by IP:email */
-export const loginRateLimit = createLimiter(5, '15 m', 'login', 'fail-closed');
+export const loginRateLimit = createAuthLimiter(5, '15 m', 'login');
 
 /** 30 requests per 15 min, keyed by IP. Looser because a clinic can share one IP. */
-export const loginIpRateLimit = createLimiter(30, '15 m', 'login_ip', 'fail-closed');
+export const loginIpRateLimit = createAuthLimiter(30, '15 m', 'login_ip');
 
 /** 3 requests per 1 hour, keyed by IP */
-export const registerRateLimit = createLimiter(3, '1 h', 'register', 'fail-closed');
+export const registerRateLimit = createAuthLimiter(3, '1 h', 'register');
 
 /** 3 requests per 1 hour, keyed by IP */
-export const verificationResendRateLimit = createLimiter(3, '1 h', 'verification_resend', 'fail-closed');
+export const verificationResendRateLimit = createAuthLimiter(3, '1 h', 'verification_resend');
 
 /** 10 requests per 15 min, keyed by IP */
-export const verificationCompleteRateLimit = createLimiter(10, '15 m', 'verification_complete', 'fail-closed');
+export const verificationCompleteRateLimit = createAuthLimiter(10, '15 m', 'verification_complete');
 
 /** 3 requests per 1 hour, keyed by IP */
-export const passwordResetRequestRateLimit = createLimiter(3, '1 h', 'password_reset_request', 'fail-closed');
+export const passwordResetRequestRateLimit = createAuthLimiter(3, '1 h', 'password_reset_request');
 
 /** 5 requests per 15 min, keyed by IP */
-export const passwordResetCompleteRateLimit = createLimiter(5, '15 m', 'password_reset_complete', 'fail-closed');
+export const passwordResetCompleteRateLimit = createAuthLimiter(5, '15 m', 'password_reset_complete');
 
 /** 10 requests per 15 min, keyed by IP — generous for read-only page-load validation */
-export const passwordResetValidateRateLimit = createLimiter(10, '15 m', 'password_reset_validate', 'fail-closed');
+export const passwordResetValidateRateLimit = createAuthLimiter(10, '15 m', 'password_reset_validate');
 
 /** 10 requests per 1 min, keyed by IP */
-export const inviteCodeValidateRateLimit = createLimiter(10, '1 m', 'invite_code_validate', 'fail-closed');
+export const inviteCodeValidateRateLimit = createAuthLimiter(10, '1 m', 'invite_code_validate');
 
 /** 5 requests per 15 min, keyed by IP */
 export const orgJoinRateLimit = createLimiter(5, '15 m', 'org_join', 'fail-closed');
@@ -153,6 +168,17 @@ export async function checkRateLimit(
     remaining: result.remaining,
     reset: result.reset,
   };
+}
+
+/**
+ * True for one refusal per limiter, network and window, across all instances.
+ *
+ * Takes the network rather than the key that was refused: a login key holds the email,
+ * so one blocked visitor could change the email to be "first" again each time.
+ * False when Redis cannot answer, because then nothing bounds the number of rows.
+ */
+export async function isFirstRefusal(limiter: AuthRateLimiter, network: string): Promise<boolean> {
+  return (await checkRateLimit(limiter.firstRefusal, network)).success;
 }
 
 /**
