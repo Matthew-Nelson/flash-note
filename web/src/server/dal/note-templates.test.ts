@@ -5,22 +5,16 @@ import {
   createMockTemplateRow,
   createMockTemplateSectionRow,
 } from '@/test/factories/note-template-factory';
-import type { QueryScope } from '@/lib/types';
 import {
   findBuiltinTemplates,
-  findTemplatesByScope,
   findTemplateWithUserStyle,
   isTemplateUsableByUser,
 } from './note-templates';
 
 const USER_A = '00000000-0000-0000-0000-0000000000a1';
-const ORG_A = '00000000-0000-0000-0000-00000000c0a1';
 const TEMPLATE = '00000000-0000-0000-0000-000000000001';
 const SUBJECTIVE = '00000000-0000-0000-0000-000000000011';
 const OBJECTIVE = '00000000-0000-0000-0000-000000000012';
-
-const userScope: QueryScope = { type: 'user', userId: USER_A };
-const orgScope: QueryScope = { type: 'organization', organizationId: ORG_A };
 
 describe('note-templates DAL', () => {
   // ---------------------------------------------------------------------------
@@ -105,58 +99,6 @@ describe('note-templates DAL', () => {
         .mockResolvedValueOnce({ rows: [] });
       const result = await findBuiltinTemplates();
       expect(result[0].sections).toEqual([]);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // findTemplatesByScope
-  // ---------------------------------------------------------------------------
-
-  describe('findTemplatesByScope', () => {
-    it('returns built-in templates + user-owned templates under user scope', async () => {
-      mockDbQuery.mockResolvedValueOnce({
-        rows: [
-          createMockTemplateRow({
-            id: 'builtin',
-            is_builtin: true,
-            name: 'SOAP Note',
-          }),
-          createMockTemplateRow({
-            id: 'custom',
-            is_builtin: false,
-            user_id: USER_A,
-            name: 'My Eval Template',
-          }),
-        ],
-      });
-
-      const result = await findTemplatesByScope(userScope);
-      expect(result).toHaveLength(2);
-      const [sql, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(sql).toContain('is_builtin = TRUE OR user_id = $1');
-      expect(params).toEqual([USER_A]);
-    });
-
-    it('scopes by organization_id under org scope', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-      await findTemplatesByScope(orgScope);
-      const [sql, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(sql).toContain('is_builtin = TRUE OR organization_id = $1');
-      expect(params).toEqual([ORG_A]);
-    });
-
-    it('filters archived_at IS NULL', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-      await findTemplatesByScope(userScope);
-      const [sql] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(sql).toContain('archived_at IS NULL');
-    });
-
-    it('orders built-ins first, then by name', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-      await findTemplatesByScope(userScope);
-      const [sql] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(sql).toContain('ORDER BY is_builtin DESC, name');
     });
   });
 

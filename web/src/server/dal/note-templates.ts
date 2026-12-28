@@ -3,12 +3,10 @@ import 'server-only';
 import type pg from 'pg';
 
 import { db } from '@/server/db';
-import { scopeWhereClause } from '@/server/dal/scope';
 import type {
   NoteTemplate,
   NoteTemplateSection,
   NoteTemplateWithSections,
-  QueryScope,
   Styling,
   Verbosity,
 } from '@/lib/types';
@@ -97,25 +95,6 @@ export async function findBuiltinTemplates(): Promise<NoteTemplateWithSections[]
 }
 
 /**
- * List templates visible within scope: built-in templates plus the caller's
- * own / their org's custom templates. Sections are not hydrated by this query
- * (callers that need sections should call findTemplateWithUserStyle).
- */
-export async function findTemplatesByScope(
-  scope: QueryScope
-): Promise<NoteTemplate[]> {
-  const { sql: scopeSql, params } = scopeWhereClause(scope, 1);
-
-  const result = await db.query<NoteTemplateRow>(
-    `SELECT ${TEMPLATE_COLUMNS} FROM note_templates
-     WHERE archived_at IS NULL AND (is_builtin = TRUE OR ${scopeSql})
-     ORDER BY is_builtin DESC, name`,
-    params
-  );
-  return result.rows.map((r) => rowToTemplate(r));
-}
-
-/**
  * Fetch a template with sections, overlaying per-user style preferences.
  *
  * Overlay rule: for each section, if the user has a row in user_style_preferences
@@ -123,8 +102,7 @@ export async function findTemplatesByScope(
  * default (verbosity, styling) is used. LEFT JOIN + COALESCE in SQL.
  *
  * Authorization: returns null unless the template is built-in or owned by
- * `userId`, the same visibility as findTemplatesByScope with a user scope.
- * Org-shared templates are not visible yet.
+ * `userId`. Org-shared templates are not visible yet.
  */
 export async function findTemplateWithUserStyle(
   templateId: string,

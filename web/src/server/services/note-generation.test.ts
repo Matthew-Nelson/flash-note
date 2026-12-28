@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { generateNote, type GenerateNoteInput } from './note-generation';
+import { UnsupportedTemplateError } from './note-generation/unsupported-template-error';
 import type { NoteTemplateWithSections } from '@/lib/types';
 import type { LLMRequestConfig } from '@/server/services/llm';
 
@@ -474,7 +475,7 @@ describe('generateNote (mock AI mode)', () => {
   });
 });
 
-describe('generateNote (non-SOAP template sections)', () => {
+describe('generateNote (template sections)', () => {
   const customTemplate: NoteTemplateWithSections = {
     ...soapTemplate,
     id: '00000000-0000-0000-0000-000000000002',
@@ -495,13 +496,28 @@ describe('generateNote (non-SOAP template sections)', () => {
     });
   });
 
-  it('matches titles case-insensitively and leaves unknown titles empty, in sortOrder', async () => {
-    const result = await generateNote(buildInput({ template: customTemplate }));
+  it('matches titles case-insensitively, in sortOrder', async () => {
+    const template = {
+      ...customTemplate,
+      sections: [
+        { ...soapTemplate.sections[1], id: 'sec-o', title: 'objective', sortOrder: 2 },
+        { ...soapTemplate.sections[0], id: 'sec-a', title: 'SUBJECTIVE', sortOrder: 1 },
+      ],
+    };
+
+    const result = await generateNote(buildInput({ template }));
 
     expect(result.content).toEqual([
       { sectionId: 'sec-a', title: 'SUBJECTIVE', content: 'S text' },
-      { sectionId: 'sec-b', title: 'Functional Outcomes', content: '' },
+      { sectionId: 'sec-o', title: 'objective', content: 'O text' },
     ]);
+  });
+
+  it('refuses a template with a section it cannot fill, without calling the model', async () => {
+    await expect(generateNote(buildInput({ template: customTemplate }))).rejects.toThrow(
+      UnsupportedTemplateError,
+    );
+    expect(mockProvider.generatePTNote).not.toHaveBeenCalled();
   });
 });
 
@@ -611,21 +627,20 @@ describe('generateNote (environment-dependent configuration)', () => {
     expect(mockProvider.generatePTNote).toHaveBeenCalledTimes(1);
   });
 
-  it('returns empty content for template sections the mock fixture does not know', async () => {
-    const mod = await importWithConfig({ USE_MOCK_AI: true });
+  it.each([
+    ['mock', { USE_MOCK_AI: true, PILOT_MODE: true }],
+    ['real', { USE_MOCK_AI: false, PILOT_MODE: true }],
+  ])('spends no pilot attempt on an unsupported template with the %s provider', async (_name, overrides) => {
+    const mod = await importWithConfig(overrides);
+    const { UnsupportedTemplateError: Refusal } = await import('./note-generation/unsupported-template-error');
     const template: NoteTemplateWithSections = {
       ...soapTemplate,
-      sections: [
-        { ...soapTemplate.sections[0], id: 'sec-s' },
-        { ...soapTemplate.sections[1], id: 'sec-x', title: 'Home Exercise Program' },
-      ],
+      sections: [soapTemplate.sections[0], { ...soapTemplate.sections[1], title: 'Home Exercise Program' }],
     };
 
-    const result = await mod.generateNote(buildInput({ template }));
+    await expect(mod.generateNote(buildInput({ template }), 'pilot-id')).rejects.toThrow(Refusal);
 
-    expect(result.content[0]).toMatchObject({ sectionId: 'sec-s', title: 'Subjective' });
-    expect(result.content[0].content).toContain('Patient reports pain level of 4/10');
-    expect(result.content[1]).toEqual({ sectionId: 'sec-x', title: 'Home Exercise Program', content: '' });
+    expect(mockReservePilotAttempt).not.toHaveBeenCalled();
     expect(mockProvider.generatePTNote).not.toHaveBeenCalled();
   });
 });

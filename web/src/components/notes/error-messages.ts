@@ -36,6 +36,8 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
     "This patient no longer exists or you don't have access to it.",
   template_unavailable:
     "The selected template isn't available. Please try again.",
+  template_unsupported:
+    'FlashNote can only write SOAP notes for now, and this template has other sections.',
   conflict:
     'This note was modified elsewhere. Refresh to see the latest version.',
   invalid_section_id:

@@ -566,6 +566,17 @@ describe('generateNoteAction', () => {
     expect(result).toEqual({ success: false, error: 'ai_error' });
   });
 
+  it('maps a template the generator cannot fill to template_unsupported', async () => {
+    const { UnsupportedTemplateError } = await import(
+      '@/server/services/note-generation/unsupported-template-error'
+    );
+    mockGenerateNote.mockRejectedValueOnce(new UnsupportedTemplateError());
+
+    const result = await generateNoteAction(toFormData({ noteType: 'daily_note', quickNotes: 'pt feels better' }));
+
+    expect(result).toEqual({ success: false, error: 'template_unsupported' });
+  });
+
   it('maps unknown errors to internal_error', async () => {
     mockGenerateNote.mockRejectedValueOnce(new Error('unexpected'));
 
