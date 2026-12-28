@@ -109,7 +109,7 @@ The app has no test mode for this. Each production check is met by the environme
 
 ## Coverage
 
-Provider: v8. Measured scope: `src/lib/**`, `src/components/**`, `src/server/**`. Excluded: tests, `src/test/**`, `src/app/**` (covered by e2e instead), type-only files, `src/server/db/migrate.ts`, and barrel `index.ts` files (full list in `vitest.config.ts`).
+Provider: v8. Measured scope: `src/lib/**`, `src/components/**`, `src/server/**`, `src/actions/**`, `src/hooks/**` and `src/proxy.ts`. Excluded: tests, `src/test/**`, `src/app/**` (covered by e2e instead), type-only files, `src/server/db/migrate.ts`, and barrel `index.ts` files (full list in `vitest.config.ts`).
 
 Thresholds (lines, functions, branches, statements): **95 / 95 / 95 / 95**. Vitest exits non-zero when any is below threshold.
 
