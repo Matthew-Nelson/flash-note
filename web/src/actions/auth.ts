@@ -18,6 +18,7 @@ import { refuseOverLimit, requireSession } from '@/server/lib/action-guard';
 import { getRequestContext } from '@/server/lib/request-context';
 import { ipNetwork } from '@/server/lib/request-utils';
 import { setSessionCookie, clearSessionCookie } from '@/server/lib/session-cookie';
+import { sanitizeFieldErrors } from '@/server/lib/validation';
 import {
   apiRateLimit,
   checkRateLimit,
@@ -91,7 +92,7 @@ export async function loginAction(formData: FormData): Promise<ActionResult<{ us
   const raw = Object.fromEntries(formData);
   const parsed = loginSchema.safeParse(raw);
   if (!parsed.success) {
-    return { success: false, error: 'validation_error', fieldErrors: parsed.error.flatten().fieldErrors };
+    return { success: false, error: 'validation_error', fieldErrors: sanitizeFieldErrors(parsed.error.flatten().fieldErrors, ['email', 'password']) };
   }
 
   const { email, password } = parsed.data;
@@ -143,7 +144,14 @@ export async function registerAction(formData: FormData): Promise<ActionResult<{
   };
   const parsed = (config.PILOT_MODE ? pilotRegisterSchema : registerSchema).safeParse(input);
   if (!parsed.success) {
-    return { success: false, error: 'validation_error', fieldErrors: parsed.error.flatten().fieldErrors };
+    return {
+      success: false,
+      error: 'validation_error',
+      fieldErrors: sanitizeFieldErrors(
+        parsed.error.flatten().fieldErrors,
+        ['email', 'password', 'confirmPassword', 'acceptedLegalTerms', 'fictionalOnly', 'inviteCode'],
+      ),
+    };
   }
 
   const { email, password, inviteCode } = parsed.data;
@@ -256,7 +264,7 @@ export async function requestPasswordResetAction(formData: FormData): Promise<Ac
   const raw = Object.fromEntries(formData);
   const parsed = requestPasswordResetSchema.safeParse(raw);
   if (!parsed.success) {
-    return { success: false, error: 'validation_error', fieldErrors: parsed.error.flatten().fieldErrors };
+    return { success: false, error: 'validation_error', fieldErrors: sanitizeFieldErrors(parsed.error.flatten().fieldErrors, ['email']) };
   }
 
   const { email } = parsed.data;
@@ -299,7 +307,7 @@ export async function resetPasswordAction(formData: FormData): Promise<ActionRes
   const raw = Object.fromEntries(formData);
   const parsed = fullResetPasswordSchema.safeParse(raw);
   if (!parsed.success) {
-    return { success: false, error: 'validation_error', fieldErrors: parsed.error.flatten().fieldErrors };
+    return { success: false, error: 'validation_error', fieldErrors: sanitizeFieldErrors(parsed.error.flatten().fieldErrors, ['token', 'password', 'confirmPassword']) };
   }
 
   const { token, password } = parsed.data;
@@ -340,7 +348,7 @@ export async function verifyEmailAction(formData: FormData): Promise<ActionResul
   const raw = Object.fromEntries(formData);
   const parsed = verifyEmailSchema.safeParse(raw);
   if (!parsed.success) {
-    return { success: false, error: 'validation_error', fieldErrors: parsed.error.flatten().fieldErrors };
+    return { success: false, error: 'validation_error', fieldErrors: sanitizeFieldErrors(parsed.error.flatten().fieldErrors, ['token']) };
   }
 
   const { token } = parsed.data;
@@ -392,7 +400,7 @@ export async function resendVerificationAction(formData: FormData): Promise<Acti
   const raw = Object.fromEntries(formData);
   const parsed = resendVerificationSchema.safeParse(raw);
   if (!parsed.success) {
-    return { success: false, error: 'validation_error', fieldErrors: parsed.error.flatten().fieldErrors };
+    return { success: false, error: 'validation_error', fieldErrors: sanitizeFieldErrors(parsed.error.flatten().fieldErrors, ['email']) };
   }
 
   const { email } = parsed.data;
@@ -453,7 +461,7 @@ export async function validateInviteCodeAction(formData: FormData): Promise<Acti
   const raw = Object.fromEntries(formData);
   const parsed = validateInviteCodeSchema.safeParse(raw);
   if (!parsed.success) {
-    return { success: false, error: 'validation_error', fieldErrors: parsed.error.flatten().fieldErrors };
+    return { success: false, error: 'validation_error', fieldErrors: sanitizeFieldErrors(parsed.error.flatten().fieldErrors, ['code']) };
   }
 
   const { code } = parsed.data;

@@ -72,7 +72,7 @@ interface RegisterContext extends SessionContext {
  * - Fail-secure: lockout check errors → deny access
  * - Fail-soft: lockout reset errors → allow login (user has valid credentials)
  * - Same error for invalid credentials and locked account (no lockout reveal)
- * - Every failure returned from here writes exactly one LOGIN_FAILED audit row
+ * - Every failure after the password check, returned or thrown, writes exactly one LOGIN_FAILED audit row
  */
 export async function login(
   email: string,
@@ -102,7 +102,7 @@ export async function login(
     try {
       ({ alreadyLocked } = await recordFailedAttempt(user?.id ?? null, context));
     } catch (error) {
-      logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_record_failed', audit: true }, 'Lockout service error during failed attempt recording');
+      logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'service_auth', errorType: 'lockout_record_failed', audit: true }, 'Lockout service error during failed attempt recording');
     }
     await auditFailure(alreadyLocked ? 'account_locked' : undefined);
     return { success: false, error: 'invalid_credentials' };
@@ -114,7 +114,7 @@ export async function login(
     lockoutStatus = await getAccountLockoutStatus(user.id);
   } catch (error) {
     // Fail-secure: can't check lockout → deny access
-    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_check_failed', audit: true }, 'Lockout service error during status check');
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'service_auth', errorType: 'lockout_check_failed', audit: true }, 'Lockout service error during status check');
     await auditFailure('lockout_check_failed');
     return { success: false, error: 'invalid_credentials' };
   }
@@ -129,7 +129,7 @@ export async function login(
   try {
     await resetFailedAttempts(user.id);
   } catch (error) {
-    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_reset_failed', audit: true }, 'Lockout service error during failed attempts reset');
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'service_auth', errorType: 'lockout_reset_failed', audit: true }, 'Lockout service error during failed attempts reset');
   }
 
   // Transaction: recheck the password + create session (Rule 1). A reset that finished
@@ -141,8 +141,9 @@ export async function login(
       return (await createSession(user.id, context, client)).token;
     });
   } catch (error) {
-    if (!(error instanceof SessionAccessDeniedError)) throw error;
-    await auditFailure('session_access_denied');
+    const accessDenied = error instanceof SessionAccessDeniedError;
+    await auditFailure(accessDenied ? 'session_access_denied' : 'session_error');
+    if (!accessDenied) throw error;
     return { success: false, error: 'pilot_access_ended' };
   }
 
@@ -330,7 +331,7 @@ export async function register(
     await sendVerificationEmail(email, verificationToken);
     emailSent = true;
   } catch (error) {
-    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'verification_email_failed' }, 'Failed to send verification email');
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'service_auth', errorType: 'verification_email_failed' }, 'Failed to send verification email');
   }
   await auditService.log({
     userId: user.id,

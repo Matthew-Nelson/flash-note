@@ -1,4 +1,4 @@
-import { test, expect, type BrowserContext } from '@playwright/test';
+import { test, expect, type BrowserContext, type Request } from '@playwright/test';
 
 import { fill, signInNewUser } from './fixtures/web';
 import { breakSessionLookups, restoreSessionLookups, uniqueWord } from './helpers/db';
@@ -30,11 +30,14 @@ test('a page load says the outage is temporary, and Try Again recovers it', asyn
   await expect(page.getByRole('heading', { name: 'Account Settings' })).toHaveCount(0);
 
   // The first error stays on screen until the refetch ends, so seeing it proves nothing
-  const refetch = page.waitForResponse(
-    (response) => response.request().method() === 'GET' && response.url().includes('/dashboard/settings'),
-  );
+  // The browser can abort the failed refetch partway, and then finished() never resolves
+  const isRefetch = (request: Request) => request.method() === 'GET' && request.url().includes('/dashboard/settings');
+  const refetchEnded = Promise.race([
+    page.waitForEvent('requestfinished', isRefetch),
+    page.waitForEvent('requestfailed', isRefetch),
+  ]);
   await page.getByRole('button', { name: 'Try Again' }).click();
-  await (await refetch).finished();
+  await refetchEnded;
   await expect(page.getByText(UNAVAILABLE)).toBeVisible();
   expect(await hasSessionCookie(context)).toBe(true);
 
