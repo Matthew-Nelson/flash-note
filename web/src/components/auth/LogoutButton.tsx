@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { logoutAction } from '@/actions/auth';
 import { Alert, Button } from '@/components/ui';
-import { toRequestFailure } from '@/lib/request-failure';
+import { SIGN_OUT_UNCONFIRMED_MESSAGE, toRequestFailure } from '@/lib/request-failure';
 import { clearClipboard } from '@/lib/utils/clear-clipboard';
 
 export function LogoutButton() {
@@ -35,7 +35,7 @@ export function LogoutButton() {
       <div aria-live="assertive">
         {failed && (
           <Alert variant="error" className="mt-2">
-            We couldn’t sign you out. You’re still signed in. Try again.
+            {SIGN_OUT_UNCONFIRMED_MESSAGE}
           </Alert>
         )}
       </div>

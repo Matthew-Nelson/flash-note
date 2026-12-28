@@ -117,7 +117,7 @@ describe('LogoutButton', () => {
     expect(eventCallOrder).toBeLessThan(logoutCallOrder);
   });
 
-  it('says the user is still signed in when the request fails, and lets them try again', async () => {
+  it('claims neither outcome when the response is lost, and lets the user try again', async () => {
     mockLogoutAction.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const clear = vi.fn();
     window.addEventListener('flashnote:logout', clear);
@@ -126,7 +126,9 @@ describe('LogoutButton', () => {
     render(<LogoutButton />);
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('You’re still signed in.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We couldn’t confirm that you’re signed out. Try again.',
+    );
     expect(clear).toHaveBeenCalledOnce();
 
     // Resolved below: React holds every later transition behind one left open.

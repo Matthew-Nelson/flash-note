@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
 
 import { fill, signInNewUser } from './fixtures/web';
-import { createUser, findUserByEmail, uniqueEmail } from './helpers/db';
+import { createUser, deleteSessions, findUserByEmail, uniqueEmail } from './helpers/db';
 import { invalidPasswords } from './helpers/test-data';
 
 /**
@@ -171,3 +171,41 @@ test('signing out says when the clipboard could not be cleared', async ({ page }
     'You’re signed out, but we couldn’t clear your clipboard. If you copied a note, copy something else to replace it.',
   );
 });
+
+for (const { name, lose } of [
+  { name: 'the request never reached the server', lose: (route: Route) => route.abort() },
+  {
+    name: 'the server had already signed the user out',
+    lose: async (route: Route) => {
+      await route.fetch();
+      await route.abort();
+    },
+  },
+  {
+    name: 'the session is gone but its cookie is not',
+    lose: async (route: Route, userId: string) => {
+      await deleteSessions(userId);
+      await route.abort();
+    },
+  },
+]) {
+  test(`a lost sign-out response can be retried when ${name}`, async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'lost-sign-out' });
+    let lost = false;
+    await page.route('**/dashboard', async (route) => {
+      if (lost || !route.request().headers()['next-action']) return route.fallback();
+      lost = true;
+      await lose(route, user.id);
+    });
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'sign' })).toHaveText(
+      'We couldn’t confirm that you’re signed out. Try again.',
+    );
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL('/login');
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  });
+}
+

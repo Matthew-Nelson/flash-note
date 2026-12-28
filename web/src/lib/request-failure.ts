@@ -2,6 +2,9 @@ import { unstable_rethrow } from 'next/navigation';
 
 import { reportActionFailure } from '@/lib/telemetry';
 
+/** A lost response doesn't say whether the server acted, so claim neither. */
+export const SIGN_OUT_UNCONFIRMED_MESSAGE = 'We couldn’t confirm that you’re signed out. Try again.';
+
 /**
  * A Server Action call rejects when no usable response arrives: the connection
  * dropped, or a deploy replaced the action. Uncaught, that reaches the route's

@@ -108,3 +108,24 @@ test('signing out from the error page says when the clipboard could not be clear
   expect(await hasSessionCookie(context)).toBe(false);
 });
 
+test('the error page stays and offers another try when the sign-out response is lost', async ({ context, page }) => {
+  await signInNewUser(page, { label: 'outage-lost-sign-out' });
+  await breakSessionLookups();
+  await page.getByRole('link', { name: 'Templates' }).click();
+  await expect(page.getByText(UNAVAILABLE)).toBeVisible();
+
+  let lost = false;
+  await page.route('**/*', (route) => {
+    if (lost || !route.request().headers()['next-action']) return route.fallback();
+    lost = true;
+    return route.abort();
+  });
+  await page.getByRole('button', { name: 'Return to sign in' }).click();
+  await expect(page.getByText('We couldn’t confirm that you’re signed out. Try again.')).toBeVisible();
+  expect(await hasSessionCookie(context)).toBe(true);
+
+  await page.getByRole('button', { name: 'Return to sign in' }).click();
+  await expect(page).toHaveURL('/login');
+  expect(await hasSessionCookie(context)).toBe(false);
+});
+
