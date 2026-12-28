@@ -253,11 +253,13 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
     expect(await noteCount()).toBe(0);
   });
 
-  it('saves a note whose shorthand holds characters PostgreSQL cannot store', async () => {
+  it('saves a note whose shorthand and context hold characters PostgreSQL cannot store', async () => {
     const quickNotes = 'Fictional\u0000 knee pain \ud800improved.';
-    const noteId = await save(await generate({ quickNotes }), { fields: { quickNotes } });
-    expect(await rows('SELECT quick_notes FROM clinical_notes WHERE id = $1', [noteId]))
-      .toEqual([{ quick_notes: 'Fictional knee pain \ufffdimproved.' }]);
+    const note = await generate({ quickNotes, patientContext: 'Six\u0000 weeks \ud800post-op' });
+    expect(note.patientContext).toBe('Six weeks \ufffdpost-op');
+    const noteId = await save(note, { fields: { quickNotes } });
+    expect(await rows('SELECT quick_notes, patient_context FROM clinical_notes WHERE id = $1', [noteId]))
+      .toEqual([{ quick_notes: 'Fictional knee pain \ufffdimproved.', patient_context: 'Six weeks \ufffdpost-op' }]);
   });
 
   it('refuses different text once the note was edited elsewhere, and still recognises the same text', async () => {
