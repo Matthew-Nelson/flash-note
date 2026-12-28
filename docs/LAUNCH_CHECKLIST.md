@@ -230,19 +230,14 @@ This has not been tested, and there is no script for it. The app cannot do it: i
 
 Before using it on the pilot, write the procedure down and rehearse it with a fictional note in a disposable database.
 
-## Infrastructure (Terraform in `infra/`)
+## Infrastructure
 
-The Terraform is written. Nothing in the repo shows it has been applied (both tfvars files still contain placeholders), and this stack has not been deployed. The pilot uses its own workflow and project.
+The repo has no setup for a deployment beyond the pilot, which has its own workflow and project. The [Terraform](https://github.com/Matthew-Nelson/flash-note/tree/3f1778940d728b07b19b1fa7ce4455c2edaa762e/infra) and [Deploy workflow](https://github.com/Matthew-Nelson/flash-note/blob/3f1778940d728b07b19b1fa7ce4455c2edaa762e/.github/workflows/deploy.yml) for one were never applied and have been removed.
 
-- [ ] Replace `OWNER_PLACEHOLDER` / `OWNER_ID_PLACEHOLDER` in `infra/staging.tfvars` and `infra/production.tfvars`
-- [ ] Replace the `gemini-2.5-flash` pins (recorded as retired by Google in December 2026) in `infra/cloudrun-service.tf` and `.github/workflows/deploy.yml` (staging and production). They override the app default of `gemini-3.5-flash-lite`. Move `GEMINI_API_URL` to the US endpoint used by `.github/workflows/deploy-pilot.yml` at the same time.
-- [ ] Confirm `TRUSTED_PROXY_COUNT=2` for the load balancer path by sending a made-up `X-Forwarded-For` value and checking the recorded address. A value that is too high lets callers choose their own IP and avoid rate limits.
-- [ ] Apply staging Terraform, then production
-- [ ] Populate Secret Manager values (secret names in `infra/secrets.tf`)
-- [ ] Set `cloudrun_min_instances = 1` in `infra/production.tfvars` before real traffic (currently `0`)
-- [ ] Re-enable the Deploy workflow in GitHub (currently `disabled_manually`). `.github/workflows/deploy.yml` deploys on every green CI run on `main`.
-- [ ] Point DNS at the load balancer (`manage_dns = false` by default; DNS is managed outside Terraform)
-- [ ] Test a Cloud SQL backup restore (backups are configured in `infra/database.tf`: 30 retained)
+- [ ] Define staging and production hosting, database, secrets and deployment
+- [ ] Set `TRUSTED_PROXY_COUNT` for the chosen path, then send a made-up `X-Forwarded-For` value and check the recorded address. A value that is too high lets callers choose their own IP and avoid rate limits.
+- [ ] Keep at least one instance running before real traffic
+- [ ] Test a database backup restore
 
 ## Verification in staging
 
@@ -250,7 +245,7 @@ The Terraform is written. Nothing in the repo shows it has been applied (both tf
 - [ ] Note generation works through Vertex AI with ADC (not an API key)
 - [ ] Register → verify email → log in → generate → save → log out
 - [ ] Stripe checkout (test mode) → webhook → subscription active → generation unlocked
-- [ ] TLS 1.2+ only at the load balancer (check with SSL Labs)
+- [ ] TLS 1.2+ only at the public endpoint (check with SSL Labs)
 - [ ] OWASP ZAP baseline scan against staging
 - [ ] No PHI in logs: generate a note with synthetic patient data and search the logs for it
 
@@ -259,7 +254,7 @@ The Terraform is written. Nothing in the repo shows it has been applied (both tf
 - [ ] Cloud Logging sink exporting audit entries to Cloud Storage with 6-year locked retention
 - [ ] Alert policies: error spikes, auth failures, webhook failures
 - [ ] External uptime monitor
-- [ ] Schedule `/api/cleanup/webhook-events` (Cloud Scheduler; `CLEANUP_SECRET` is already wired). Nothing calls it today.
+- [ ] Schedule `/api/cleanup/webhook-events` with `CLEANUP_SECRET`. Nothing calls it today.
 - [ ] Decide on session and email-token cleanup: `cleanupExpiredSessions` (`web/src/server/dal/sessions.ts`) and `cleanupExpiredTokens` (`web/src/server/services/token.ts`) exist, but nothing calls them
 
 ## Payments

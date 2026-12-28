@@ -102,7 +102,7 @@ The `processed_webhook_events` table stores event IDs to prevent duplicate proce
 
 - Route Handler: `POST /api/cleanup/webhook-events` (`web/src/app/api/cleanup/webhook-events/route.ts`). Requires `Authorization: Bearer <CLEANUP_SECRET>` and deletes events older than 7 days.
 - DAL: `cleanupOldWebhookEvents(daysToKeep = 7)` in `web/src/server/dal/webhooks.ts`.
-- Scheduling: the route's comment says it is called by Cloud Scheduler, but no scheduler is defined. A search of `infra/` and `.github/` finds only the `CLEANUP_SECRET` secret wiring (`infra/secrets.tf`, `infra/cloudrun-service.tf`). A scheduled caller still has to be created.
+- Scheduling: the route's comment says it is called by Cloud Scheduler, but no scheduler is defined, and Deploy Pilot does not set `CLEANUP_SECRET`. A scheduled caller still has to be created.
 
 **Retention:** 7 days is safe (Stripe retries for up to 72 hours).
 

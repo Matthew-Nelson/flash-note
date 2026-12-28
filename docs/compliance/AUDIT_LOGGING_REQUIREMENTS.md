@@ -22,7 +22,7 @@ HIPAA's Security Rule mandates audit controls as part of the Technical Safeguard
 
 **Current Status:** Not Enforced
 
-**Cloud Logging sink:** The 6-year Cloud Logging log sink / locked-retention bucket is not configured. `infra/*.tf` contains no log sink or log bucket resource (`grep -rniE "sink" infra/*.tf` returns nothing), and the only retention settings in `infra/database.tf` are Cloud SQL transaction-log and backup retention. Retention of the `audit_logs` table itself is not enforced by any job or policy.
+**Cloud Logging sink:** The 6-year Cloud Logging log sink / locked-retention bucket is not configured. Nothing in the repo defines a log sink or log bucket. Retention of the `audit_logs` table itself is not enforced by any job or policy.
 
 **Gap:** No retention enforcement mechanism exists. We need:
 - Documented retention policy
@@ -262,7 +262,7 @@ If the audit row for a password reset or an email verification cannot be written
 
 | Requirement | Priority | Current State | What's Needed |
 |-------------|----------|---------------|---------------|
-| **Retention enforcement** | High | No policy enforced; no Cloud Logging sink configured in `infra/` | Documented 6-year policy + sink/archival job |
+| **Retention enforcement** | High | No policy enforced; no Cloud Logging sink configured | Documented 6-year policy + sink/archival job |
 | **Log integrity protection** | ✅ Complete | Database triggers in `001_initial_schema.sql` prevent UPDATE/DELETE/TRUNCATE | — |
 | **Regular review process** | High | Not documented | Review procedure + tooling to make reviews practical |
 

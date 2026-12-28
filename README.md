@@ -27,7 +27,7 @@ Single Next.js 16 application with an integrated server-side backend — no sepa
 | Payments | Stripe |
 | Styling | Tailwind CSS |
 | Logging | Pino (structured, GCP Cloud Logging format) |
-| Deployment | Google Cloud Run (invite-only pilot with fictional cases; the Terraform in `infra/` is not applied) |
+| Deployment | Google Cloud Run (invite-only pilot with fictional cases) |
 
 ## Getting Started
 
@@ -88,7 +88,6 @@ web/src/
   actions/          # Server Actions (auth, billing, notes, patients, templates)
   test/             # Test setup, helpers, factories, integration tests
 web/tests/e2e/      # Playwright suite
-infra/              # Terraform for Google Cloud
 ```
 
 ## Documentation

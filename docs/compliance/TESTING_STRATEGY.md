@@ -102,11 +102,9 @@ Enforcement points:
 
 `Web` job, in order: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test:ci`, `pnpm build`, a build of the release container, a migration run from that container against a disposable PostgreSQL 18, a coverage summary written to the step summary, and `pnpm audit --audit-level=high` (`continue-on-error: true`, advisory only).
 
-`Terraform Plan` job (pull requests only) runs a plan when `infra/**` changed. `CI Success` fails if `Web` did not succeed or the plan failed.
+`CI Success` fails if `Web` did not succeed.
 
 `.github/workflows/e2e.yml` runs on pushes to `main`, every pull request, and `workflow_dispatch`. On a pull request its test job is skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, it uses a `postgres:15` service container, runs `pnpm test:db` against `flashnote_test`, then installs Chromium and runs Playwright against `flashnote_e2e`. Playwright report and test results are uploaded as artifacts (7-day retention).
-
-`.github/workflows/deploy.yml` exists and is triggered after CI on `main`. Deployment is not part of testing and is out of scope here.
 
 ## Known Gaps
 
