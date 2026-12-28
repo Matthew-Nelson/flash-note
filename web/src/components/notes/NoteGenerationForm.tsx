@@ -1,7 +1,7 @@
 'use client';
 
 import { useDraftGuard } from '@/hooks/use-draft-guard';
-import { useState, useEffect, useRef, useSyncExternalStore, useTransition } from 'react';
+import { useState, useEffect, useReducer, useRef, useSyncExternalStore, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { generateNoteAction, saveNoteAction } from '@/actions/notes';
 import type { GenerateNoteResponse } from '@/actions/notes';
@@ -17,8 +17,10 @@ import { loadNotePatient, searchNotePatients } from '@/actions/patients';
 import { PatientTypeahead } from '@/components/patients/PatientTypeahead';
 import { PatientCreateForm } from '@/components/patients/PatientCreateForm';
 import { PatientContextPreview } from './PatientContextPreview';
+import { StepIndicator } from './StepIndicator';
 import { PilotReminder, usePilotMode } from '../PilotReminder';
 import { mapNoteError } from './error-messages';
+import { INITIAL_NOTE_STAGE, noteStageReducer } from './note-stage';
 
 export const NOTE_ERROR_MESSAGES: Record<string, string> = {
   unauthenticated: 'Please sign in to generate notes.',
@@ -59,53 +61,6 @@ const NOTE_TYPE_LABELS: Record<NoteType, string> = {
   discharge: 'Discharge',
 };
 
-/** Step indicator rendered above the form */
-function StepIndicator({ activeStep }: { activeStep: 1 | 2 }) {
-  return (
-    <nav aria-label="Form steps" className="flex items-center gap-2 mb-4 text-center print:hidden">
-      <div className="flex items-center gap-2">
-        <span
-          className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-semibold ${
-            activeStep === 1
-              ? 'bg-fn-primary text-white'
-              : 'bg-fn-success text-white'
-          }`}
-          aria-current={activeStep === 1 ? 'step' : undefined}
-        >
-          {activeStep === 1 ? '1' : '✓'}
-        </span>
-        <span
-          className={`text-fn-sm font-medium ${
-            activeStep === 1 ? 'text-fn-text-primary' : 'text-fn-text-secondary'
-          }`}
-        >
-          Enter Notes
-        </span>
-      </div>
-      <div className="flex-1 h-px bg-fn-border mx-1" aria-hidden="true" />
-      <div className="flex items-center gap-2">
-        <span
-          className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-semibold ${
-            activeStep === 2
-              ? 'bg-fn-primary text-white'
-              : 'bg-fn-bg-secondary text-fn-text-secondary border border-fn-border'
-          }`}
-          aria-current={activeStep === 2 ? 'step' : undefined}
-        >
-          2
-        </span>
-        <span
-          className={`text-fn-sm font-medium ${
-            activeStep === 2 ? 'text-fn-text-primary' : 'text-fn-text-secondary'
-          }`}
-        >
-          Review &amp; Save
-        </span>
-      </div>
-    </nav>
-  );
-}
-
 export interface NoteGenerationFormProps {
   /** When /notes/new?patientId=... is visited, the server component preloads
    * the patient and passes it here so the context panel renders immediately. */
@@ -126,10 +81,27 @@ async function searchPatients(query: string, signal: AbortSignal) {
 // Before hydration a native date edit can be overwritten by the client default.
 const subscribeToHydration = () => () => {};
 
-export function NoteGenerationForm({
+export function NoteGenerationForm(props: NoteGenerationFormProps) {
+  const [formKey, setFormKey] = useState(0);
+  // Rule 4: the page's props outlive the cleanup, so a form remounted after it
+  // must not be given the preloaded patient again.
+  const [phiCleared, setPhiCleared] = useState(false);
+  return (
+    <NoteDraftForm
+      key={formKey}
+      {...(phiCleared ? {} : props)}
+      onStored={() => setFormKey((key) => key + 1)}
+      onPhiCleared={() => setPhiCleared(true)}
+    />
+  );
+}
+
+function NoteDraftForm({
   selectedPatient: initialPatient,
   initialPatientId = null,
-}: NoteGenerationFormProps = {}) {
+  onStored,
+  onPhiCleared,
+}: NoteGenerationFormProps & { onStored: () => void; onPhiCleared: () => void }) {
   const [selectedPatient, setSelectedPatient] = useState(initialPatient);
   const pilotMode = usePilotMode();
   const [picker, setPicker] = useState<'search' | 'create' | 'loading' | null>(null);
@@ -145,27 +117,29 @@ export function NoteGenerationForm({
   const [duration, setDuration] = useState<string>('');
   const [quickNotes, setQuickNotes] = useState('');
   const [patientContext, setPatientContext] = useState('');
-  const [generatedNote, setGeneratedNote] = useState<GenerateNoteResponse | null>(null);
-  const [errorCode, setErrorCode] = useState<string | null>(null);
+  // The inputs stay outside the stage: they outlive a discard, and saving reads
+  // them.
+  const [stage, dispatch] = useReducer(noteStageReducer, INITIAL_NOTE_STAGE);
+  const draft = stage.name === 'reviewing' || stage.name === 'saving' ? stage.note : null;
+  const errorCode = stage.name === 'editing' ? stage.error : null;
+  const fieldErrors = stage.name === 'editing' ? stage.fieldErrors : null;
   // Save errors use the shared note copy: the local table above is worded for
   // generation ("sign in to generate notes").
-  const [saveErrorCode, setSaveErrorCode] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
+  const saveErrorCode = stage.name === 'reviewing' ? stage.saveError : null;
+  // Separate from the stage, which PHI cleanup resets at once: the inputs stay
+  // locked until a request still in flight settles.
   const [isPending, startTransition] = useTransition();
-  // Separate from isPending, which stays true until the request settles: PHI
-  // cleanup has to take the shorthand off screen while one is still in flight.
-  const [isGenerating, setIsGenerating] = useState(false);
   const [shorthandOpen, setShorthandOpen] = useState(false);
-  const [isSaving, startSaving] = useTransition();
+  const [, startSaving] = useTransition();
   const router = useRouter();
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const discardRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (saveErrorCode || errorCode) errorRef.current?.focus();
   }, [saveErrorCode, errorCode]);
 
-  const hasDraft = !!(quickNotes.trim() || patientContext.trim() || generatedNote || picker === 'create');
+  const isStored = stage.name === 'saving' && stage.stored;
+  const hasDraft = !isStored && !!(quickNotes.trim() || patientContext.trim() || draft || picker === 'create');
 
   useDraftGuard(hasDraft);
 
@@ -193,32 +167,28 @@ export function NoteGenerationForm({
   const quickNotesRef = useRef<HTMLTextAreaElement>(null);
   const focusNotesAfterDiscard = useRef(false);
   useEffect(() => {
-    if (!generatedNote && !isPending && focusNotesAfterDiscard.current) {
+    if (!draft && !isPending && focusNotesAfterDiscard.current) {
       focusNotesAfterDiscard.current = false;
       quickNotesRef.current?.focus();
     }
-  }, [generatedNote, isPending]);
+  }, [draft, isPending]);
 
   // Rule 4: Clear all PHI state when logout is initiated OR when navigating
   // away from /dashboard/notes/new via usePhiCleanup.
   function clearPhi() {
     generationRef.current += 1;
+    onPhiCleared();
     returnPatientFocus.current = false;
     setPicker(null);
     setLookupFailed(false);
     setSelectedPatient(null);
-    setConfirmDiscard(false);
+    dispatch({ type: 'cleared' });
     setQuickNotes('');
     setPatientContext('');
     setModality('in_person');
     setDuration('');
     setVisitDate('');
-    setGeneratedNote(null);
-    setIsGenerating(false);
     setShorthandOpen(false);
-    setErrorCode(null);
-    setSaveErrorCode(null);
-    setFieldErrors(null);
   }
   const cleanupRef = useRef(clearPhi);
 
@@ -253,8 +223,6 @@ export function NoteGenerationForm({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!validVisitDate || picker || (selectedPatient?.context && patientContext.trim())) return;
-    setErrorCode(null);
-    setFieldErrors(null);
     const formData = new FormData();
     formData.set('noteType', noteType);
     formData.set('modality', modality);
@@ -268,14 +236,13 @@ export function NoteGenerationForm({
     // once from flashing the skeleton.
     const parsed = generateNoteSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) {
-      setErrorCode('validation_error');
-      setFieldErrors(parsed.error.flatten().fieldErrors);
+      dispatch({ type: 'inputRejected', fieldErrors: parsed.error.flatten().fieldErrors });
       // The effect above only runs when the code changes, not on a repeat.
       errorRef.current?.focus();
       return;
     }
 
-    setIsGenerating(true);
+    dispatch({ type: 'generateStarted' });
     const generation = ++generationRef.current;
     const startedAt = performance.now();
     startTransition(async () => {
@@ -286,29 +253,23 @@ export function NoteGenerationForm({
         await new Promise((resolve) => setTimeout(resolve, remaining));
       }
       if (generation !== generationRef.current) return;
-      setIsGenerating(false);
-      if (result.success) {
-        setGeneratedNote(result.data);
-      } else {
-        setErrorCode(result.error);
-        if (result.fieldErrors) {
-          setFieldErrors(result.fieldErrors);
-        }
-      }
+      dispatch(
+        result.success
+          ? { type: 'generated', note: result.data }
+          : { type: 'generateFailed', error: result.error, fieldErrors: result.fieldErrors },
+      );
     });
   }
 
   function handleDiscard() {
-    setConfirmDiscard(false);
     focusNotesAfterDiscard.current = true;
-    setGeneratedNote(null);
-    setSaveErrorCode(null);
+    dispatch({ type: 'discarded' });
   }
 
   // The form is hidden while a note is under review, so its fields still hold
   // the values the note was generated from.
   function handleSave(note: GenerateNoteResponse, content: NoteSection[]) {
-    setSaveErrorCode(null);
+    dispatch({ type: 'saveStarted' });
     const generation = generationRef.current;
     startSaving(async () => {
       const formData = new FormData();
@@ -324,31 +285,27 @@ export function NoteGenerationForm({
       const result = await saveNoteAction(formData).catch(toRequestFailure('save_unconfirmed'));
       if (generation !== generationRef.current) return;
       if (result.success) {
+        dispatch({ type: 'saveConfirmed' });
         router.push(`/dashboard/notes/${result.data.id}`);
+        // Joins the navigation's transition, so an empty form shows only if
+        // another navigation replaced the one opening the note.
+        startSaving(onStored);
       } else {
-        setSaveErrorCode(result.error);
+        dispatch({ type: 'saveFailed', error: result.error });
       }
     });
   }
 
   function handleQuickNotesChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     setQuickNotes(e.target.value);
-    clearFieldError('quickNotes');
-  }
-
-  function clearFieldError(field: string) {
-    if (!fieldErrors?.[field]) return;
-    const remaining = { ...fieldErrors };
-    delete remaining[field];
-    setFieldErrors(remaining);
-    if (!Object.keys(remaining).length && errorCode === 'validation_error') setErrorCode(null);
+    dispatch({ type: 'fieldEdited', field: 'quickNotes' });
   }
 
   const wordCount = quickNotes.trim().split(/\s+/).filter(Boolean).length;
 
   return (
     <div>
-      <StepIndicator activeStep={generatedNote || isGenerating ? 2 : 1} />
+      <StepIndicator activeStep={stage.name === 'editing' ? 1 : 2} />
 
       {/* Error display — above form per spec */}
       <div ref={errorRef} tabIndex={-1} className="scroll-mt-36" aria-live="assertive">
@@ -368,7 +325,7 @@ export function NoteGenerationForm({
 
       {/* Rule 13: mounted before the save starts so the announcement is read */}
       <div aria-live="polite" className="sr-only">
-        {isSaving ? 'Saving note…' : ''}
+        {stage.name === 'saving' ? 'Saving note…' : ''}
       </div>
 
       <div aria-live="polite">
@@ -406,10 +363,10 @@ export function NoteGenerationForm({
         </section>
       )}
 
-      {generatedNote ? (
+      {draft ? (
         <div>
           <ConfirmDialog
-            open={confirmDiscard}
+            open={stage.name === 'reviewing' && stage.confirmDiscard}
             title="Discard this draft?"
             body="Your session notes and visit details will stay in the editor. The generated note and your edits will be lost."
             confirmLabel="Discard draft"
@@ -417,7 +374,7 @@ export function NoteGenerationForm({
             confirmVariant="destructive"
             onConfirm={handleDiscard}
             onCancel={() => {
-              setConfirmDiscard(false);
+              dispatch({ type: 'discardCancelled' });
               discardRef.current?.focus();
             }}
           />
@@ -428,21 +385,21 @@ export function NoteGenerationForm({
             shorthand={quickNotes.trim()}
             shorthandOpen={shorthandOpen}
             onShorthandOpenChange={setShorthandOpen}
-            note={generatedNote}
-            onSave={(content) => handleSave(generatedNote, content)}
-            isSaving={isSaving}
+            note={draft}
+            onSave={(content) => handleSave(draft, content)}
+            isSaving={stage.name === 'saving'}
           />
           <button
             type="button"
             ref={discardRef}
-            onClick={() => setConfirmDiscard(true)}
-            disabled={isSaving}
+            onClick={() => dispatch({ type: 'discardRequested' })}
+            disabled={stage.name === 'saving'}
             className="min-h-[44px] text-sm font-medium text-fn-error underline underline-offset-4"
           >
             Discard and edit session notes
           </button>
         </div>
-      ) : isGenerating ? (
+      ) : stage.name === 'generating' ? (
         <GeneratingNote
           patient={selectedPatient}
           shorthand={quickNotes.trim()}
@@ -548,7 +505,7 @@ export function NoteGenerationForm({
                   value={duration}
                   onChange={(e) => {
                     setDuration(e.target.value);
-                    clearFieldError('duration');
+                    dispatch({ type: 'fieldEdited', field: 'duration' });
                   }}
                   aria-invalid={!!fieldErrors?.duration}
                   aria-describedby={fieldErrors?.duration ? 'duration-error' : undefined}
