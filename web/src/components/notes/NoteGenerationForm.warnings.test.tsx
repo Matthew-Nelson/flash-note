@@ -62,6 +62,7 @@ describe('unsupported numbers on the review screen', () => {
       const data: GenerateNoteResponse = {
         templateId: '00000000-0000-0000-0000-000000000001',
         content: CONTENT,
+        draft: { generationId: 'g1', salt: 's1' },
         hallucinationIssues: detectHallucinations(formData.get('quickNotes') as string, CONTENT),
         metadata: { generationTimeMs: 1000 },
       };
@@ -149,6 +150,7 @@ describe('unsupported numbers on the review screen', () => {
       data: {
         templateId: '00000000-0000-0000-0000-000000000001',
         content,
+        draft: { generationId: 'g1', salt: 's1' },
         hallucinationIssues: detectHallucinations('', content),
         metadata: { generationTimeMs: 1000 },
       } satisfies GenerateNoteResponse,
@@ -211,8 +213,9 @@ describe('unsupported numbers on the review screen', () => {
     const saved = mockSaveNoteAction.mock.calls[0][0];
     expect(JSON.parse(saved.get('content') as string)).toEqual(CONTENT);
     expect([...saved.keys()].sort()).toEqual([
-      'content', 'generationTimeMs', 'modality', 'noteType', 'quickNotes', 'templateId', 'visitDate',
+      'content', 'draft', 'generationTimeMs', 'modality', 'noteType', 'quickNotes', 'templateId', 'visitDate',
     ]);
+    expect(Object.keys(JSON.parse(saved.get('draft') as string) as object)).toEqual(['generationId', 'salt', 'content']);
   });
 
   it('is cleared on logout (Rule 4)', async () => {

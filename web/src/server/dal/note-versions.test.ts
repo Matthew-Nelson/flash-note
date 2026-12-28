@@ -56,6 +56,7 @@ describe('note-versions DAL', () => {
         mockClient(),
         NOTE_1,
         [createMockNoteSection()],
+        'generated',
         USER_A
       );
 
@@ -64,7 +65,7 @@ describe('note-versions DAL', () => {
       expect(sql).toContain('unnest($3::text[])');
     });
 
-    it("uses source='generated' and version=1 literal in SQL", async () => {
+    it.each(['generated', 'manual'] as const)('writes version 1 with source %s', async (source) => {
       mockClientQuery.mockResolvedValueOnce({
         rows: [createMockVersionRow()],
       });
@@ -72,10 +73,12 @@ describe('note-versions DAL', () => {
         mockClient(),
         NOTE_1,
         [createMockNoteSection()],
+        source,
         USER_A
       );
-      const [sql] = mockClientQuery.mock.calls[0] as [string, unknown[]];
-      expect(sql).toContain("1, unnest($3::text[]), 'generated'");
+      const [sql, params] = mockClientQuery.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('1, unnest($3::text[]), $4::text');
+      expect(params[3]).toBe(source);
     });
 
     it('returns empty array when content is empty (no SQL executed)', async () => {
@@ -83,6 +86,7 @@ describe('note-versions DAL', () => {
         mockClient(),
         NOTE_1,
         [],
+        'generated',
         USER_A
       );
       expect(result).toEqual([]);
@@ -102,6 +106,7 @@ describe('note-versions DAL', () => {
         mockClient(),
         NOTE_1,
         [createMockNoteSection()],
+        'generated',
         USER_A
       );
       expect(result[0].sectionId).toBe(SECTION_1);
@@ -120,7 +125,7 @@ describe('note-versions DAL', () => {
           content: 'o-text',
         }),
       ];
-      await createInitialVersions(mockClient(), NOTE_1, content, USER_A);
+      await createInitialVersions(mockClient(), NOTE_1, content, 'generated', USER_A);
       const [, params] = mockClientQuery.mock.calls[0] as [string, unknown[]];
       expect(params[1]).toEqual([
         SECTION_1,

@@ -47,6 +47,24 @@ const noteSectionSchema = z.object({
 });
 
 /**
+ * Longest section accepted as the AI's own text. Above the limit for a save, so
+ * a clinician can still trim a section the model made too long.
+ */
+const GENERATED_SECTION_MAX_LENGTH = 100_000;
+
+/**
+ * The draft as generateNoteAction returned it. The server checks it against the
+ * fingerprint it stored then.
+ */
+const generatedDraftSchema = z.object({
+  generationId: z.guid(),
+  salt: z.string().min(1).max(100),
+  content: z.array(noteSectionSchema.extend({
+    content: z.string().max(GENERATED_SECTION_MAX_LENGTH),
+  })).min(1).max(20),
+});
+
+/**
  * saveNoteSchema — accepted by saveNoteAction (Plan 04-03).
  *
  * B-3: `patientContextSnapshot` is explicitly declared. Without this field
@@ -61,7 +79,9 @@ export const saveNoteSchema = z.object({
   templateId: z.guid(),
   patientId: z.guid().nullable().optional(),
   noteType: z.enum(['daily_note', 'initial_eval', 'progress_note', 'discharge']),
+  /** Every section with the review edits applied, in the draft's order. */
   content: z.array(noteSectionSchema).min(1).max(20),
+  draft: generatedDraftSchema,
   quickNotes: z.string().trim().min(10).max(5000),
   patientContextSnapshot: z.string().max(2000).nullable().optional(),
   modality: z.enum(['in_person', 'telehealth']).nullable().optional(),

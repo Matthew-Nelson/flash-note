@@ -108,7 +108,7 @@ This section cites files and functions, not line numbers, so that it stays right
 | `PATIENT_CREATED` | `server/services/patients.ts`: `createPatientRecord`; `server/services/recruiter-cases.ts`: `seedRecruiterCases` |
 | `PATIENT_UPDATED`, `PATIENT_ARCHIVED` | `server/services/patients.ts`: `updatePatientRecord`, `archivePatientRecord` |
 | `NOTE_SAVED` | `server/services/notes.ts`: `saveNote`; `server/services/recruiter-cases.ts`: `seedRecruiterCases` |
-| `NOTE_UPDATED`, `NOTE_ARCHIVED` | `server/services/notes.ts`: `updateNoteSections`, `archiveNote` |
+| `NOTE_UPDATED`, `NOTE_ARCHIVED` | `server/services/notes.ts`: `updateNoteSections`, `archiveNote`; `saveDraftAgain` writes `NOTE_UPDATED` when a repeated save adds edits to the first note |
 | `INVITE_CODE_GENERATED`, `INVITE_CODE_REVOKED` | `server/dal/pilot-access.ts`: `issuePilotInvite`, `revokePilotInvites` |
 | `PILOT_ACCESS_DISABLED`, `PILOT_ACCESS_ENABLED`, `PILOT_ACCESS_EXTENDED` | `server/dal/pilot-access.ts`: `setPilotAccessDisabled`, `extendPilotAccess` |
 | `PILOT_GENERATION_CHANGED` | `server/dal/pilot-generation.ts`: `updatePilotGeneration` |

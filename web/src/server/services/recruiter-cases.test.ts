@@ -66,6 +66,7 @@ describe('recruiter demo cases', () => {
     vi.useFakeTimers({ now: new Date('2027-01-01T03:00:00Z') });
     const patientId = '00000000-0000-4000-8000-0000000000aa';
     const inserted: unknown[][] = [];
+    const sources: unknown[] = [];
     const query = vi.fn((sql: string, params: unknown[]) => {
       if (sql.includes('INSERT INTO patients')) return Promise.resolve({ rows: [{ id: patientId }] });
       if (sql.includes('INSERT INTO clinical_notes')) {
@@ -75,6 +76,7 @@ describe('recruiter demo cases', () => {
           content: JSON.parse(params[5] as string) as unknown, modality: params[8],
         }] });
       }
+      if (sql.includes('INSERT INTO note_versions')) sources.push(params[3]);
       return Promise.resolve({ rows: [] as unknown[] });
     });
 
@@ -83,7 +85,11 @@ describe('recruiter demo cases', () => {
       { id: 'recruiter-1', organizationId: null } as User,
     );
 
-    const saved = inserted.map((params) => saveNoteSchema.parse({
+    // Hand-written, so nothing may present them as a model's text.
+    expect(sources).toEqual(['manual', 'manual']);
+    expect(inserted.map((params) => params.slice(12))).toEqual([[null, null, null], [null, null, null]]);
+
+    const saved = inserted.map((params) => saveNoteSchema.omit({ draft: true }).parse({
       patientId: params[2], templateId: params[3], noteType: params[4],
       content: JSON.parse(params[5] as string) as unknown, quickNotes: params[6],
       patientContextSnapshot: params[7], modality: params[8],

@@ -236,6 +236,50 @@ test.describe('Note generation', () => {
     expect(warnings).toBe(0);
   });
 
+  test('a review edit is kept apart from the AI text in the saved history', async ({ page }) => {
+    await signInNewUser(page, { label: 'review-history' });
+    // Line breaks and quotes have to survive the trip back to the server unchanged.
+    await generateNote(page, 'Pt reports L knee pain after stairs\n"Better" since last visit\nHEP 3x/wk');
+    await page.getByRole('button', { name: 'Edit Plan section' }).click();
+    await fill(page.getByLabel('Edit Plan section content'), 'Reassess next visit.\nContinue HEP.');
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
+
+    const history = page.getByRole('button', { name: /^History/ });
+    await expect(history).toHaveCount(1);
+    await history.click();
+    const versions = page.getByRole('region', { name: 'Plan' }).getByRole('listitem');
+    await expect(versions).toHaveText([/Version 2\s*\(current\).*MANUAL EDIT/, /Version 1.*GENERATED/]);
+    await versions.nth(1).getByRole('button', { name: 'Show content' }).click();
+    await expect(versions.nth(1)).toContainText('Continue PT 2x/week for 3 weeks.');
+  });
+
+  test('saving again after a lost response opens the first note with the later edit', async ({ page }) => {
+    await signInNewUser(page, { label: 'lost-response' });
+    await generateNote(page, 'Pt reports L knee pain after stairs');
+    await expect(page.getByText(MOCK_SUBJECTIVE)).toBeVisible();
+
+    let lost = 0;
+    await page.route('**/dashboard/notes/new', async (route) => {
+      if (route.request().method() !== 'POST' || lost > 0) return route.continue();
+      lost++;
+      await route.fetch(); // The server saves the note
+      await route.abort('connectionreset');
+    });
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page.getByText(/^We couldn’t confirm that your note was saved/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit Plan section' }).click();
+    await fill(page.getByLabel('Edit Plan section content'), 'Edited after the lost response.');
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
+    await expect(page.getByText('Edited after the lost response.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'History (1 edit)' })).toBeVisible();
+
+    await page.goto('/dashboard/notes');
+    await expect(page.locator('main a[href^="/dashboard/notes/"]:not([href$="/new"])')).toHaveCount(1);
+  });
+
   test('rejects empty session notes without generating', async ({ page }) => {
     await signInNewUser(page, { label: 'generate-empty' });
     await page.goto('/dashboard/notes/new');

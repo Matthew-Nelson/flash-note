@@ -227,8 +227,28 @@ describe('saveNoteSchema', () => {
         content: 'Patient reports improved ROM.',
       },
     ],
+    draft: {
+      generationId: '00000000-0000-4000-8000-0000000000a1',
+      salt: 's1',
+      content: [
+        {
+          sectionId: '00000000-0000-0000-0000-000000000011',
+          title: 'Subjective',
+          content: 'Patient reports improved ROM.',
+        },
+      ],
+    },
     quickNotes: 'pt c/o knee pain, ROM improving',
   };
+
+  it('accepts an AI section too long to save, so it can be trimmed first', () => {
+    const [section] = validSave.draft.content;
+    const save = (length: number) => saveNoteSchema.safeParse({
+      ...validSave, draft: { ...validSave.draft, content: [{ ...section, content: 'a'.repeat(length) }] },
+    });
+    expect(save(10001).success).toBe(true);
+    expect(issues(save(100_001))).toMatchObject([{ path: 'draft.content.0.content', code: 'too_big' }]);
+  });
 
   it.each([undefined, '', '2025-02-29', '0000-01-01', '2205-03-01', '2024-01-01T00:00Z'])(
     'rejects invalid visit date %s', visitDate => {
@@ -473,11 +493,13 @@ describe('seeded default template IDs', () => {
   });
 
   it('saveNoteSchema accepts the default templateId and every seeded sectionId', () => {
+    const content = sectionIds.map((sectionId) => ({ sectionId, title: 'Section', content: 'x' }));
     const result = saveNoteSchema.safeParse({
       templateId,
       visitDate: '2024-02-29',
       noteType: 'daily_note',
-      content: sectionIds.map((sectionId) => ({ sectionId, title: 'Section', content: 'x' })),
+      content,
+      draft: { generationId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', salt: 's1', content },
       quickNotes: 'pt c/o knee pain, ROM improving',
     });
     expect(result.success).toBe(true);

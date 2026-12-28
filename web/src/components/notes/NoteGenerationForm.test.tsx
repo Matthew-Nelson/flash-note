@@ -80,6 +80,7 @@ function buildSuccessResponse(subjective?: string) {
     data: {
       templateId: SOAP_TEMPLATE_ID,
       content: soapContent(subjective),
+      draft: { generationId: 'g1', salt: 's1' },
       hallucinationIssues: [],
       metadata: { generationTimeMs: 1000 },
     },
@@ -744,6 +745,7 @@ describe('NoteGenerationForm', () => {
       data: {
         templateId: SOAP_TEMPLATE_ID,
         content: soapContent(),
+        draft: { generationId: 'g1', salt: 's1' },
         hallucinationIssues: [],
         metadata: { generationTimeMs: 100 },
       },
@@ -1027,6 +1029,7 @@ describe('NoteGenerationForm', () => {
       visitDate: '2024-02-29',
       noteType: 'progress_note',
       content: JSON.stringify(soapContent()),
+      draft: JSON.stringify({ generationId: 'g1', salt: 's1', content: soapContent() }),
       quickNotes: 'pt reports pain 5/10, ROM improving',
       modality: 'telehealth',
       durationMinutes: '45',

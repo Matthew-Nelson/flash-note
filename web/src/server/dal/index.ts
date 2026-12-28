@@ -11,5 +11,6 @@ export * from './webhooks';
 export * from './patients';
 export * from './clinical-notes';
 export * from './note-versions';
+export * from './note-generations';
 export * from './note-templates';
 export * from './user-style-preferences';

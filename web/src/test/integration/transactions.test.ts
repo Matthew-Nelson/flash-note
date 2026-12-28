@@ -24,6 +24,7 @@ vi.mock('@/server/services/email', () => ({
 const oldPassword = 'FictionalPassword1';
 const newPassword = 'FictionalPassword2';
 const TEMPLATE_ID = '00000000-0000-0000-0000-000000000001';
+const SHORTHAND = 'Fictional knee pain improved.';
 const SECTION_ID = '00000000-0000-0000-0000-000000000011';
 
 describe.skipIf(!process.env.DATABASE_URL_TEST)('action transactions with PostgreSQL', () => {
@@ -68,12 +69,16 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('action transactions with Postgr
   }
 
   async function saveNote(): Promise<string> {
+    const generated = await notes.generateNoteAction(toFormData({ noteType: 'daily_note', quickNotes: SHORTHAND }));
+    if (!generated.success) throw new Error(`Expected a draft, got ${generated.error}`);
+    const { content, draft } = generated.data;
     const saved = await notes.saveNoteAction(toFormData({
       templateId: TEMPLATE_ID,
       noteType: 'daily_note',
       visitDate: '2026-04-17',
-      quickNotes: 'Fictional knee pain improved.',
-      content: JSON.stringify([{ sectionId: SECTION_ID, title: 'Subjective', content: 'Original.' }]),
+      quickNotes: SHORTHAND,
+      content: JSON.stringify(content),
+      draft: JSON.stringify({ ...draft, content }),
     }));
     if (!saved.success) throw new Error(`Expected the note to save, got ${saved.error}`);
     return saved.data.id;
@@ -162,7 +167,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('action transactions with Postgr
       await first.query('BEGIN');
       const { rows: [backend] } = await first.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
       expect(await notesDal.updateClinicalNoteContent(
-        first, scope, noteId, [{ ...section, content: 'First edit.' }], before.updatedAt,
+        first, scope, noteId, before.content.map((s) => (s === section ? { ...s, content: 'First edit.' } : s)), before.updatedAt,
       )).not.toBeNull();
       await versionsDal.createVersionForSection(first, noteId, SECTION_ID, 'First edit.', 'manual', userId);
 
@@ -184,7 +189,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('action transactions with Postgr
     const { rows: versions } = await database.pool.query(
       'SELECT version, content FROM note_versions WHERE note_id = $1 AND section_id = $2 ORDER BY version', [noteId, SECTION_ID],
     );
-    expect(versions).toEqual([{ version: 1, content: 'Original.' }, { version: 2, content: 'First edit.' }]);
+    expect(versions).toEqual([{ version: 1, content: section.content }, { version: 2, content: 'First edit.' }]);
     expect((await notesDal.findClinicalNoteById(scope, noteId))?.content[0]?.content).toBe('First edit.');
     expect(await count("audit_logs WHERE action = 'NOTE_UPDATED' AND metadata->>'noteId' = $1", [noteId])).toBe(0);
   });

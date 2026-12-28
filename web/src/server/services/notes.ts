@@ -1,15 +1,22 @@
 import 'server-only';
 
+import { randomBytes } from 'node:crypto';
+
+import type pg from 'pg';
 import type { z } from 'zod';
 
 import {
   archiveClinicalNote,
   createClinicalNote,
   createInitialVersions,
+  createNoteGeneration,
   createVersionForSection,
   findClinicalNoteById,
   findPatientById,
+  findVersionTexts,
   isTemplateUsableByUser,
+  lockClinicalNoteByGeneration,
+  lockNoteGeneration,
   updateClinicalNoteContent,
 } from '@/server/dal';
 import { TransactionAbort, withTransaction } from '@/server/db/transaction';
@@ -19,6 +26,7 @@ import type { saveNoteSchema, updateNoteSectionsSchema } from '@/lib/schemas/not
 import type { ClinicalNote, NoteSection, QueryScope } from '@/lib/types';
 
 import { auditService } from './audit';
+import { fingerprintDraft, type GeneratedDraft } from './draft-fingerprint';
 
 /**
  * Note writes. Each shares one transaction with its versions and audit row
@@ -26,6 +34,31 @@ import { auditService } from './audit';
  */
 
 /**
+ * Store what is needed to recognise a draft when it is saved. The salt goes only
+ * to the browser, which has to send it back with the draft.
+ */
+export async function recordGeneration(
+  userId: string,
+  model: string,
+  draft: GeneratedDraft,
+): Promise<{ generationId: string; salt: string }> {
+  const salt = randomBytes(32).toString('base64url');
+  const generationId = await createNoteGeneration(userId, {
+    digest: fingerprintDraft(salt, draft),
+    model,
+    appVersion: process.env.DEPLOY_VERSION || 'unknown',
+  });
+  return { generationId, salt };
+}
+
+/**
+ * Version 1 is the AI's text, checked against the fingerprint stored when it was
+ * generated. A section the clinician changed on the review screen also gets a
+ * version 2. Saving the same draft again never creates a second note.
+ *
+ * Locks the generation, then the note. Edits and archiving lock only the note,
+ * so they can't deadlock with this.
+ *
  * The patient context stored with the note is read from the patient inside the
  * transaction. `input.patientContextSnapshot` comes from the client, which could
  * misstate what context was in play, so it is never persisted.
@@ -38,6 +71,28 @@ export async function saveNote(
   const scope: QueryScope = { type: 'user', userId: session.userId };
 
   return withTransaction(async (client) => {
+    const { draft } = input;
+    const generation = await lockNoteGeneration(client, session.userId, draft.generationId);
+    const digest = fingerprintDraft(draft.salt, {
+      noteType: input.noteType,
+      templateId: input.templateId,
+      patientId: input.patientId ?? null,
+      quickNotes: input.quickNotes,
+      sections: draft.content,
+    });
+    if (
+      !generation?.digest.equals(digest) ||
+      input.content.length !== draft.content.length ||
+      input.content.some((section, i) => section.sectionId !== draft.content[i].sectionId)
+    ) {
+      throw new TransactionAbort('draft_unverified');
+    }
+    // Titles come from the checked draft; only the text can be edited.
+    const content = draft.content.map((section, i) => ({ ...section, content: input.content[i].content }));
+
+    const saved = await lockClinicalNoteByGeneration(client, session.userId, generation.id);
+    if (saved) return saveDraftAgain(client, session, context, saved, content);
+
     if (!(await isTemplateUsableByUser(client, input.templateId, session.userId))) {
       throw new TransactionAbort('template_unavailable');
     }
@@ -57,16 +112,21 @@ export async function saveNote(
         templateId: input.templateId,
         visitDate: input.visitDate,
         noteType: input.noteType,
-        content: input.content,
+        content,
         quickNotes: input.quickNotes,
         patientContext,
         modality: input.modality ?? null,
         durationMinutes: input.durationMinutes ?? null,
         generationTimeMs: input.generationTimeMs ?? null,
+        generation,
       },
     );
 
-    await createInitialVersions(client, note.id, input.content, session.userId);
+    await createInitialVersions(client, note.id, draft.content, 'generated', session.userId);
+    const edited = content.filter((section, i) => section.content !== draft.content[i].content);
+    for (const section of edited) {
+      await createVersionForSection(client, note.id, section.sectionId, section.content, 'manual', session.userId, true);
+    }
 
     await auditService.logWithClient(client, {
       userId: session.userId,
@@ -85,6 +145,42 @@ export async function saveNote(
 
     return note;
   });
+}
+
+/**
+ * The browser saves a draft again when it never got the first response. By then
+ * the clinician may have edited the draft further, or opened the saved note and
+ * edited that; the draft's edits are added only if nothing else was.
+ */
+async function saveDraftAgain(
+  client: pg.PoolClient,
+  session: SessionData,
+  context: SessionContext,
+  note: ClinicalNote,
+  content: NoteSection[],
+): Promise<ClinicalNote> {
+  const versions = await findVersionTexts(client, session.userId, note.id);
+  const lastReviewed = new Map(versions.filter((v) => v.fromReview).map((v) => [v.sectionId, v.content]));
+  const edited = content.filter((section) => section.content !== lastReviewed.get(section.sectionId));
+  if (edited.length === 0) return note;
+
+  if (note.archivedAt || versions.some((v) => !v.fromReview)) throw new TransactionAbort('draft_conflict');
+
+  const scope: QueryScope = { type: 'user', userId: session.userId };
+  const updated = await updateClinicalNoteContent(client, scope, note.id, content, note.updatedAt);
+  if (!updated) throw new Error('A locked note could not be updated');
+  for (const section of edited) {
+    await createVersionForSection(client, note.id, section.sectionId, section.content, 'manual', session.userId, true);
+  }
+  await auditService.logWithClient(client, {
+    userId: session.userId,
+    action: AuditAction.NOTE_UPDATED,
+    status: 'SUCCESS',
+    metadata: { noteId: note.id, editedSectionCount: edited.length },
+    ipAddress: context.ipAddress,
+    userAgent: context.userAgent,
+  });
+  return updated;
 }
 
 /**

@@ -278,6 +278,7 @@ function NoteDraftForm({
       if (patientId) formData.set('patientId', patientId);
       formData.set('noteType', noteType);
       formData.set('content', JSON.stringify(content));
+      formData.set('draft', JSON.stringify({ ...note.draft, content: note.content }));
       formData.set('quickNotes', quickNotes.trim());
       formData.set('modality', modality);
       if (duration.trim()) formData.set('durationMinutes', duration);

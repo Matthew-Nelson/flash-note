@@ -152,7 +152,7 @@ site/                     # Static page for flashnote.co, deployed separately fr
 
 ## Database Schema
 
-20 tables. Migrations live in `web/src/server/db/migrations/` (`001_initial_schema.sql`, `002_phi_storage.sql`, `003_seed_soap_prompts.sql`, `004_clinical_note_clock.sql`, `005_visit_date.sql`, `006_pilot_access.sql`, `007_pilot_generation.sql`, `008_supported_claims_prompts.sql`, `009_fictional_only_acceptance.sql`).
+21 tables. Migrations live in `web/src/server/db/migrations/` (`001_initial_schema.sql`, `002_phi_storage.sql`, `003_seed_soap_prompts.sql`, `004_clinical_note_clock.sql`, `005_visit_date.sql`, `006_pilot_access.sql`, `007_pilot_generation.sql`, `008_supported_claims_prompts.sql`, `009_fictional_only_acceptance.sql`, `010_note_generations.sql`).
 
 Accounts, auth, and billing:
 - `users` - User accounts, subscription info, org membership, email verification, lockout state
@@ -174,6 +174,7 @@ Fictional-data pilot (`PILOT_MODE`):
 PHI and notes:
 - `patients` - Patient records and persistent clinical context (PHI)
 - `clinical_notes` - Saved notes: SOAP content, original quick notes, patient context snapshot (PHI)
+- `note_generations` - One salted fingerprint per generated draft, with the model and app version; no note text. A save is refused unless its AI text matches
 - `note_versions` - Append-only version history per note (PHI; immutable via DB triggers)
 - `note_templates` / `note_template_sections` - Note templates; the default SOAP template is seeded with fixed non-RFC IDs (use `z.guid()`, not `z.uuid()`)
 - `user_style_preferences` - Per-user section style overrides (concise/detailed)
