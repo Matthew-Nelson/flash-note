@@ -10,14 +10,28 @@ import {
 describe('Organization Queries', () => {
   describe('findOrganizationById', () => {
     it('should return organization when found', async () => {
-      const orgRow = createMockOrgRow();
+      const orgRow = createMockOrgRow({
+        max_seats: 7,
+        stripe_customer_id: 'cus_test',
+        subscription_id: 'sub_test',
+        subscription_status: 'past_due',
+        trial_ends_at: new Date('2026-01-15'),
+      });
       mockDbQuery.mockResolvedValueOnce({ rows: [orgRow] });
 
       const result = await findOrganizationById('org-uuid');
 
-      expect(result).not.toBeNull();
-      expect(result!.id).toBe('org-uuid');
-      expect(result!.name).toBe('Test Clinic');
+      expect(result).toEqual({
+        id: 'org-uuid',
+        name: 'Test Clinic',
+        maxSeats: 7,
+        stripeCustomerId: 'cus_test',
+        subscriptionId: 'sub_test',
+        subscriptionStatus: 'past_due',
+        trialEndsAt: orgRow.trial_ends_at,
+        createdAt: orgRow.created_at,
+        updatedAt: orgRow.updated_at,
+      });
     });
 
     it('should return null when not found', async () => {

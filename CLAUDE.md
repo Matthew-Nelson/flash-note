@@ -157,7 +157,7 @@ infra/                    # Terraform (Cloud Run, Cloud SQL, ALB, Secret Manager
 
 Accounts, auth, and billing:
 - `users` - User accounts, subscription info, org membership, email verification, lockout state
-- `sessions` - Session storage (hashed tokens, device binding)
+- `sessions` - Session storage (hashed tokens, IP address and user agent at sign-in)
 - `audit_logs` - HIPAA-required action logging (immutable via DB triggers)
 - `usage` - Monthly usage tracking (input/output token split)
 - `email_tokens` - Email verification and password reset tokens (hashed, typed, with expiry)
