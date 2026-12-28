@@ -2,74 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { mockDbQuery, mockClientQuery, createMockOrgRow } from '@/test/dal-helpers';
 
 import {
-  createOrganization,
   findOrganizationById,
   findOrganizationByIdForUpdate,
   getOrgSubscription,
 } from './organizations';
 
 describe('Organization Queries', () => {
-  describe('createOrganization', () => {
-    it('should INSERT with parameterized query and RETURNING', async () => {
-      const orgRow = createMockOrgRow();
-      mockClientQuery.mockResolvedValueOnce({ rows: [orgRow] });
-
-      const mockClient = { query: mockClientQuery } as never;
-      const result = await createOrganization(mockClient, 'Test Clinic', 5);
-
-      expect(result.id).toBe('org-uuid');
-      expect(result.name).toBe('Test Clinic');
-      expect(result.maxSeats).toBe(5);
-
-      const [sql, params] = mockClientQuery.mock.calls[0] as [string, unknown[]];
-      expect(sql).toContain('INSERT INTO organizations');
-      expect(sql).toContain('RETURNING');
-      expect(sql).toContain('$1');
-      expect(sql).toContain('$2');
-      expect(params).toEqual(['Test Clinic', 5]);
-    });
-
-    it('should transform snake_case row to camelCase', async () => {
-      const orgRow = createMockOrgRow({
-        stripe_customer_id: 'cus_123',
-        subscription_status: 'trialing',
-        trial_ends_at: new Date('2025-01-01'),
-      });
-      mockClientQuery.mockResolvedValueOnce({ rows: [orgRow] });
-
-      const mockClient = { query: mockClientQuery } as never;
-      const result = await createOrganization(mockClient, 'Clinic', 10);
-
-      expect(result.stripeCustomerId).toBe('cus_123');
-      expect(result.subscriptionStatus).toBe('trialing');
-      expect(result.trialEndsAt).toEqual(new Date('2025-01-01'));
-    });
-
-    it('should use explicit column list (no SELECT *)', async () => {
-      const orgRow = createMockOrgRow();
-      mockClientQuery.mockResolvedValueOnce({ rows: [orgRow] });
-
-      const mockClient = { query: mockClientQuery } as never;
-      await createOrganization(mockClient, 'Clinic', 5);
-
-      const [sql] = mockClientQuery.mock.calls[0] as [string];
-      expect(sql).not.toContain('SELECT *');
-      expect(sql).toContain('id');
-      expect(sql).toContain('name');
-      expect(sql).toContain('max_seats');
-    });
-
-    // H-12 fix
-    it('should throw when INSERT RETURNING returns no rows', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] });
-
-      const mockClient = { query: mockClientQuery } as never;
-      await expect(createOrganization(mockClient, 'Clinic', 5)).rejects.toThrow(
-        'createOrganization: INSERT RETURNING returned no rows'
-      );
-    });
-  });
-
   describe('findOrganizationById', () => {
     it('should return organization when found', async () => {
       const orgRow = createMockOrgRow();

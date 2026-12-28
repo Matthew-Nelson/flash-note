@@ -65,25 +65,6 @@ export async function findUserById(id: string): Promise<User | null> {
 }
 
 // H-12 fix: Check rows.length before accessing result.rows[0]
-export async function createUser(
-  email: string,
-  passwordHash: string
-): Promise<User> {
-  const normalizedEmail = email.toLowerCase().trim();
-  const result = await db.query<UserRow>(
-    `INSERT INTO users (email, password_hash)
-     VALUES ($1, $2)
-     RETURNING ${USER_COLUMNS}`,
-    [normalizedEmail, passwordHash]
-  );
-
-  if (result.rows.length === 0) {
-    throw new Error('createUser: INSERT RETURNING returned no rows');
-  }
-  return rowToUser(result.rows[0]);
-}
-
-// H-12 fix: Check rows.length before accessing result.rows[0]
 export async function createUserWithClient(
   client: pg.PoolClient,
   email: string,
@@ -302,20 +283,6 @@ export async function updateUserOrganization(
   await client.query(
     `UPDATE users SET organization_id = $1, updated_at = NOW() WHERE id = $2 AND NOT is_deleted`,
     [organizationId, userId]
-  );
-}
-
-/**
- * Clear user's organization_id (e.g., on org leave/removal).
- * Must be called within a transaction (uses PoolClient).
- */
-export async function clearUserOrganization(
-  client: pg.PoolClient,
-  userId: string
-): Promise<void> {
-  await client.query(
-    `UPDATE users SET organization_id = NULL, updated_at = NOW() WHERE id = $1 AND NOT is_deleted`,
-    [userId]
   );
 }
 

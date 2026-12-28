@@ -15,7 +15,6 @@ import {
   getAccountLockoutStatus,
   recordFailedAttempt,
   resetFailedAttempts,
-  unlockAccount,
 } from './lockout';
 
 describe('lockout service', () => {
@@ -153,32 +152,5 @@ describe('lockout service', () => {
         ['user-1']
       );
     });
-  });
-
-  describe('unlockAccount', () => {
-    it('resets lockout and fires audit log', async () => {
-      // getAccountLockoutStatus query
-      mockDbQuery.mockResolvedValueOnce({
-        rows: [{
-          failed_login_attempts: 20,
-          locked_until: null,
-        }],
-      });
-      // resetLockout query
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-
-      const context = { ipAddress: '127.0.0.1', userAgent: 'Admin/1.0' };
-      await unlockAccount('user-1', context);
-
-      expect(mockAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'ACCOUNT_UNLOCKED',
-          metadata: expect.objectContaining({
-            previousFailedAttempts: 20,
-          }),
-        })
-      );
-    });
-
   });
 });

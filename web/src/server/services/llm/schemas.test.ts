@@ -8,7 +8,6 @@ import {
   GoalStatusSchema,
   getPTNoteJsonSchema,
   validatePTNoteOutput,
-  safeParsePTNoteOutput,
 } from './schemas';
 import goldenPTNoteJsonSchema from './__fixtures__/pt-note-json-schema.json';
 
@@ -436,27 +435,6 @@ describe('LLM Schemas', () => {
       const input = { invalid: 'data' };
 
       expect(() => validatePTNoteOutput(input)).toThrow(ZodError);
-    });
-  });
-
-  describe('safeParsePTNoteOutput', () => {
-    it('should return data for valid input', () => {
-      const input = {
-        subjective: 'Test subjective',
-        objective: 'Test objective',
-        assessment: 'Test assessment',
-        plan: 'Test plan',
-      };
-
-      const result = safeParsePTNoteOutput(input);
-      expect(result).toEqual(input);
-    });
-
-    it('should return null for invalid input', () => {
-      const input = { invalid: 'data' };
-
-      const result = safeParsePTNoteOutput(input);
-      expect(result).toBeNull();
     });
   });
 });

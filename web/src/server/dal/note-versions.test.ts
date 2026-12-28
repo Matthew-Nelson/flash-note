@@ -12,7 +12,6 @@ import {
   createInitialVersions,
   createVersionForSection,
   findVersionsByNoteId,
-  findLatestVersionsByNoteId,
 } from './note-versions';
 
 const USER_A = '00000000-0000-0000-0000-0000000000a1';
@@ -269,55 +268,6 @@ describe('note-versions DAL', () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [] });
       const result = await findVersionsByNoteId(userScope, NOTE_1);
       expect(result).toEqual([]);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // findLatestVersionsByNoteId — DISTINCT ON
-  // ---------------------------------------------------------------------------
-
-  describe('findLatestVersionsByNoteId', () => {
-    it('uses DISTINCT ON (nv.section_id) with version DESC', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-      await findLatestVersionsByNoteId(userScope, NOTE_1);
-      const [sql] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(sql).toContain('DISTINCT ON (nv.section_id)');
-      expect(sql).toContain('ORDER BY nv.section_id, nv.version DESC');
-    });
-
-    it('scopes by user_id', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-      await findLatestVersionsByNoteId(userScope, NOTE_1);
-      const [sql, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(sql).toContain('WHERE cn.user_id = $1 AND nv.note_id = $2');
-      expect(params).toEqual([USER_A, NOTE_1]);
-    });
-
-    it('Rule 5: returns no latest versions when the note belongs to another user', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-      const result = await findLatestVersionsByNoteId({ type: 'user', userId: USER_B }, NOTE_1);
-
-      const [sql, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(sql).toContain('WHERE cn.user_id = $1 AND nv.note_id = $2');
-      expect(params).toEqual([USER_B, NOTE_1]);
-      expect(result).toEqual([]);
-    });
-
-    it('scopes by organization_id under org scope', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-      await findLatestVersionsByNoteId(orgScope, NOTE_1);
-      const [sql, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(sql).toContain('WHERE cn.organization_id = $1 AND nv.note_id = $2');
-      expect(params).toEqual([ORG_A, NOTE_1]);
-    });
-
-    it('returns mapped NoteVersionWithSection rows', async () => {
-      mockDbQuery.mockResolvedValueOnce({
-        rows: [createMockVersionWithSectionRow({ version: 5 })],
-      });
-      const result = await findLatestVersionsByNoteId(userScope, NOTE_1);
-      expect(result[0].version).toBe(5);
-      expect(result[0].sectionTitle).toBe('Subjective');
     });
   });
 });

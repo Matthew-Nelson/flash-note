@@ -251,14 +251,3 @@ export function getPTNoteJsonSchema(): Record<string, unknown> {
 export function validatePTNoteOutput(data: unknown): PTNoteOutput {
   return PTNoteOutputSchema.parse(data);
 }
-
-/**
- * Safely validate a parsed response, returning null on failure.
- *
- * @param data - Parsed JSON from LLM response
- * @returns Validated PTNoteOutput or null if invalid
- */
-export function safeParsePTNoteOutput(data: unknown): PTNoteOutput | null {
-  const result = PTNoteOutputSchema.safeParse(data);
-  return result.success ? result.data : null;
-}

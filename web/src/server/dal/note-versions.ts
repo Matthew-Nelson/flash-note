@@ -149,31 +149,3 @@ export async function findVersionsByNoteId(
 
   return result.rows.map((r) => rowToNoteVersionWithSection(r));
 }
-
-/**
- * Latest version per section for a note (DISTINCT ON section_id, version DESC).
- * Useful for rendering the "current" note content as the composition of the
- * latest version rows — an alternative to reading clinical_notes.content
- * directly.
- */
-export async function findLatestVersionsByNoteId(
-  scope: QueryScope,
-  noteId: string
-): Promise<NoteVersionWithSection[]> {
-  const { sql: scopeSql, params: scopeParams } = scopeWhereClause(scope, 1, 'cn');
-  const noteIndex = scopeParams.length + 1;
-  const result = await db.query<NoteVersionWithSectionRow>(
-    `SELECT DISTINCT ON (nv.section_id)
-            nv.id, nv.note_id, nv.section_id, nv.version, nv.content, nv.source,
-            nv.created_by, nv.created_at,
-            nts.title AS section_title
-     FROM note_versions nv
-     INNER JOIN clinical_notes cn ON cn.id = nv.note_id
-     INNER JOIN note_template_sections nts ON nts.id = nv.section_id
-     WHERE ${scopeSql} AND nv.note_id = $${noteIndex}
-     ORDER BY nv.section_id, nv.version DESC`,
-    [...scopeParams, noteId]
-  );
-
-  return result.rows.map((r) => rowToNoteVersionWithSection(r));
-}

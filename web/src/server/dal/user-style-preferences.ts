@@ -81,17 +81,3 @@ export async function upsertUserSectionStyle(
   }
   return rowToUserStylePreference(result.rows[0]);
 }
-
-/**
- * All style preferences for a user, across all sections.
- */
-export async function findUserStylePreferences(
-  userId: string
-): Promise<UserStylePreference[]> {
-  const result = await db.query<UserStylePreferenceRow>(
-    `SELECT ${PREF_COLUMNS} FROM user_style_preferences
-     WHERE user_id = $1`,
-    [userId]
-  );
-  return result.rows.map((r) => rowToUserStylePreference(r));
-}
