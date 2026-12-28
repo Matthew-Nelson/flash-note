@@ -16,6 +16,9 @@ import { parseTestDatabaseUrl } from './database-url';
 
 const { Pool } = pg;
 
+// Not 1: the migration runner takes that one while this is held.
+const TEST_RUN_LOCK = 2;
+
 export interface TestDbHandle {
   pool: pg.Pool;
   cleanup: () => Promise<void>;
@@ -44,8 +47,24 @@ export async function setupTestDb(): Promise<TestDbHandle> {
     throw new Error('DATABASE_URL must match DATABASE_URL_TEST. Use pnpm test:db to set both.');
   }
 
-  const pool = new Pool({ connectionString: url, max: 4 });
+  // One connection more than the tests use: the lock holds it until cleanup.
+  const pool = new Pool({ connectionString: url, max: 5 });
+  let lock: pg.PoolClient | undefined;
+  const close = async (): Promise<void> => {
+    // Destroying the connection is what frees its advisory lock.
+    lock?.release(true);
+    await pool.end();
+  };
   try {
+    lock = await pool.connect();
+    const { rows } = await lock.query<{ locked: boolean }>(
+      'SELECT pg_try_advisory_lock($1) AS locked', [TEST_RUN_LOCK],
+    );
+    if (!rows[0]?.locked) {
+      throw new Error(
+        'Another test run is using this database. Wait for it to finish, or point DATABASE_URL_TEST at another one.'
+      );
+    }
     await pool.query('DROP SCHEMA IF EXISTS public CASCADE');
     await pool.query('CREATE SCHEMA public');
 
@@ -56,16 +75,11 @@ export async function setupTestDb(): Promise<TestDbHandle> {
       { stdio: 'inherit', env: { ...process.env, DATABASE_URL: url } },
     );
   } catch (error) {
-    await pool.end();
+    await close();
     throw error;
   }
 
-  return {
-    pool,
-    cleanup: async (): Promise<void> => {
-      await pool.end();
-    },
-  };
+  return { pool, cleanup: close };
 }
 
 /** Make inserts matching a condition fail for the duration of a callback. */

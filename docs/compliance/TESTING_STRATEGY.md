@@ -49,7 +49,7 @@ For mocks referenced inside `vi.mock` factories, use `vi.hoisted(() => vi.fn())`
 | `phi-lifecycle.test.ts` | Yes | `describe.skipIf(!hasTestDb)`, gated on `DATABASE_URL_TEST`. |
 | `phi-migration.test.ts` | Yes | `describe.skipIf(!process.env.DATABASE_URL_TEST)`. Exercises triggers, constraints and foreign keys of `002_phi_storage`. |
 
-Database-backed suites use `src/test/db-harness.ts` and run serially via `pnpm test:db`. The harness requires a dedicated loopback PostgreSQL database ending in `_test`, resets its public schema, and runs the same migration command as deployment.
+Database-backed suites use `src/test/db-harness.ts` and run serially via `pnpm test:db`. The harness requires a dedicated loopback PostgreSQL database ending in `_test`, resets its public schema, and runs the same migration command as deployment. It holds an advisory lock on that database until cleanup, so a second run against it fails before resetting anything.
 
 No integration test reads Upstash credentials. The rate limiter is mocked where it appears.
 
