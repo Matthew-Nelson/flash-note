@@ -12,38 +12,47 @@ const reasonMessages: Record<SessionEndReason, string> = {
   session_revoked: 'Your session was revoked for security reasons. Please sign in again.',
 };
 
-const validReasons = new Set<string>(Object.keys(reasonMessages));
+// Not session-end reasons: the proxy drops the session cookie for those.
+const noticeMessages = {
+  clipboard_not_cleared:
+    'You’re signed out, but we couldn’t clear your clipboard. If you copied a note, copy something else to replace it.',
+};
 
-function isSessionEndReason(value: string): value is SessionEndReason {
-  return validReasons.has(value);
-}
+// A Map, so that only these codes match and the URL can't supply any text.
+const messagesByParam = {
+  reason: new Map<string, string>(Object.entries(reasonMessages)),
+  notice: new Map<string, string>(Object.entries(noticeMessages)),
+};
 
 export function SessionAlert() {
   const searchParams = useSearchParams();
   const reasonParam = searchParams.get('reason');
-  const [reason, setReason] = useState<SessionEndReason | null>(null);
+  const noticeParam = searchParams.get('notice');
+  const [message, setMessage] = useState<string | null>(null);
 
-  // Parse and validate the reason param on mount
+  // Read the code once, then drop it from the URL
   useEffect(() => {
-    if (reasonParam && isSessionEndReason(reasonParam)) {
+    const param = reasonParam ? 'reason' : 'notice';
+    const found = messagesByParam[param].get((reasonParam || noticeParam) ?? '');
+    if (found) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- URL param read on mount (external system sync)
-      setReason(reasonParam);
+      setMessage(found);
       // Clear the query param from URL without navigation
       const url = new URL(window.location.href);
-      url.searchParams.delete('reason');
+      url.searchParams.delete(param);
       window.history.replaceState({}, '', url.toString());
     }
-  }, [reasonParam]);
+  }, [reasonParam, noticeParam]);
 
-  if (!reason) return null;
+  if (!message) return null;
 
   return (
     <div className="mb-4 relative">
       <Alert variant="warning">
         <div className="flex items-center justify-between">
-          <span>{reasonMessages[reason]}</span>
+          <span>{message}</span>
           <button
-            onClick={() => setReason(null)}
+            onClick={() => setMessage(null)}
             className="ml-4 text-current opacity-70 hover:opacity-100"
             aria-label="Dismiss"
           >

@@ -5,9 +5,9 @@ import { useEffect, useState } from 'react';
 import { LogoutButton } from './LogoutButton';
 
 // Mock logoutAction
-const mockLogoutAction = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const mockLogoutAction = vi.hoisted(() => vi.fn<(clipboardNotCleared: boolean) => Promise<void>>());
 vi.mock('@/actions/auth', () => ({
-  logoutAction: (): Promise<void> => mockLogoutAction(),
+  logoutAction: (clipboardNotCleared: boolean): Promise<void> => mockLogoutAction(clipboardNotCleared),
 }));
 
 // Mock UI components
@@ -136,6 +136,28 @@ describe('LogoutButton', () => {
     expect(mockLogoutAction).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     finish();
+  });
+
+  it.each([
+    ['is refused', () => mockClipboardWriteText.mockRejectedValueOnce(new Error('denied'))],
+    ['is unavailable', () => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })],
+  ])('tells logoutAction when clearing the clipboard %s', async (_how, breakClipboard) => {
+    breakClipboard();
+    mockLogoutAction.mockResolvedValue(undefined);
+
+    render(<LogoutButton />);
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    await vi.waitFor(() => expect(mockLogoutAction).toHaveBeenCalledWith(true));
+  });
+
+  it('tells logoutAction nothing is left to warn about when the clipboard clears', async () => {
+    mockLogoutAction.mockResolvedValue(undefined);
+
+    render(<LogoutButton />);
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    await vi.waitFor(() => expect(mockLogoutAction).toHaveBeenCalledWith(false));
   });
 
   it('lets listeners clear PHI while logoutAction is still pending (Rule 4)', async () => {

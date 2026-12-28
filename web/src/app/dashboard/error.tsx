@@ -1,9 +1,11 @@
 'use client';
 
+import { unstable_rethrow } from 'next/navigation';
 import { useEffect, useTransition } from 'react';
 import { logoutAction } from '@/actions/auth';
 import { SERVICE_UNAVAILABLE_MESSAGE, SESSION_UNAVAILABLE_DIGEST } from '@/lib/service-unavailable';
 import { reportErrorBoundary } from '@/lib/telemetry';
+import { clearClipboard } from '@/lib/utils/clear-clipboard';
 import { Button } from '@/components/ui';
 
 export default function DashboardError({
@@ -26,12 +28,12 @@ export default function DashboardError({
       try {
         // Notify client components to clear PHI state before logout — Rule 4
         window.dispatchEvent(new CustomEvent('flashnote:logout'));
-        // Clear clipboard to remove any PHI (copied SOAP notes) — Rule 4
-        if (navigator.clipboard) {
-          await navigator.clipboard.writeText('').catch(() => {});
-        }
-        await logoutAction();
-      } catch {
+        const cleared = await clearClipboard();
+        await logoutAction(!cleared);
+      } catch (failure) {
+        // The action's redirect arrives as a rejection. Replacing it with the
+        // navigation below would lose the notice it carries.
+        unstable_rethrow(failure);
         // Server unreachable — navigate to homepage (no auth required)
         window.location.href = '/login';
       }

@@ -4,10 +4,10 @@ import userEvent from '@testing-library/user-event';
 import DashboardError from './error';
 
 // Mock logoutAction
-const mockLogoutAction = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const mockLogoutAction = vi.hoisted(() => vi.fn<(clipboardNotCleared: boolean) => Promise<void>>());
 const mockReportErrorBoundary = vi.hoisted(() => vi.fn());
 vi.mock('@/actions/auth', () => ({
-  logoutAction: (): Promise<void> => mockLogoutAction(),
+  logoutAction: (clipboardNotCleared: boolean): Promise<void> => mockLogoutAction(clipboardNotCleared),
 }));
 vi.mock('@/lib/telemetry', () => ({
   reportErrorBoundary: mockReportErrorBoundary,
@@ -174,6 +174,19 @@ describe('DashboardError', () => {
     await vi.waitFor(() => {
       expect(mockLogoutAction).toHaveBeenCalledOnce();
     });
+  });
+
+  it.each([
+    ['is refused', () => mockClipboardWriteText.mockRejectedValueOnce(new Error('denied'))],
+    ['is unavailable', () => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })],
+  ])('tells logoutAction when clearing the clipboard %s', async (_how, breakClipboard) => {
+    breakClipboard();
+    mockLogoutAction.mockResolvedValue(undefined);
+
+    render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
+    await user.click(screen.getByText('Return to sign in'));
+
+    await vi.waitFor(() => expect(mockLogoutAction).toHaveBeenCalledWith(true));
   });
 
   it('has an aria-live region for the sign-out button (Rule 13)', () => {

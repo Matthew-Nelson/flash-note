@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { logoutAction } from '@/actions/auth';
 import { Alert, Button } from '@/components/ui';
 import { toRequestFailure } from '@/lib/request-failure';
+import { clearClipboard } from '@/lib/utils/clear-clipboard';
 
 export function LogoutButton() {
   const [isPending, startTransition] = useTransition();
@@ -23,11 +24,8 @@ export function LogoutButton() {
           // the PHI would stay on screen for the length of the logout request.
           window.dispatchEvent(new CustomEvent('flashnote:logout'));
           startTransition(async () => {
-            // Clear clipboard to remove any PHI (copied SOAP notes) — Rule 4
-            if (typeof navigator !== 'undefined' && navigator.clipboard) {
-              await navigator.clipboard.writeText('').catch(() => {});
-            }
-            const failure = await logoutAction().catch(toRequestFailure('request_failed'));
+            const cleared = await clearClipboard();
+            const failure = await logoutAction(!cleared).catch(toRequestFailure('request_failed'));
             if (failure) setFailed(true);
           });
         }}

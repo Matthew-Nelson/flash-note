@@ -101,4 +101,26 @@ describe('SessionAlert', () => {
     render(<SessionAlert />);
     expect(screen.getByTestId('alert')).toHaveAttribute('data-variant', 'warning');
   });
+
+  it('says the clipboard was not cleared and drops the code from the URL', () => {
+    vi.mocked(useSearchParams).mockReturnValue(
+      new URLSearchParams('notice=clipboard_not_cleared') as ReturnType<typeof useSearchParams>
+    );
+    render(<SessionAlert />);
+    expect(screen.getByTestId('alert')).toHaveTextContent(
+      'You’re signed out, but we couldn’t clear your clipboard. If you copied a note, copy something else to replace it.',
+    );
+    expect(mockReplaceState.mock.calls[0]?.[2]).not.toContain('notice');
+  });
+
+  it.each(['bogus', 'constructor', 'You%20have%20been%20hacked', 'session_expired'])(
+    'shows nothing for the unknown notice %s',
+    (notice) => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new URLSearchParams(`notice=${notice}`) as ReturnType<typeof useSearchParams>
+      );
+      const { container } = render(<SessionAlert />);
+      expect(container.innerHTML).toBe('');
+    },
+  );
 });

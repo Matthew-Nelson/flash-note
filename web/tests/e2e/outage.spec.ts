@@ -93,3 +93,18 @@ test('signing out still clears the cookie', async ({ context, page }) => {
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   expect(await hasSessionCookie(context)).toBe(false);
 });
+
+test('signing out from the error page says when the clipboard could not be cleared', async ({ context, page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
+  });
+  await signInNewUser(page, { label: 'outage-clipboard' });
+  await breakSessionLookups();
+
+  await page.getByRole('link', { name: 'Templates' }).click();
+  await page.getByRole('button', { name: 'Return to sign in' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'clipboard' })).toBeVisible();
+  await expect(page).toHaveURL('/login');
+  expect(await hasSessionCookie(context)).toBe(false);
+});
+

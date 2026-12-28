@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-import { fill } from './fixtures/web';
+import { fill, signInNewUser } from './fixtures/web';
 import { createUser, findUserByEmail, uniqueEmail } from './helpers/db';
 import { invalidPasswords } from './helpers/test-data';
 
@@ -157,4 +157,17 @@ test.describe('Signup Page', () => {
     await page.getByRole('link', { name: 'Sign in' }).click();
     await expect(page).toHaveURL('/login');
   });
+});
+
+test('signing out says when the clipboard could not be cleared', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
+  });
+  await signInNewUser(page, { label: 'clipboard-notice' });
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL('/login');
+  await expect(page.getByRole('alert').filter({ hasText: 'clipboard' })).toContainText(
+    'You’re signed out, but we couldn’t clear your clipboard. If you copied a note, copy something else to replace it.',
+  );
 });
