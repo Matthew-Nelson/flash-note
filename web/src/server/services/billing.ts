@@ -164,8 +164,9 @@ class BillingService {
    *
    * Webhooks for one customer can overlap, so an older answer from Stripe could replace a
    * newer one. To prevent that, read the row before Stripe, and write only if the row has
-   * not changed since. Every event changes the row's version, even if nothing else
-   * changes, so a webhook that asked Stripe before the event has to ask again.
+   * not changed since. Every call changes the row's version, even if the status stays the
+   * same, so that a webhook that asked Stripe earlier has to ask again. The exception is a
+   * stored subscription that is already canceled, because that is final.
    */
   private async storeStatus(
     userId: string,
@@ -419,9 +420,12 @@ class BillingService {
         replace = !isDuplicate || (status === 'active' && storedStatus !== 'active');
       }
 
-      let settled: boolean;
+      const logDuplicate = (keptSubscriptionId: string | null) => {
+        logger.error({ source: 'billing_webhook', errorType: 'duplicate_subscription', userId, subscriptionId, storedSubscriptionId: stored.subscriptionId, keptSubscriptionId, sessionId: session.id }, 'Customer has two subscriptions that have not ended');
+      };
+
       if (replace) {
-        settled = await withBillingTransaction(async (client) => {
+        const applied = await withBillingTransaction(async (client) => {
           const updated = await updateUserSubscription(client, userId, stored.version, customerId, subscriptionId, status);
           if (updated) {
             await auditService.logWithClient(client, {
@@ -430,21 +434,22 @@ class BillingService {
               status: 'SUCCESS',
               metadata: { subscriptionId, customerId },
             });
+            // Before the commit: once the new subscription is stored, a retry no longer
+            // sees the old one. If the commit fails, the retry decides and logs again.
+            if (isDuplicate) logDuplicate(subscriptionId);
           }
           return updated;
         });
+        if (applied) return;
       } else {
         // Events for the new subscription are ignored while it is not stored, so nothing
         // would correct this decision later. Decide again if one arrived meanwhile.
         const current = await findSubscription(userId);
-        settled = current?.version === stored.version;
+        if (current?.version === stored.version) {
+          logDuplicate(stored.subscriptionId);
+          return;
+        }
       }
-      if (!settled) continue;
-
-      if (isDuplicate) {
-        logger.error({ source: 'billing_webhook', errorType: 'duplicate_subscription', userId, subscriptionId, storedSubscriptionId: stored.subscriptionId, keptSubscriptionId: replace ? subscriptionId : stored.subscriptionId, sessionId: session.id }, 'Customer has two subscriptions that have not ended');
-      }
-      return;
     }
     throw new BillingError('subscription_not_settled', 'User kept changing while a checkout was handled');
   }

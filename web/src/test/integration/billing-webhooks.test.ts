@@ -28,8 +28,8 @@ vi.mock('stripe', () => ({
   },
 }));
 
-// The real functions, with a place to stop just before each one runs.
-type Step = 'write' | 'versionChange' | 'mark';
+// The real functions, with a place to stop just before each one runs, and after a commit.
+type Step = 'write' | 'committed' | 'versionChange' | 'mark';
 const steps: { before: Partial<Record<Step, () => Promise<void>>> } = vi.hoisted(() => ({ before: {} }));
 
 vi.mock('@/server/dal/users', async (importOriginal) => {
@@ -38,7 +38,9 @@ vi.mock('@/server/dal/users', async (importOriginal) => {
     ...actual,
     withBillingTransaction: async (work: Parameters<typeof actual.withBillingTransaction>[0]) => {
       await steps.before['write']?.();
-      return actual.withBillingTransaction(work);
+      const result = await actual.withBillingTransaction(work);
+      await steps.before['committed']?.();
+      return result;
     },
     changeVersionUnlessStored: async (user: string, subscription: string) => {
       await steps.before['versionChange']?.();
@@ -870,6 +872,50 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
       held.release();
       await first;
       expect(await auditActions()).toEqual(['SUBSCRIPTION_RENEWED']);
+    });
+
+    describe('the report of a second live subscription', () => {
+      const reports = async () => {
+        const { logger } = await import('@/server/lib/logger');
+        const error = vi.spyOn(logger, 'error');
+        return () => error.mock.calls
+          .map(([context]) => context as Record<string, unknown>)
+          .filter((context) => context['errorType'] === 'duplicate_subscription');
+      };
+
+      beforeEach(async () => {
+        await store(oldSub, 'past_due');
+        stripe.statuses.set(oldSub, 'past_due');
+      });
+
+      it('is not lost when the attempt ends right after the commit', async () => {
+        const reported = await reports();
+        const held = holdStep('committed');
+        const first = checkoutEvent.deliver();
+        await held.reached;
+        held.fail(new Error('Connection lost'));
+        await expect(first).rejects.toThrow('Connection lost');
+        await checkoutEvent.deliver();
+
+        expect(await stored()).toEqual({ id: newSub, status: 'active' });
+        expect(reported()).toEqual([
+          expect.objectContaining({ subscriptionId: newSub, storedSubscriptionId: oldSub, keptSubscriptionId: newSub }),
+        ]);
+      });
+
+      it('is not made for a write that did not apply', async () => {
+        const reported = await reports();
+        const held = holdStep('write');
+        const first = checkoutEvent.deliver();
+        await held.reached;
+        stripe.statuses.set(oldSub, 'canceled');
+        await deleted(oldSub);
+        held.release();
+        await first;
+
+        expect(await stored()).toEqual({ id: newSub, status: 'active' });
+        expect(reported()).toEqual([]);
+      });
     });
 
     describe('when the retry of a checkout stores nothing', () => {

@@ -38,13 +38,13 @@ An event for a subscription that the user does not have changes only the version
 
 A checkout that keeps the stored subscription instead of the new one also checks the version before it finishes, and starts again if it has changed. Events for the new subscription are ignored while it is not stored, so nothing would correct that decision later. Nothing needs checking when the subscription of an event or a checkout is already `canceled`, because that is final.
 
-This works only if every update of `users` that changes the subscription also sets `updated_at` to a new value. `updated_at` is compared as text converted by PostgreSQL, because a JavaScript `Date` drops the microseconds.
+This works only if every update of `users` that changes the subscription also sets `updated_at` to a new value. `updated_at` is read as text, because a JavaScript `Date` drops the microseconds.
 
 Limits of this approach:
 
-- **It covers one live subscription per customer.** If a customer has two and one is kept, the other is not picked up when the kept one ends, and its events are ignored. When `duplicate_subscription` is logged, an operator has to cancel the subscription that was not kept: the log has both IDs and `keptSubscriptionId`. [#238](https://github.com/Matthew-Nelson/flash-note/issues/238) tracks preventing this.
+- **It covers one live subscription per customer.** If a customer has two and one is kept, the other is not picked up when the kept one ends, and its events are ignored. When `duplicate_subscription` is logged, an operator has to cancel the subscription that was not kept: the log has both IDs and `keptSubscriptionId`. The same pair can be logged more than once, because the line is written before the change is committed and a retry can log it again. If the lines disagree, the latest one is right. [#238](https://github.com/Matthew-Nelson/flash-note/issues/238) tracks preventing this.
 - **It assumes that Stripe is up to date.** A read made after an event arrives has to show at least the state that the event reports.
-- **Several events within milliseconds can use up the three rounds.** That is safe, because Stripe sends the event again, but it is logged as `webhook_handler_failed` and access can be delayed until then.
+- **Updates during the Stripe reads can use up the three rounds.** A round is lost if the user row changes between the handler's first read of it and its write. Other events for the same customer count, and so do unrelated updates such as sign-ins, so slow answers from Stripe make it more likely. That is safe, because Stripe sends the event again, but it is logged as `webhook_handler_failed` and access can be delayed until then.
 
 | Handler | Stripe reads in one round | Most reads |
 |---|---|---|
