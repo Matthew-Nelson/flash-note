@@ -189,7 +189,10 @@ export function Sidebar({ user, isOpen, onClose, onNavigate }: SidebarProps) {
       if (!items?.length) return;
       const first = items[0];
       const last = items[items.length - 1];
-      if (document.activeElement === (e.shiftKey ? first : last)) {
+      const current = document.activeElement;
+      // A click on an empty part of the drawer leaves focus on none of its items
+      const outside = !drawerRef.current?.contains(current);
+      if (outside || current === (e.shiftKey ? first : last)) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();
       }

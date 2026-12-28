@@ -95,6 +95,15 @@ describe('mobile navigation drawer', () => {
     expect(first).toHaveFocus();
   });
 
+  it('keeps Shift+Tab inside after a click on an empty part of the drawer', async () => {
+    const { user, drawer } = await openDrawer();
+    await user.click(within(drawer).getByText('FlashNote'));
+    expect(document.body).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(within(drawer).getByRole('button', { name: 'Sign out' })).toHaveFocus();
+  });
+
   it('focuses the main content of the next page, waiting out its loading fallback', async () => {
     const { user, view, drawer } = await openDrawer();
     await user.click(within(drawer).getByRole('link', { name: 'Notes' }));
