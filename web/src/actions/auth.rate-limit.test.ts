@@ -37,7 +37,7 @@ vi.mock('@/server/dal/sessions', () => ({ deleteSession: vi.fn() }));
 vi.mock('@/server/dal/invite-codes', () => ({ findByCode: mockFindByCode, validateCodeRedeemable: vi.fn() }));
 vi.mock('next/headers', () => ({
   headers: vi.fn(() => Promise.resolve({ get: (name: string) => (name === 'x-forwarded-for' ? request.ip : null) })),
-  cookies: vi.fn(),
+  cookies: vi.fn(() => Promise.resolve({ get: () => undefined })),
 }));
 
 import {

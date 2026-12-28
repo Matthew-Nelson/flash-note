@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
-import { fill } from './fixtures/web';
-import { createUser, findUserByEmail, uniqueEmail } from './helpers/db';
+import { fill, signInNewUser } from './fixtures/web';
+import { createUser, deleteSessions, findUserByEmail, uniqueEmail } from './helpers/db';
 import { invalidPasswords } from './helpers/test-data';
 
 /**
@@ -57,6 +57,30 @@ test.describe('Login Page', () => {
   test('forgot password link goes to forgot-password page', async ({ page }) => {
     await page.getByRole('link', { name: 'Forgot password?' }).click();
     await expect(page).toHaveURL('/forgot-password');
+  });
+});
+
+test.describe('Sign-in form in a browser that has a session', () => {
+  test('signs in from a form that was open while the session ended', async ({ page, context }) => {
+    // The form opens first: once the browser has a session, /login goes to the dashboard
+    const formTab = await context.newPage();
+    await formTab.goto('/login');
+    const user = await signInNewUser(page, { label: 'ended-session' });
+    await deleteSessions(user.id);
+
+    await submitLogin(formTab, user.email, user.password);
+
+    await expect(formTab).toHaveURL('/dashboard');
+    await expect(formTab.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+  });
+
+  test('sends a signed-in user who opens the form to the dashboard', async ({ page }) => {
+    await signInNewUser(page, { label: 'signed-in' });
+
+    for (const path of ['/login', '/signup']) {
+      await page.goto(path);
+      await expect(page).toHaveURL('/dashboard');
+    }
   });
 });
 

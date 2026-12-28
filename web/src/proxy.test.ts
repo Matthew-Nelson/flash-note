@@ -5,7 +5,7 @@ import { proxy, config } from './proxy';
 describe('Proxy', () => {
   function createRequest(
     url = 'https://flashnote.co/dashboard',
-    options?: { cookies?: Record<string, string> }
+    options?: { cookies?: Record<string, string>; method?: string }
   ): NextRequest {
     const headers = new Headers();
     if (options?.cookies) {
@@ -14,7 +14,7 @@ describe('Proxy', () => {
         .join('; ');
       headers.set('Cookie', cookieString);
     }
-    return new NextRequest(url, { headers });
+    return new NextRequest(url, { headers, method: options?.method });
   }
 
   describe('CSP headers', () => {
@@ -145,6 +145,16 @@ describe('Proxy', () => {
       );
       expect(response.status).toBe(307);
       expect(response.headers.get('Location')).toBe('https://flashnote.co/dashboard');
+    });
+
+    it.each(['/login', '/signup', '/login?reason=session_expired'])('lets a form submitted to %s through with a session_id cookie', (path) => {
+      vi.stubEnv('NODE_ENV', 'production');
+      const response = proxy(
+        createRequest(`https://flashnote.co${path}`, { cookies: { session_id: 'abc123' }, method: 'POST' })
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.has('Location')).toBe(false);
+      expect(response.headers.has('Content-Security-Policy')).toBe(true);
     });
 
     it('does NOT redirect /login when no session_id cookie', () => {

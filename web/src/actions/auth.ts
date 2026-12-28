@@ -17,7 +17,7 @@ import {
 import { refuseOverLimit, requireSession } from '@/server/lib/action-guard';
 import { getRequestContext } from '@/server/lib/request-context';
 import { ipNetwork } from '@/server/lib/request-utils';
-import { setSessionCookie, clearSessionCookie } from '@/server/lib/session-cookie';
+import { setSessionCookie, clearSessionCookie, getSessionToken, hashSessionToken } from '@/server/lib/session-cookie';
 import { sanitizeFieldErrors } from '@/server/lib/validation';
 import {
   apiRateLimit,
@@ -86,6 +86,12 @@ async function auditRefusedInviteCode(codeId: string | null, reason: string, con
   });
 }
 
+/** Hash of the session token this browser already has. The cookie is untrusted, and only its hash is looked up. */
+async function browserSessionHash(): Promise<string | undefined> {
+  const token = await getSessionToken();
+  return token ? hashSessionToken(token) : undefined;
+}
+
 // --- Actions ---
 
 export async function loginAction(formData: FormData): Promise<ActionResult<{ user: SanitizedUser; emailVerificationRequired: boolean }>> {
@@ -113,7 +119,7 @@ export async function loginAction(formData: FormData): Promise<ActionResult<{ us
     return rateLimitRefusal(ipRl, loginIpRateLimit, context.ipAddress);
   }
 
-  const result = await login(email, password, context);
+  const result = await login(email, password, context, await browserSessionHash());
 
   if (!result.success) {
     // login() has already audited the failure with the user ID and reason
@@ -188,7 +194,7 @@ export async function registerAction(formData: FormData): Promise<ActionResult<{
   const result = await register(email, password, {
     ...context,
     inviteCode: normalizedCode,
-  });
+  }, await browserSessionHash());
 
   if (!result.success) {
     // Map email_exists → generic code to prevent email enumeration;

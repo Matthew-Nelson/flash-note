@@ -73,11 +73,13 @@ interface RegisterContext extends SessionContext {
  * - Fail-soft: lockout reset errors → allow login (user has valid credentials)
  * - Same error for invalid credentials and locked account (no lockout reveal)
  * - Every failure after the password check, returned or thrown, writes exactly one LOGIN_FAILED audit row
+ * - Only a successful login ends the session named by `replacedTokenHash` (see createSession)
  */
 export async function login(
   email: string,
   password: string,
-  context: SessionContext
+  context: SessionContext,
+  replacedTokenHash?: string
 ): Promise<LoginResult> {
   const user = await findUserByEmail(email);
   const auditFailure = (reason?: string) => auditService.log({
@@ -138,7 +140,7 @@ export async function login(
   try {
     token = await withTransaction(async (client) => {
       if (!(await lockUserWithPasswordHash(client, user.id, user.passwordHash))) return undefined;
-      return (await createSession(user.id, context, client)).token;
+      return (await createSession(user.id, context, client, replacedTokenHash)).token;
     });
   } catch (error) {
     const accessDenied = error instanceof SessionAccessDeniedError;
@@ -170,11 +172,13 @@ export async function login(
  *
  * Transaction: user + legal acceptances + invite code redemption + recruiter demo cases + org join + session + audit logs (Rule 9).
  * Verification email is non-blocking (try-catch, user can resend).
+ * `replacedTokenHash` names a session that ends with this one's creation (see createSession).
  */
 export async function register(
   email: string,
   password: string,
-  context: RegisterContext
+  context: RegisterContext,
+  replacedTokenHash?: string
 ): Promise<RegisterResult> {
   // Check if user exists
   const existing = await findUserByEmail(email);
@@ -254,7 +258,7 @@ export async function register(
       }
 
       // Create session within the same transaction
-      const session = await createSession(user.id, context, client);
+      const session = await createSession(user.id, context, client, replacedTokenHash);
 
       // Audit logs INSIDE the transaction (Rule 9: atomic with the action they document)
       await auditService.logWithClient(client, {

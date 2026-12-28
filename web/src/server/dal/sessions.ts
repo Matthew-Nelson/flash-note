@@ -20,18 +20,21 @@ export class SessionAccessDeniedError extends Error {}
  *
  * Generates an opaque UUID token, stores its SHA-256 hash, and enforces the
  * per-user session limit. The caller owns the transaction (Rule 1).
+ * `replacedTokenHash` is the token hash from the browser's own cookie, if it has one:
+ * that session ends when this one is created.
  */
 export async function createSession(
   userId: string,
   context: SessionContext,
-  client: pg.PoolClient
+  client: pg.PoolClient,
+  replacedTokenHash?: string
 ): Promise<{ id: string; userId: string; token: string; expiresAt: Date }> {
   const token = crypto.randomUUID();
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
   const sanitizedIp = sanitizeIpAddress(context.ipAddress);
   const expiresAt = new Date(Date.now() + SESSION_IDLE_TTL_MS);
 
-  await enforceSessionLimit(userId, context, client);
+  await enforceSessionLimit(userId, context, client, replacedTokenHash);
 
   const result = await client.query<{ id: string }>(
     `INSERT INTO sessions (user_id, token_hash, expires_at, ip_address, user_agent)
@@ -122,14 +125,44 @@ export async function deleteSessionsByUserId(
 }
 
 /**
- * Enforce the per-user session limit.
+ * End the session a browser had before it signed in again. The hash comes from an
+ * untrusted cookie, so finding no open session is normal and not an error.
+ * Returns the owner of the ended session, who may not be the user signing in.
+ */
+async function endReplacedSession(
+  tokenHash: string,
+  context: SessionContext,
+  client: pg.PoolClient
+): Promise<string | null> {
+  const result = await client.query<{ user_id: string }>(
+    'DELETE FROM sessions WHERE token_hash = $1 AND expires_at > NOW() RETURNING user_id',
+    [tokenHash]
+  );
+  if (result.rows.length === 0) return null;
+
+  const ownerId = result.rows[0].user_id;
+  await auditService.logWithClient(client, {
+    userId: ownerId,
+    action: AuditAction.LOGOUT,
+    status: 'SUCCESS',
+    metadata: { reason: 'replaced_by_new_session' },
+    ipAddress: context.ipAddress,
+    userAgent: context.userAgent,
+  });
+  return ownerId;
+}
+
+/**
+ * Enforce the per-user session limit, after ending the session being replaced so
+ * that it doesn't count and push out one of the user's other devices.
  * Deletes oldest sessions when the user has >= MAX_SESSIONS_PER_USER.
  * Must run within a transaction alongside createSession (Rule 1).
  */
 export async function enforceSessionLimit(
   userId: string,
   context: SessionContext = {},
-  client: pg.PoolClient
+  client: pg.PoolClient,
+  replacedTokenHash?: string
 ): Promise<void> {
   // Take the grant lock before writing sessions, in the same order as disablement.
   const countResult = await client.query<{ count: string; pilot_access_denied: boolean }>(
@@ -143,7 +176,11 @@ export async function enforceSessionLimit(
     throw new SessionAccessDeniedError('Pilot access is disabled or expired');
   }
 
-  const sessionCount = parseInt(countResult.rows[0]?.count ?? '0', 10);
+  let sessionCount = parseInt(countResult.rows[0]?.count ?? '0', 10);
+
+  if (replacedTokenHash && (await endReplacedSession(replacedTokenHash, context, client)) === userId) {
+    sessionCount -= 1;
+  }
 
   if (sessionCount >= MAX_SESSIONS_PER_USER) {
     const sessionsToDelete = sessionCount - MAX_SESSIONS_PER_USER + 1;

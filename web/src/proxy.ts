@@ -65,7 +65,9 @@ export function proxy(request: NextRequest) {
   // rejected the session and redirected here, so the cookie is stale and /dashboard
   // would only send the user back. The reason alone doesn't show that the session has
   // ended, so that route looks it up before it clears the cookie.
-  if ((pathname === '/login' || pathname === '/signup') && hasSession) {
+  // A submitted form goes through: it may have been open since before the session
+  // ended, and signing in or up replaces whatever session the browser has.
+  if ((pathname === '/login' || pathname === '/signup') && hasSession && request.method !== 'POST') {
     const reason = request.nextUrl.searchParams.get('reason');
     const target =
       pathname === '/login' && isSessionEndReason(reason)
