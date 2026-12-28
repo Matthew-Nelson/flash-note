@@ -7,6 +7,8 @@ import {
   findUserById,
   createUser,
   createUserWithClient,
+  findSubscription,
+  changeVersionUnlessStored,
   updateUserSubscription,
   updateSubscriptionStatus,
   withBillingTransaction,
@@ -251,60 +253,43 @@ describe('User Queries', () => {
     });
   });
 
+  describe('findSubscription', () => {
+    it('returns the version exactly as the database gives it', async () => {
+      mockDbQuery.mockResolvedValueOnce({
+        rows: [{ subscription_id: 'sub_123', subscription_status: 'active', version: '2026-01-02 03:04:05.123456+00' }],
+      });
+
+      expect(await findSubscription('user-123')).toEqual({
+        subscriptionId: 'sub_123', status: 'active', version: '2026-01-02 03:04:05.123456+00',
+      });
+      expect(mockDbQuery).toHaveBeenCalledWith(expect.stringContaining('AND NOT is_deleted'), ['user-123']);
+    });
+
+    it('returns null when the user is not found', async () => {
+      mockDbQuery.mockResolvedValueOnce({ rows: [] });
+      expect(await findSubscription('user-123')).toBeNull();
+    });
+  });
+
   describe('updateUserSubscription', () => {
-    it('should update subscription with all parameters', async () => {
+    it('stores the customer, subscription and status only over the version it was given', async () => {
       mockClientQuery.mockResolvedValueOnce({ rows: [] });
 
-      await updateUserSubscription(
-        client,
-        'user-123',
-        'cus_stripe_123',
-        'sub_stripe_456',
-        'active',
-        'sub_replaced'
-      );
+      await updateUserSubscription(client, 'user-123', 'v1', 'cus_abc', 'sub_xyz', 'active');
 
-      expect(mockClientQuery).toHaveBeenCalledWith(
-        expect.stringContaining('UPDATE users SET'),
-        ['cus_stripe_123', 'sub_stripe_456', 'active', 'user-123', 'sub_replaced']
-      );
-    });
-
-    it('should update stripe_customer_id, subscription_id, and status', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] });
-
-      await updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'trialing', null);
-
-      expect(mockClientQuery).toHaveBeenCalledWith(
-        expect.stringContaining('stripe_customer_id = $1'),
-        expect.any(Array)
-      );
-      expect(mockClientQuery).toHaveBeenCalledWith(
-        expect.stringContaining('subscription_id = $2'),
-        expect.any(Array)
-      );
-      expect(mockClientQuery).toHaveBeenCalledWith(
-        expect.stringContaining('subscription_status = $3'),
-        expect.any(Array)
-      );
-    });
-
-    it('should filter out soft-deleted users', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] });
-
-      await updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'active', null);
-
-      expect(mockClientQuery).toHaveBeenCalledWith(
-        expect.stringContaining('WHERE id = $4 AND NOT is_deleted'),
-        ['cus_abc', 'sub_xyz', 'active', 'user-123', null]
-      );
+      const [sql, params] = mockClientQuery.mock.calls[0] as [string, unknown[]];
+      for (const part of [
+        'UPDATE users SET', 'stripe_customer_id = $1', 'subscription_id = $2', 'subscription_status = $3',
+        'updated_at = clock_timestamp()', 'WHERE id = $4 AND NOT is_deleted AND updated_at = $5::timestamptz',
+      ]) expect(sql).toContain(part);
+      expect(params).toEqual(['cus_abc', 'sub_xyz', 'active', 'user-123', 'v1']);
     });
 
     it('should propagate database errors to the caller', async () => {
       mockClientQuery.mockRejectedValueOnce(new Error('connection refused'));
 
       await expect(
-        updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'active', null)
+        updateUserSubscription(client, 'user-123', 'v1', 'cus_abc', 'sub_xyz', 'active')
       ).rejects.toThrow('connection refused');
     });
   });
@@ -357,44 +342,24 @@ describe('User Queries', () => {
   describe('subscription update results', () => {
     it.each([[1, true], [0, false], [undefined, false]])('maps rowCount %s to %s', async (rowCount, applied) => {
       mockClientQuery.mockResolvedValue({ rows: [], rowCount });
+      mockDbQuery.mockResolvedValue({ rows: [], rowCount });
 
-      expect(await updateUserSubscription(client, 'user-123', 'cus_abc', 'sub_xyz', 'active', null)).toBe(applied);
-      expect(await updateSubscriptionStatus(client, 'user-123', 'sub_123', 'active')).toBe(applied);
+      expect(await updateUserSubscription(client, 'user-123', 'v1', 'cus_abc', 'sub_xyz', 'active')).toBe(applied);
+      expect(await updateSubscriptionStatus(client, 'user-123', 'v1', 'active')).toBe(applied);
+      expect(await changeVersionUnlessStored('user-123', 'sub_123')).toBe(applied);
     });
   });
 
   describe('updateSubscriptionStatus', () => {
-    it('should filter out soft-deleted users', async () => {
+    it('changes only the status and the version, over the version it was given', async () => {
       mockClientQuery.mockResolvedValueOnce({ rows: [] });
 
-      await updateSubscriptionStatus(client, 'user-123', 'sub_123', 'canceled');
+      await updateSubscriptionStatus(client, 'user-123', 'v1', 'canceled');
 
-      expect(mockClientQuery).toHaveBeenCalledWith(
-        expect.stringContaining('WHERE id = $2 AND NOT is_deleted'),
-        ['canceled', 'user-123', 'sub_123']
-      );
-    });
-
-    it('should update status only', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] });
-
-      await updateSubscriptionStatus(client, 'user-123', 'sub_123', 'canceled');
-
-      expect(mockClientQuery).toHaveBeenCalledWith(
-        expect.stringContaining('subscription_status = $1'),
-        ['canceled', 'user-123', 'sub_123']
-      );
-    });
-
-    it('should update updated_at timestamp', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] });
-
-      await updateSubscriptionStatus(client, 'user-123', 'sub_123', 'active');
-
-      expect(mockClientQuery).toHaveBeenCalledWith(
-        expect.stringContaining('updated_at = NOW()'),
-        expect.any(Array)
-      );
+      const [sql, params] = mockClientQuery.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('SET subscription_status = $1, updated_at = clock_timestamp()');
+      expect(sql).toContain('WHERE id = $2 AND NOT is_deleted AND updated_at = $3::timestamptz');
+      expect(params).toEqual(['canceled', 'user-123', 'v1']);
     });
   });
 

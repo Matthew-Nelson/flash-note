@@ -2,36 +2,29 @@ import 'server-only';
 
 import { db } from '@/server/db';
 
+/** True if this event was already handled successfully. */
+export async function isWebhookProcessed(eventId: string): Promise<boolean> {
+  const result = await db.query(
+    'SELECT 1 FROM processed_webhook_events WHERE event_id = $1',
+    [eventId]
+  );
+  return result.rows.length > 0;
+}
+
 /**
- * Atomically check and record a webhook event for idempotency.
- * Returns true if this is a new event (should be processed).
- * Returns false if the event was already processed (skip).
- *
- * Uses INSERT ... ON CONFLICT to avoid race conditions.
+ * Record that an event was handled, so that later deliveries are skipped.
+ * Two overlapping deliveries can both get here, so an existing row is not an error.
  */
-export async function tryMarkWebhookProcessed(
+export async function markWebhookProcessed(
   eventId: string,
   eventType: string
-): Promise<boolean> {
-  const result = await db.query(
+): Promise<void> {
+  await db.query(
     `INSERT INTO processed_webhook_events (event_id, event_type)
      VALUES ($1, $2)
      ON CONFLICT (event_id) DO NOTHING`,
     [eventId, eventType]
   );
-
-  // rowCount = 1 means we inserted (new event)
-  // rowCount = 0 means conflict (already processed)
-  return (result.rowCount ?? 0) > 0;
-}
-
-/**
- * Delete a processed webhook event record to allow Stripe retry.
- * Used when a handler fails after idempotency mark — removes the record
- * so the next Stripe delivery attempt will be processed.
- */
-export async function deleteProcessedWebhookEvent(eventId: string): Promise<void> {
-  await db.query('DELETE FROM processed_webhook_events WHERE event_id = $1', [eventId]);
 }
 
 /**

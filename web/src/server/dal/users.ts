@@ -130,50 +130,91 @@ export async function withBillingTransaction<T>(
   }
 }
 
+export interface StoredSubscription {
+  subscriptionId: string | null;
+  status: SubscriptionStatus;
+  /**
+   * updated_at as text, because a Date drops the microseconds. Only compare it for
+   * equality: the clock can go backwards.
+   */
+  version: string;
+}
+
+/** Read before asking Stripe, so that the write can tell whether anything changed since. */
+export async function findSubscription(userId: string): Promise<StoredSubscription | null> {
+  const result = await db.query<{ subscription_id: string | null; subscription_status: string; version: string }>(
+    `SELECT subscription_id, subscription_status, updated_at::text AS version
+     FROM users WHERE id = $1 AND NOT is_deleted`,
+    [userId]
+  );
+  if (result.rows.length === 0) return null;
+  const row = result.rows[0];
+  return {
+    subscriptionId: row.subscription_id,
+    status: subscriptionStatusSchema.parse(row.subscription_status),
+    version: row.version,
+  };
+}
+
+// The three updates below use clock_timestamp(). NOW() is when the transaction started,
+// which can be before another write that this one waited for.
+
 /**
- * Store a new subscription in place of the one the caller checked. Returns false if
- * nothing changed: the user is gone, another subscription was stored since the check,
- * or this one is already stored and must not be moved out of canceled.
+ * Store a different subscription for the user. Returns false if nothing changed,
+ * because the row is no longer the version the caller read.
  */
 export async function updateUserSubscription(
   client: pg.PoolClient,
   userId: string,
+  version: string,
   stripeCustomerId: string,
   subscriptionId: string,
-  status: SubscriptionStatus,
-  replacedSubscriptionId: string | null
+  status: SubscriptionStatus
 ): Promise<boolean> {
   const result = await client.query(
     `UPDATE users SET
        stripe_customer_id = $1,
        subscription_id = $2,
        subscription_status = $3,
-       updated_at = NOW()
-     WHERE id = $4 AND NOT is_deleted
-       AND subscription_id IS DISTINCT FROM $2
-       AND subscription_id IS NOT DISTINCT FROM $5`,
-    [stripeCustomerId, subscriptionId, status, userId, replacedSubscriptionId]
+       updated_at = clock_timestamp()
+     WHERE id = $4 AND NOT is_deleted AND updated_at = $5::timestamptz`,
+    [stripeCustomerId, subscriptionId, status, userId, version]
   );
   return (result.rowCount ?? 0) > 0;
 }
 
 /**
- * Update the status of the subscription the user currently has. Returns false if
- * the update did not apply. Stripe can deliver events late, so an event for
- * another subscription is ignored, and a canceled one never changes again.
+ * Update the status of the subscription the user has. Returns false if nothing changed,
+ * because the row is no longer the version the caller read. Call it even when the
+ * status is the same: the new version stops an older answer from being stored later.
  */
 export async function updateSubscriptionStatus(
   client: pg.PoolClient,
   userId: string,
-  subscriptionId: string,
+  version: string,
   status: SubscriptionStatus
 ): Promise<boolean> {
   const result = await client.query(
-    `UPDATE users SET subscription_status = $1, updated_at = NOW()
-     WHERE id = $2 AND NOT is_deleted
-       AND subscription_id = $3
-       AND subscription_status IS DISTINCT FROM 'canceled'`,
-    [status, userId, subscriptionId]
+    `UPDATE users SET subscription_status = $1, updated_at = clock_timestamp()
+     WHERE id = $2 AND NOT is_deleted AND updated_at = $3::timestamptz`,
+    [status, userId, version]
+  );
+  return (result.rowCount ?? 0) > 0;
+}
+
+/**
+ * Change only the version, after an event for a subscription the user does not have. A
+ * checkout may be about to store that subscription with a status it read before the event.
+ * Returns false if the subscription has been stored since, or the user is gone.
+ */
+export async function changeVersionUnlessStored(
+  userId: string,
+  subscriptionId: string
+): Promise<boolean> {
+  const result = await db.query(
+    `UPDATE users SET updated_at = clock_timestamp()
+     WHERE id = $1 AND NOT is_deleted AND subscription_id IS DISTINCT FROM $2`,
+    [userId, subscriptionId]
   );
   return (result.rowCount ?? 0) > 0;
 }
