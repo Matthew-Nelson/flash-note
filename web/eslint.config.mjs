@@ -54,10 +54,17 @@ export default tseslint.config(
     files: ['src/actions/**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', {
-        paths: [{
-          name: '@/server/db',
-          message: 'Actions call a service or the DAL. Run transactions in a service with withTransaction.',
-        }],
+        patterns: [
+          {
+            regex: '(^|/)server/db(/(index(\\.[jt]s)?)?)?$',
+            message: 'Actions call a service or the DAL. Run transactions in a service with withTransaction.',
+          },
+          {
+            regex: '(^|/)server/db/transaction(\\.[jt]s)?$',
+            importNames: ['withTransaction'],
+            message: 'Run transactions in a service. Actions only map a TransactionAbort to its code.',
+          },
+        ],
       }],
     },
   },

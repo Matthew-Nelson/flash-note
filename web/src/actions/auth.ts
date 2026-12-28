@@ -278,7 +278,7 @@ export async function resetPasswordAction(formData: FormData): Promise<ActionRes
   try {
     result = await completePasswordReset(token, password, context);
   } catch (error) {
-    // The reset rolled back, so the link still works and must not be reported as expired.
+    // A failure here says nothing about the link, so it must not be reported as expired.
     logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_reset_password', errorType: 'password_reset_failed', audit: true }, 'Password reset failed');
     return { success: false, error: 'service_unavailable' };
   }
@@ -319,7 +319,7 @@ export async function verifyEmailAction(formData: FormData): Promise<ActionResul
   try {
     userId = await verifyEmail(token, context);
   } catch (error) {
-    // The verification rolled back, so the link still works and must not be reported as expired.
+    // A failure here says nothing about the link, so it must not be reported as expired.
     logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_verify_email', errorType: 'email_verification_failed', audit: true }, 'Email verification failed');
     return { success: false, error: 'service_unavailable' };
   }

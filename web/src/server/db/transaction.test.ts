@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { logger } from '@/server/lib/logger';
 import { mockClientQuery, mockGetPoolClient, setupMockClient } from '@/test/dal-helpers';
 
 import { TransactionAbort, withTransaction } from './transaction';
@@ -46,15 +47,21 @@ describe('withTransaction', () => {
     expect(client.release).toHaveBeenCalledOnce();
   });
 
-  it('drops the connection and keeps the original error when the rollback fails', async () => {
+  it('drops the connection, logs and keeps the original error when the rollback fails', async () => {
     const client = setupMockClient();
-    const error = new Error('insert failed');
+    const logError = vi.spyOn(logger, 'error');
+    const error = new TransactionAbort('patient_not_found');
+    const rollbackError = new Error('connection lost');
     mockClientQuery.mockImplementation((sql) =>
-      sql === 'ROLLBACK' ? Promise.reject(new Error('connection lost')) : Promise.resolve({ rows: [] }));
+      sql === 'ROLLBACK' ? Promise.reject(rollbackError) : Promise.resolve({ rows: [] }));
 
     await expect(withTransaction(() => Promise.reject(error))).rejects.toBe(error);
 
     expect(client.release).toHaveBeenCalledExactlyOnceWith(true);
+    expect(logError).toHaveBeenCalledExactlyOnceWith(
+      { err: rollbackError, source: 'database', errorType: 'rollback_failed' },
+      expect.any(String),
+    );
   });
 
   it('passes on a failure to get a connection', async () => {

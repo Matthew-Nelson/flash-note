@@ -32,6 +32,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('action transactions with Postgr
   let notes: typeof import('@/actions/notes');
   let notesDal: typeof import('@/server/dal/clinical-notes');
   let versionsDal: typeof import('@/server/dal/note-versions');
+  let withTransaction: typeof import('@/server/db/transaction').withTransaction;
   let createToken: typeof import('@/server/services/token').createToken;
 
   beforeAll(async () => {
@@ -41,6 +42,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('action transactions with Postgr
     notes = await import('@/actions/notes');
     notesDal = await import('@/server/dal/clinical-notes');
     versionsDal = await import('@/server/dal/note-versions');
+    ({ withTransaction } = await import('@/server/db/transaction'));
     ({ createToken } = await import('@/server/services/token'));
   });
 
@@ -76,6 +78,22 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('action transactions with Postgr
     if (!saved.success) throw new Error(`Expected the note to save, got ${saved.error}`);
     return saved.data.id;
   }
+
+  it('rejects when a callback hides a failed query, because PostgreSQL then rolls back on COMMIT', async () => {
+    const email = 'swallowed@example.test';
+    const insert = "INSERT INTO users (email, password_hash) VALUES ($1, 'unusable')";
+
+    await expect(withTransaction(async (client) => {
+      await client.query(insert, [email]);
+      await client.query(insert, [email]).catch((error: { code?: string }) => expect(error.code).toBe('23505'));
+      return 'saved';
+    })).rejects.toThrow('Transaction was rolled back on COMMIT');
+    expect(await count('users WHERE email = $1', [email])).toBe(0);
+
+    // The connection it used is still good for the next transaction.
+    await withTransaction((client) => client.query(insert, [email]));
+    expect(await count('users WHERE email = $1', [email])).toBe(1);
+  });
 
   it('leaves a note unarchived when its audit row cannot be written', async () => {
     await signUp('archive@example.test', { verified: true });

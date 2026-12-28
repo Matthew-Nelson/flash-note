@@ -3,6 +3,7 @@ import 'server-only';
 import type pg from 'pg';
 
 import { getPoolClient } from '@/server/db';
+import { logger } from '@/server/lib/logger';
 
 /**
  * An expected refusal inside a transaction. Throwing it rolls back, and `code`
@@ -25,14 +26,21 @@ export async function withTransaction<T>(fn: (client: pg.PoolClient) => Promise<
   try {
     await client.query('BEGIN');
     const result = await fn(client);
-    await client.query('COMMIT');
+    const { command } = await client.query('COMMIT');
+    // PostgreSQL answers COMMIT with ROLLBACK, not an error, when fn hid a failed query.
+    if (command === 'ROLLBACK') throw new Error('Transaction was rolled back on COMMIT');
     return result;
   } catch (error) {
     try {
+      // After a failed COMMIT there may be nothing left to roll back; PostgreSQL only warns.
       await client.query('ROLLBACK');
-    } catch {
+    } catch (rollbackError) {
       // The transaction may still be open, so the next caller must not get this connection.
       broken = true;
+      logger.error(
+        { err: rollbackError, source: 'database', errorType: 'rollback_failed' },
+        'Transaction rollback failed',
+      );
     }
     throw error;
   } finally {

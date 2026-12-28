@@ -21,7 +21,7 @@ import type { PatientRow } from '@/lib/types/database';
  * before accessing `rows[0]`.
  *
  * M-6 (Plan 04-02): createPatient / updatePatient / archivePatient accept an
- * optional `client: pg.PoolClient` so Server Actions can share a single
+ * optional `client: pg.PoolClient` so services/patients.ts can share a single
  * transaction between the business write and `auditService.logWithClient` per
  * Rule 9. When `client` is omitted the function falls back to the shared pool.
  */
