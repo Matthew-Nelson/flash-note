@@ -12,6 +12,7 @@ import { toFormData } from '@/test/form-data';
 import { createMockSession } from '@/test/factories/session-factory';
 import { createMockNote } from '@/test/factories/clinical-note-factory';
 import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
+import { fingerprintDraft } from '@/server/services/draft-fingerprint';
 
 // --- Mocks ---
 
@@ -33,8 +34,13 @@ const mockCreateClinicalNote = vi.hoisted(() => vi.fn());
 const mockFindClinicalNoteById = vi.hoisted(() => vi.fn());
 const mockFindClinicalNotesByScope = vi.hoisted(() => vi.fn());
 const mockUpdateClinicalNoteContent = vi.hoisted(() => vi.fn());
+const mockUpdateNoteFromDraft = vi.hoisted(() => vi.fn());
 const mockArchiveClinicalNote = vi.hoisted(() => vi.fn());
 const mockCreateInitialVersions = vi.hoisted(() => vi.fn());
+const mockCreateNoteGeneration = vi.hoisted(() => vi.fn());
+const mockLockNoteGeneration = vi.hoisted(() => vi.fn());
+const mockLockClinicalNoteByGeneration = vi.hoisted(() => vi.fn());
+const mockFindVersionTexts = vi.hoisted(() => vi.fn());
 const mockCreateVersionForSection = vi.hoisted(() => vi.fn());
 const mockGetPoolClient = vi.hoisted(() => vi.fn());
 const mockLogger = vi.hoisted(() => ({
@@ -76,9 +82,14 @@ vi.mock('@/server/dal', () => ({
   findClinicalNoteById: mockFindClinicalNoteById,
   findClinicalNotesByScope: mockFindClinicalNotesByScope,
   updateClinicalNoteContent: mockUpdateClinicalNoteContent,
+  updateNoteFromDraft: mockUpdateNoteFromDraft,
   archiveClinicalNote: mockArchiveClinicalNote,
   createInitialVersions: mockCreateInitialVersions,
   createVersionForSection: mockCreateVersionForSection,
+  createNoteGeneration: mockCreateNoteGeneration,
+  lockNoteGeneration: mockLockNoteGeneration,
+  lockClinicalNoteByGeneration: mockLockClinicalNoteByGeneration,
+  findVersionTexts: mockFindVersionTexts,
 }));
 
 vi.mock('@/server/db', () => ({
@@ -194,6 +205,7 @@ describe('generateNoteAction', () => {
     mockCheckSubscriptionAccess.mockResolvedValue({ allowed: true });
     mockGenerateNote.mockResolvedValue(createGenerateResult());
     mockIncrementUsage.mockResolvedValue(undefined);
+    mockCreateNoteGeneration.mockResolvedValue('generation-1');
     mockAuditLog.mockResolvedValue(undefined);
     mockFindTemplateWithUserStyle.mockResolvedValue(soapTemplate);
     mockFindPatientById.mockResolvedValue(null);
@@ -408,6 +420,33 @@ describe('generateNoteAction', () => {
         metadata: { generationTimeMs: 1500 },
       },
     });
+  });
+
+  it('stores a fingerprint of the draft for the session user, without its salt or text', async () => {
+    const result = await generateNoteAction(makeFormData());
+    if (!result.success) throw new Error('Expected a draft');
+    const { salt } = result.data.draft;
+
+    expect(result.data.draft).toEqual({ generationId: 'generation-1', salt: expect.stringMatching(/^[\w-]{43}$/) });
+    expect(mockCreateNoteGeneration).toHaveBeenCalledExactlyOnceWith('user-1', {
+      digest: fingerprintDraft(salt, {
+        noteType: 'daily_note',
+        templateId: SOAP_TEMPLATE_ID,
+        patientId: null,
+        quickNotes: 'pt reports pain 5/10, ROM improving, strength getting better',
+        sections: result.data.content,
+      }),
+      model: 'gemini-2.5-flash',
+      appVersion: 'unknown',
+    });
+    expect(JSON.stringify([mockAuditLog.mock.calls, mockLogger.info.mock.calls])).not.toContain(salt);
+  });
+
+  it('fails the generation when the fingerprint cannot be stored', async () => {
+    mockCreateNoteGeneration.mockRejectedValue(new Error('db down'));
+    expect(await generateNoteAction(makeFormData())).toEqual({ success: false, error: 'internal_error' });
+    expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'NOTE_GENERATED', status: 'FAILURE' }));
+    expect(mockIncrementUsage).toHaveBeenCalledOnce();
   });
 
   it('strips model and token counts from response (security)', async () => {
@@ -771,20 +810,39 @@ function createMockPoolClient() {
 const PATIENT_ID = '11111111-1111-1111-1111-111111111111';
 const NOTE_ID = '55555555-5555-5555-5555-555555555555';
 
+const GENERATION_ID = '66666666-6666-4666-8666-666666666666';
+const DRAFT_CONTENT = [
+  { sectionId: SUB_ID, title: 'Subjective', content: 'S content' },
+  { sectionId: OBJ_ID, title: 'Objective', content: 'O content' },
+  { sectionId: ASS_ID, title: 'Assessment', content: 'A content' },
+  { sectionId: PLA_ID, title: 'Plan', content: 'P content' },
+];
+
+/** A save of an unedited draft, with its fingerprint stored for the server to find. */
 function makeSaveFormData(overrides: Record<string, string> = {}): FormData {
-  return toFormData({
+  const fields = {
     templateId: SOAP_TEMPLATE_ID,
     visitDate: '2024-02-29',
     noteType: 'daily_note',
-    content: JSON.stringify([
-      { sectionId: SUB_ID, title: 'Subjective', content: 'S content' },
-      { sectionId: OBJ_ID, title: 'Objective', content: 'O content' },
-      { sectionId: ASS_ID, title: 'Assessment', content: 'A content' },
-      { sectionId: PLA_ID, title: 'Plan', content: 'P content' },
-    ]),
+    content: JSON.stringify(DRAFT_CONTENT),
+    draft: JSON.stringify({ generationId: GENERATION_ID, salt: 'salt', content: DRAFT_CONTENT }),
+    attempt: '2',
     quickNotes: 'pt reports pain 5/10, ROM improving, strength gaining',
     ...overrides,
+  };
+  mockLockNoteGeneration.mockResolvedValue({
+    id: GENERATION_ID,
+    digest: fingerprintDraft('salt', {
+      noteType: 'daily_note',
+      templateId: fields.templateId,
+      patientId: overrides.patientId ?? null,
+      quickNotes: fields.quickNotes,
+      sections: DRAFT_CONTENT,
+    }),
+    model: 'gemini-2.5-flash',
+    appVersion: 'test-build',
   });
+  return toFormData(fields);
 }
 
 describe('saveNoteAction', () => {
@@ -809,6 +867,99 @@ describe('saveNoteAction', () => {
     mockAuditLogWithClient.mockResolvedValue(undefined);
     mockFindPatientById.mockResolvedValue(null);
     mockIsTemplateUsableByUser.mockResolvedValue(true);
+    mockLockClinicalNoteByGeneration.mockResolvedValue(null);
+  });
+
+  // --- The generated draft (stored history is covered in draft-history.test.ts) ---
+
+  const EDITED = DRAFT_CONTENT.map((s) => (s.sectionId === PLA_ID ? { ...s, content: 'P edited' } : s));
+
+  it("looks the draft up for the session user and stores the AI's text apart from the edit", async () => {
+    expect(await saveNoteAction(makeSaveFormData({ content: JSON.stringify(EDITED) }))).toMatchObject({ success: true });
+
+    expect(mockLockNoteGeneration).toHaveBeenCalledWith(poolClient, 'user-1', GENERATION_ID);
+    expect(mockCreateClinicalNote).toHaveBeenCalledWith(poolClient, expect.anything(), expect.objectContaining({
+      content: EDITED,
+      generation: expect.objectContaining({ id: GENERATION_ID, model: 'gemini-2.5-flash', appVersion: 'test-build', saveAttempt: 2 }),
+    }));
+    expect(mockCreateInitialVersions).toHaveBeenCalledWith(poolClient, NOTE_ID, DRAFT_CONTENT, 'generated', 'user-1', true);
+    expect(mockCreateVersionForSection.mock.calls).toEqual([
+      [poolClient, NOTE_ID, PLA_ID, 'P edited', 'manual', 'user-1', true],
+    ]);
+  });
+
+  it('refuses text that does not match its draft, and logs only identifiers', async () => {
+    const forged = DRAFT_CONTENT.map((s) => ({ ...s, content: 'Not what the AI wrote' }));
+    expect(await saveNoteAction(makeSaveFormData({
+      draft: JSON.stringify({ generationId: GENERATION_ID, salt: 'salt', content: forged }),
+    }))).toEqual({ success: false, error: 'draft_unverified' });
+
+    expect(mockCreateClinicalNote).not.toHaveBeenCalled();
+    expect(poolClient.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(mockLogger.error.mock.calls).toEqual([[
+      { source: 'action_save_note', errorType: 'draft_unverified', userId: 'user-1', generationId: GENERATION_ID },
+      'Saved text did not match its generated draft',
+    ]]);
+  });
+
+  describe('when the draft was already saved', () => {
+    const reviewed = DRAFT_CONTENT.map((s) => ({ sectionId: s.sectionId, content: s.content, fromReview: true }));
+
+    beforeEach(() => {
+      mockLockClinicalNoteByGeneration.mockResolvedValue({ id: NOTE_ID, archivedAt: null, saveAttempt: 1 });
+      mockFindVersionTexts.mockResolvedValue(reviewed);
+      mockUpdateNoteFromDraft.mockResolvedValue({ id: NOTE_ID });
+    });
+
+    it('returns the first note for the same text and stores only the attempt', async () => {
+      expect(await saveNoteAction(makeSaveFormData())).toEqual({ success: true, data: { id: NOTE_ID } });
+      expect(mockCreateClinicalNote).not.toHaveBeenCalled();
+      expect(mockUpdateNoteFromDraft).toHaveBeenCalledExactlyOnceWith(poolClient, 'user-1', NOTE_ID, DRAFT_CONTENT, 2);
+      expect(mockCreateVersionForSection).not.toHaveBeenCalled();
+      expect(mockAuditLogWithClient).not.toHaveBeenCalled();
+    });
+
+    it('adds a further edit to it, audited in the same transaction', async () => {
+      expect(await saveNoteAction(makeSaveFormData({ content: JSON.stringify(EDITED) })))
+        .toEqual({ success: true, data: { id: NOTE_ID } });
+      expect(mockUpdateNoteFromDraft).toHaveBeenCalledExactlyOnceWith(poolClient, 'user-1', NOTE_ID, EDITED, 2);
+      expect(mockCreateVersionForSection.mock.calls).toEqual([
+        [poolClient, NOTE_ID, PLA_ID, 'P edited', 'manual', 'user-1', true],
+      ]);
+      expect(mockAuditLogWithClient).toHaveBeenCalledExactlyOnceWith(poolClient, expect.objectContaining({
+        action: 'NOTE_UPDATED', metadata: { noteId: NOTE_ID, editedSectionCount: 1 },
+      }));
+    });
+
+    it('refuses a further edit after the note was edited elsewhere', async () => {
+      mockFindVersionTexts.mockResolvedValue([...reviewed, { sectionId: PLA_ID, content: 'Elsewhere', fromReview: false }]);
+      expect(await saveNoteAction(makeSaveFormData({ content: JSON.stringify(EDITED) })))
+        .toEqual({ success: false, error: 'draft_conflict' });
+      expect(mockUpdateNoteFromDraft).not.toHaveBeenCalled();
+      expect(mockLogger.error).not.toHaveBeenCalled();
+    });
+
+    it.each(['1', '2'])('ignores attempt %s when attempt 2 was already stored', async (attempt) => {
+      mockLockClinicalNoteByGeneration.mockResolvedValue({ id: NOTE_ID, archivedAt: null, saveAttempt: 2 });
+      expect(await saveNoteAction(makeSaveFormData({ content: JSON.stringify(EDITED), attempt })))
+        .toEqual({ success: true, data: { id: NOTE_ID } });
+      expect(mockUpdateNoteFromDraft).not.toHaveBeenCalled();
+      expect(mockCreateVersionForSection).not.toHaveBeenCalled();
+      expect(mockAuditLogWithClient).not.toHaveBeenCalled();
+    });
+
+    it('refuses even the same text after the note was archived', async () => {
+      mockLockClinicalNoteByGeneration.mockResolvedValue({ id: NOTE_ID, archivedAt: now, saveAttempt: 1 });
+      expect(await saveNoteAction(makeSaveFormData())).toEqual({ success: false, error: 'draft_conflict' });
+    });
+
+    it('rolls back when the locked note cannot be updated', async () => {
+      mockUpdateNoteFromDraft.mockRejectedValue(new Error('no rows'));
+      expect(await saveNoteAction(makeSaveFormData({ content: JSON.stringify(EDITED) })))
+        .toEqual({ success: false, error: 'internal_error' });
+      expect(poolClient.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(mockCreateVersionForSection).not.toHaveBeenCalled();
+    });
   });
 
   // --- Auth / rate limit ---
@@ -894,7 +1045,9 @@ describe('saveNoteAction', () => {
       poolClient,
       NOTE_ID,
       expect.any(Array),
+      'generated',
       'user-1',
+      true,
     );
     expect(mockAuditLogWithClient).toHaveBeenCalledWith(
       poolClient,

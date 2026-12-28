@@ -38,7 +38,7 @@ import {
 } from '@/server/lib/rate-limit';
 import { checkSubscriptionAccess } from '@/server/services/subscription';
 import { generateNote } from '@/server/services/note-generation';
-import { archiveNote, saveNote, updateNoteSections } from '@/server/services/notes';
+import { archiveNote, recordGeneration, saveNote, updateNoteSections } from '@/server/services/notes';
 import { incrementUsage } from '@/server/dal/usage';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
@@ -50,6 +50,8 @@ export interface GenerateNoteResponse {
   templateId: string;
   /** One entry per template section, in template order. */
   content: NoteSection[];
+  /** Sent back unchanged with the save, to prove that `content` is the AI's text. */
+  draft: { generationId: string; salt: string };
   billing?: BillingSummary;
   goals?: GoalsTracking;
   alerts?: string[];
@@ -166,6 +168,15 @@ export async function generateNoteAction(
       result.metadata.outputTokens
     );
 
+    // A draft without a stored fingerprint could never be saved, so this must not fail quietly.
+    const draft = await recordGeneration(session.userId, result.metadata.model, {
+      noteType,
+      templateId: loadedTemplate.id,
+      patientId: patientId ?? null,
+      quickNotes,
+      sections: result.content,
+    });
+
     logger.info(
       { source: 'action_generate_note', userId: session.userId, noteType, durationMs: result.metadata.generationTimeMs },
       'Note generation completed'
@@ -203,6 +214,7 @@ export async function generateNoteAction(
       data: {
         templateId: loadedTemplate.id,
         content: result.content,
+        draft,
         billing: result.billing,
         goals: result.goals,
         alerts: result.alerts,
@@ -269,6 +281,8 @@ const SAVE_NOTE_FORM_FIELDS = [
   'noteType',
   'visitDate',
   'content',
+  'draft',
+  'attempt',
   'quickNotes',
   'patientContextSnapshot',
   'modality',
@@ -283,13 +297,13 @@ const UPDATE_NOTE_SECTIONS_FORM_FIELDS = [
 ] as const;
 
 /**
- * Parse FormData entries, JSON-decoding `content` / `sections` payloads that
+ * Parse FormData entries, JSON-decoding `content` / `draft` / `sections` payloads that
  * arrive as strings from the client. Returns the decoded record or throws a
  * `SyntaxError` which the caller maps to `validation_error`.
  */
 function parseJsonField(
   raw: Record<string, unknown>,
-  field: 'content' | 'sections',
+  field: 'content' | 'draft' | 'sections',
 ): Record<string, unknown> {
   const value = raw[field];
   if (typeof value === 'string') {
@@ -312,6 +326,7 @@ export async function saveNoteAction(
   const raw = Object.fromEntries(formData) as Record<string, unknown>;
   try {
     parseJsonField(raw, 'content');
+    parseJsonField(raw, 'draft');
   } catch {
     return { success: false, error: 'validation_error' };
   }
@@ -333,7 +348,21 @@ export async function saveNoteAction(
     const note = await saveNote(session, ctx, parsed.data);
     return { success: true, data: { id: note.id } };
   } catch (err) {
-    if (err instanceof TransactionAbort) return { success: false, error: err.code };
+    if (err instanceof TransactionAbort) {
+      // The form sends back what it was given, so this is a bug or a forged request.
+      if (err.code === 'draft_unverified') {
+        logger.error(
+          {
+            source: 'action_save_note',
+            errorType: 'draft_unverified',
+            userId: session.userId,
+            generationId: parsed.data.draft.generationId,
+          },
+          'Saved text did not match its generated draft',
+        );
+      }
+      return { success: false, error: err.code };
+    }
     // M-2: NEVER log PHI — only err + userId + source + errorType.
     logger.error(
       {

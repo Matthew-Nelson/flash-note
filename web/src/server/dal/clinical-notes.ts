@@ -4,6 +4,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 
 import { db } from '@/server/db';
+import type { NoteGeneration } from '@/server/dal/note-generations';
 import { scopeWhereClause } from '@/server/dal/scope';
 import type {
   ClinicalNote,
@@ -94,6 +95,8 @@ export interface CreateClinicalNoteInput {
   modality?: 'in_person' | 'telehealth' | null;
   durationMinutes?: number | null;
   generationTimeMs?: number | null;
+  /** Omit for a note no model wrote. */
+  generation?: Omit<NoteGeneration, 'digest'> & { saveAttempt: number };
 }
 
 /**
@@ -112,9 +115,9 @@ export async function createClinicalNote(
     `INSERT INTO clinical_notes
        (user_id, organization_id, patient_id, template_id, note_type,
         content, quick_notes, patient_context, modality, duration_minutes, generation_time_ms, visit_date,
-        created_at, updated_at)
+        generation_id, model, app_version, save_attempt, created_at, updated_at)
      VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12,
-             clock_timestamp(), clock_timestamp())
+             $13, $14, $15, $16, clock_timestamp(), clock_timestamp())
      RETURNING ${CLINICAL_NOTE_COLUMNS}`,
     [
       scope.userId,
@@ -129,6 +132,10 @@ export async function createClinicalNote(
       input.durationMinutes ?? null,
       input.generationTimeMs ?? null,
       input.visitDate,
+      input.generation?.id ?? null,
+      input.generation?.model ?? null,
+      input.generation?.appVersion ?? null,
+      input.generation?.saveAttempt ?? null,
     ]
   );
 
@@ -166,6 +173,46 @@ export async function findClinicalNoteById(
 
   if (result.rows.length === 0) return null;
   return rowToClinicalNoteWithPatient(result.rows[0]);
+}
+
+/**
+ * The note saved from a generated draft, archived or not. Locks it, so an edit
+ * or archive that is under way finishes first.
+ */
+export async function lockClinicalNoteByGeneration(
+  client: pg.PoolClient,
+  userId: string,
+  generationId: string,
+): Promise<(ClinicalNote & { saveAttempt: number }) | null> {
+  const result = await client.query<ClinicalNoteRow & { save_attempt: number }>(
+    `SELECT ${CLINICAL_NOTE_COLUMNS}, save_attempt FROM clinical_notes
+     WHERE user_id = $1 AND generation_id = $2
+     FOR UPDATE`,
+    [userId, generationId],
+  );
+  if (result.rows.length === 0) return null;
+  return { ...rowToClinicalNote(result.rows[0]), saveAttempt: result.rows[0].save_attempt };
+}
+
+/**
+ * Store a repeated save of a draft. The caller holds the lock from
+ * lockClinicalNoteByGeneration, so there is no `updated_at` to compare.
+ */
+export async function updateNoteFromDraft(
+  client: pg.PoolClient,
+  userId: string,
+  noteId: string,
+  content: NoteSection[],
+  saveAttempt: number,
+): Promise<ClinicalNote> {
+  const result = await client.query<ClinicalNoteRow>(
+    `UPDATE clinical_notes SET content = $3::jsonb, save_attempt = $4
+     WHERE user_id = $1 AND id = $2 AND archived_at IS NULL
+     RETURNING ${CLINICAL_NOTE_COLUMNS}`,
+    [userId, noteId, JSON.stringify(content), saveAttempt],
+  );
+  if (result.rows.length === 0) throw new Error('updateNoteFromDraft: UPDATE RETURNING returned no rows');
+  return rowToClinicalNote(result.rows[0]);
 }
 
 export interface FindClinicalNotesByScopeInput {

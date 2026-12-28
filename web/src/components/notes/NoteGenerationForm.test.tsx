@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createPatientAction, loadNotePatient, searchNotePatients } from '@/actions/patients';
 import { NoteGenerationForm, NOTE_ERROR_MESSAGES } from './NoteGenerationForm';
@@ -80,6 +80,7 @@ function buildSuccessResponse(subjective?: string) {
     data: {
       templateId: SOAP_TEMPLATE_ID,
       content: soapContent(subjective),
+      draft: { generationId: 'g1', salt: 's1' },
       hallucinationIssues: [],
       metadata: { generationTimeMs: 1000 },
     },
@@ -744,6 +745,7 @@ describe('NoteGenerationForm', () => {
       data: {
         templateId: SOAP_TEMPLATE_ID,
         content: soapContent(),
+        draft: { generationId: 'g1', salt: 's1' },
         hallucinationIssues: [],
         metadata: { generationTimeMs: 100 },
       },
@@ -1027,11 +1029,27 @@ describe('NoteGenerationForm', () => {
       visitDate: '2024-02-29',
       noteType: 'progress_note',
       content: JSON.stringify(soapContent()),
+      draft: JSON.stringify({ generationId: 'g1', salt: 's1', content: soapContent() }),
       quickNotes: 'pt reports pain 5/10, ROM improving',
       modality: 'telehealth',
       durationMinutes: '45',
       generationTimeMs: '1000',
+      attempt: '1',
     });
+  });
+
+  it('shows and sends the shorthand without characters that cannot be stored', async () => {
+    mockGenerateNoteAction.mockResolvedValue(buildSuccessResponse());
+    mockSaveNoteAction.mockResolvedValue({ success: false, error: 'internal_error' });
+    const user = userEvent.setup();
+    render(<NoteGenerationForm />);
+    fireEvent.change(screen.getByLabelText(/Session Notes/i), { target: { value: 'Fictional\u0000 knee \ud800pain' } });
+    await user.click(screen.getByRole('button', { name: 'Generate Professional Note' }));
+    await user.click(await screen.findByRole('button', { name: 'Save note' }));
+
+    const clean = 'Fictional knee \ufffdpain';
+    expect(mockGenerateNoteAction.mock.calls[0][0].get('quickNotes')).toBe(clean);
+    expect(mockSaveNoteAction.mock.calls[0][0].get('quickNotes')).toBe(clean);
   });
 
   it('omits patientId and durationMinutes from the save when there are none', async () => {
@@ -1077,7 +1095,7 @@ describe('NoteGenerationForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save note' }));
 
     // The server may have saved it before the response was lost
-    expect(await screen.findByText(/couldn’t confirm that your note was saved/)).toBeInTheDocument();
+    expect(await screen.findByText(/couldn’t confirm that your note was saved.*If it keeps failing, copy your draft before you refresh the page\./)).toBeInTheDocument();
     expect(screen.getByTestId('generated-note')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save note' })).toBeEnabled();
     expect(mockReportActionFailure).toHaveBeenCalledWith(expect.any(TypeError));

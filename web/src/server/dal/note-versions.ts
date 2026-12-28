@@ -54,9 +54,9 @@ function rowToNoteVersionWithSection(
 
 /**
  * Bulk-insert one initial version row per section in the generated content.
- * All rows are version=1, source='generated'. Must be called inside the
- * save-note transaction so the INSERT shares atomicity with the clinical_notes
- * row it versions.
+ * All rows are version=1; `source` is 'generated' only for the model's own text.
+ * Must be called inside the save-note transaction so the INSERT shares atomicity
+ * with the clinical_notes row it versions.
  *
  * Uses pg array parameters + unnest() to keep the statement a single INSERT
  * regardless of section count.
@@ -65,7 +65,9 @@ export async function createInitialVersions(
   client: pg.PoolClient,
   noteId: string,
   content: NoteSection[],
-  userId: string
+  source: 'generated' | 'manual',
+  userId: string,
+  fromReview = false
 ): Promise<NoteVersion[]> {
   if (content.length === 0) {
     return [];
@@ -75,10 +77,10 @@ export async function createInitialVersions(
   const contents = content.map((s) => s.content);
 
   const result = await client.query<NoteVersionRow>(
-    `INSERT INTO note_versions (note_id, section_id, version, content, source, created_by)
-     SELECT $1::uuid, unnest($2::uuid[]), 1, unnest($3::text[]), 'generated', $4::uuid
+    `INSERT INTO note_versions (note_id, section_id, version, content, source, created_by, from_review)
+     SELECT $1::uuid, unnest($2::uuid[]), 1, unnest($3::text[]), $4::text, $5::uuid, $6::boolean
      RETURNING ${VERSION_COLUMNS}`,
-    [noteId, sectionIds, contents, userId]
+    [noteId, sectionIds, contents, source, userId, fromReview]
   );
 
   return result.rows.map((r) => rowToNoteVersion(r));
@@ -92,6 +94,9 @@ export async function createInitialVersions(
  * A concurrent insert could theoretically compute the same version — the
  * UNIQUE INDEX on (note_id, section_id, version) catches it as a duplicate-key
  * error. The enclosing transaction rolls back; the caller maps to `conflict`.
+ *
+ * `fromReview` is true for an edit made on the review screen rather than on the
+ * saved note; see findVersionTexts.
  */
 export async function createVersionForSection(
   client: pg.PoolClient,
@@ -99,26 +104,45 @@ export async function createVersionForSection(
   sectionId: string,
   content: string,
   source: NoteVersionSource,
-  userId: string
+  userId: string,
+  fromReview = false
 ): Promise<NoteVersion> {
   const result = await client.query<NoteVersionRow>(
-    `INSERT INTO note_versions (note_id, section_id, version, content, source, created_by)
+    `INSERT INTO note_versions (note_id, section_id, version, content, source, created_by, from_review)
      VALUES (
        $1,
        $2,
        (SELECT COALESCE(MAX(version), 0) + 1 FROM note_versions WHERE note_id = $1 AND section_id = $2),
        $3,
        $4,
-       $5
+       $5,
+       $6
      )
      RETURNING ${VERSION_COLUMNS}`,
-    [noteId, sectionId, content, source, userId]
+    [noteId, sectionId, content, source, userId, fromReview]
   );
 
   if (result.rows.length === 0) {
     throw new Error('createVersionForSection: INSERT RETURNING returned no rows');
   }
   return rowToNoteVersion(result.rows[0]);
+}
+
+/** Oldest first. Runs in the save transaction, which has locked the note. */
+export async function findVersionTexts(
+  client: pg.PoolClient,
+  userId: string,
+  noteId: string
+): Promise<{ sectionId: string; content: string; fromReview: boolean }[]> {
+  const result = await client.query<{ sectionId: string; content: string; fromReview: boolean }>(
+    `SELECT nv.section_id AS "sectionId", nv.content, nv.from_review AS "fromReview"
+     FROM note_versions nv
+     INNER JOIN clinical_notes cn ON cn.id = nv.note_id
+     WHERE cn.user_id = $1 AND nv.note_id = $2
+     ORDER BY nv.version`,
+    [userId, noteId]
+  );
+  return result.rows;
 }
 
 /**

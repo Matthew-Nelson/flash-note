@@ -115,7 +115,7 @@ export async function seedRecruiterCases(client: pg.PoolClient, user: User): Pro
       visitDate: new Date(Date.now() - daysBeforeSignup * 86_400_000).toISOString().slice(0, 10),
       modality: 'in_person',
     });
-    await createInitialVersions(client, note.id, visit.content, user.id);
+    await createInitialVersions(client, note.id, visit.content, 'manual', user.id);
     await auditService.logWithClient(client, {
       userId: null,
       action: AuditAction.NOTE_SAVED,

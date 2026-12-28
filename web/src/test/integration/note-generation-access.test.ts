@@ -84,6 +84,7 @@ vi.mock('@/server/dal', () => ({
   updateClinicalNoteContent: vi.fn(),
   archiveClinicalNote: vi.fn(),
   createInitialVersions: vi.fn(),
+  createNoteGeneration: vi.fn(() => Promise.resolve('00000000-0000-4000-8000-0000000000a1')),
   createVersionForSection: vi.fn(),
 }));
 

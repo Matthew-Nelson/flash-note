@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { toStorableText } from '@/lib/utils/storable-text';
+
 import { listPageParamsSchema, listSearchSchema, singleParam } from './list-params';
 
 /**
@@ -15,8 +17,8 @@ export const generateNoteSchema = z.object({
   noteType: z.enum(['daily_note', 'initial_eval', 'progress_note', 'discharge']),
   modality: z.enum(['in_person', 'telehealth']).optional(),
   duration: z.coerce.number().int().min(1).max(480).optional(),
-  patientContext: z.string().trim().max(500).optional(),
-  quickNotes: z.string().trim().min(10, 'Please provide more detail').max(5000),
+  patientContext: z.string().overwrite(toStorableText).trim().max(500).optional(),
+  quickNotes: z.string().overwrite(toStorableText).trim().min(10, 'Please provide more detail').max(5000),
   // Phase 4 additions — required for template-driven generation (Plan 04-03).
   // Made optional in the schema so existing callers don't break; Plan 04-03
   // will make templateId required once the generation path is cut over.
@@ -47,6 +49,24 @@ const noteSectionSchema = z.object({
 });
 
 /**
+ * Longest section accepted as the AI's own text. Above the limit for a save, so
+ * a clinician can still trim a section the model made too long.
+ */
+const GENERATED_SECTION_MAX_LENGTH = 100_000;
+
+/**
+ * The draft as generateNoteAction returned it. The server checks it against the
+ * fingerprint it stored then.
+ */
+const generatedDraftSchema = z.object({
+  generationId: z.guid(),
+  salt: z.string().min(1).max(100),
+  content: z.array(noteSectionSchema.extend({
+    content: z.string().max(GENERATED_SECTION_MAX_LENGTH),
+  })).min(1).max(20),
+});
+
+/**
  * saveNoteSchema — accepted by saveNoteAction (Plan 04-03).
  *
  * B-3: `patientContextSnapshot` is explicitly declared. Without this field
@@ -61,8 +81,12 @@ export const saveNoteSchema = z.object({
   templateId: z.guid(),
   patientId: z.guid().nullable().optional(),
   noteType: z.enum(['daily_note', 'initial_eval', 'progress_note', 'discharge']),
+  /** Every section with the review edits applied, in the draft's order. */
   content: z.array(noteSectionSchema).min(1).max(20),
-  quickNotes: z.string().trim().min(10).max(5000),
+  draft: generatedDraftSchema,
+  /** Goes up each time the browser saves, so a late save can't undo a newer one. */
+  attempt: z.coerce.number().int().min(1).max(1000),
+  quickNotes: z.string().overwrite(toStorableText).trim().min(10).max(5000),
   patientContextSnapshot: z.string().max(2000).nullable().optional(),
   modality: z.enum(['in_person', 'telehealth']).nullable().optional(),
   durationMinutes: z.coerce.number().int().min(1).max(480).nullable().optional(),

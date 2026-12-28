@@ -64,7 +64,11 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
 
   // The server may have saved the note before the response was lost
   save_unconfirmed:
-    'We couldn’t confirm that your note was saved. Your draft is still here. Check your notes list in another tab before you save again.',
+    'We couldn’t confirm that your note was saved. Your draft is still here. Try saving it again. That won’t create a second copy. If it keeps failing, copy your draft before you refresh the page.',
+  draft_unverified:
+    'We couldn’t save this note because it didn’t match the draft we generated. Your draft is still here. Copy it before you leave this page.',
+  draft_conflict:
+    'This draft was already saved, and the saved note has since been edited or archived. Your draft is still here. Copy anything you need from it before you leave this page.',
 };
 
 export const NOTE_ERROR_FALLBACK = 'Something went wrong. Please try again.';

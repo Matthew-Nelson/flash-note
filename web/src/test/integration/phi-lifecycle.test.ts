@@ -221,7 +221,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
           { sectionId: ASS_SECTION_ID, title: 'Assessment', content: 'A.' },
           { sectionId: PLA_SECTION_ID, title: 'Plan', content: 'P.' },
         ],
-        USER_ID,
+        'generated', USER_ID,
       );
       await auditDal.insertAuditLogWithClient(client, {
         userId: USER_ID,
@@ -301,7 +301,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         client,
         note.id,
         [{ sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'S.' }],
-        USER_ID,
+        'generated', USER_ID,
       );
       // Induce failure: insert the SAME (note_id, section_id, version=1) again.
       // UNIQUE constraint should trigger 23505.
@@ -309,7 +309,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         client,
         note.id,
         [{ sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'duplicate' }],
-        USER_ID,
+        'generated', USER_ID,
       );
       await client.query('COMMIT');
       // We should never reach here.
@@ -448,7 +448,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
         seedClient,
         note.id,
         [{ sectionId: SUB_SECTION_ID, title: 'Subjective', content: 'v1' }],
-        USER_ID,
+        'generated', USER_ID,
       );
       // Pre-insert version 2 so the next caller's createVersionForSection
       // targeting version=2 will race.
@@ -521,7 +521,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
           patientContext: null,
         },
       );
-      await versionsDal.createInitialVersions(seedClient, note.id, note.content, USER_ID);
+      await versionsDal.createInitialVersions(seedClient, note.id, note.content, 'generated', USER_ID);
       await seedClient.query('COMMIT');
     } finally {
       seedClient.release();
