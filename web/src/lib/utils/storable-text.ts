@@ -4,5 +4,5 @@
  * exactly, so it has to be cleaned before it is shown or fingerprinted.
  */
 export function toStorableText(text: string): string {
-  return text.replaceAll('\0', '').toWellFormed();
+  return text.replaceAll('\0', '').replace(/\p{Surrogate}/gu, '\ufffd');
 }
