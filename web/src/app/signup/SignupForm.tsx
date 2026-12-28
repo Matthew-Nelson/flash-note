@@ -7,6 +7,7 @@ import { registerAction } from '@/actions/auth';
 import { pilotRegisterSchema, registerSchema } from '@/lib/schemas';
 import { Button, Input, Alert } from '@/components/ui';
 import { AuthLayout, FictionalOnlyCheckbox } from '@/components/auth';
+import { RequestAccess } from '@/components/RequestAccess';
 
 export function SignupForm({ subtitle, pilotMode }: { subtitle: string; pilotMode: boolean }) {
   const router = useRouter();
@@ -103,11 +104,18 @@ export function SignupForm({ subtitle, pilotMode }: { subtitle: string; pilotMod
       title="Create your account"
       subtitle={subtitle}
       footer={
-        <p className="text-center text-sm">
-          <Link href="/login" className="link">
-            Already have an account? Sign in
-          </Link>
-        </p>
+        <>
+          <p className="text-center text-sm">
+            <Link href="/login" className="link">
+              Already have an account? Sign in
+            </Link>
+          </p>
+          {pilotMode && (
+            <div className="mt-4">
+              <RequestAccess />
+            </div>
+          )}
+        </>
       }
     >
       <form method="post" className="space-y-6" onSubmit={handleSubmit} noValidate>
