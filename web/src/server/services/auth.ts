@@ -72,7 +72,7 @@ interface RegisterContext extends SessionContext {
  * - Fail-secure: lockout check errors → deny access
  * - Fail-soft: lockout reset errors → allow login (user has valid credentials)
  * - Same error for invalid credentials and locked account (no lockout reveal)
- * - Every failure returned from here writes exactly one LOGIN_FAILED audit row
+ * - Every failure after the password check, returned or thrown, writes exactly one LOGIN_FAILED audit row
  */
 export async function login(
   email: string,
@@ -141,8 +141,9 @@ export async function login(
       return (await createSession(user.id, context, client)).token;
     });
   } catch (error) {
-    if (!(error instanceof SessionAccessDeniedError)) throw error;
-    await auditFailure('session_access_denied');
+    const accessDenied = error instanceof SessionAccessDeniedError;
+    await auditFailure(accessDenied ? 'session_access_denied' : 'session_error');
+    if (!accessDenied) throw error;
     return { success: false, error: 'pilot_access_ended' };
   }
 

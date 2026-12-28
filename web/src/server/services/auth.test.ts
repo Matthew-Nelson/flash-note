@@ -182,6 +182,10 @@ describe('auth service', () => {
       } else {
         mockClientQuery.mockRejectedValueOnce(failure);
         await expect(login('test@example.com', 'Password1', context)).rejects.toBe(failure);
+        expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith({
+          userId: 'test-user-id', action: 'LOGIN_FAILED', status: 'FAILURE',
+          metadata: { emailProvided: true, reason: 'session_error' }, ...context,
+        });
       }
       expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
     });

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { TestDbHandle } from '@/test/db-harness';
+import { withFailingInsert, type TestDbHandle } from '@/test/db-harness';
 
 describe.skipIf(!process.env.DATABASE_URL_TEST)('account lockout with PostgreSQL', () => {
   let database: TestDbHandle;
@@ -109,6 +109,16 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('account lockout with PostgreSQL
     await expireLock();
     await guess();
     expect((await failureReasons()).at(-1)).toBeNull();
+  });
+
+  it('records a sign-in that stops on a server error once and passes the error on', async () => {
+    await withFailingInsert(database.pool, 'sessions', 'TRUE', async () => {
+      await expect(auth.login(email, password, {})).rejects.toMatchObject({ code: 'P0001' });
+    });
+    expect(await failureReasons()).toEqual(['session_error']);
+
+    expect(await auth.login(email, password, {})).toMatchObject({ success: true });
+    expect(await failureReasons()).toEqual(['session_error']);
   });
 
   it('rejects the correct password during a lock and accepts it after the lock expires', async () => {
