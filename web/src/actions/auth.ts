@@ -44,11 +44,24 @@ import { findByCode, validateCodeRedeemable } from '@/server/dal/invite-codes';
 import { auditService } from '@/server/services/audit';
 import { logger } from '@/server/lib/logger';
 import { AuditAction } from '@/server/types';
+import type { SessionContext } from '@/server/types';
 import type { ActionResult } from '@/lib/types/actions';
 
 /** Refusal for a denied rate limit check, so an outage is not reported to the user as too many attempts. */
 function rateLimitRefusal(result: RateLimitResult): { success: false; error: string } {
   return { success: false, error: result.unavailable ? 'service_unavailable' : 'rate_limit_exceeded' };
+}
+
+/** `reason` says why the code was refused. The code itself is never recorded. */
+async function auditRefusedInviteCode(codeId: string | null, reason: string, context: SessionContext): Promise<void> {
+  await auditService.log({
+    userId: null,
+    action: AuditAction.INVITE_CODE_VALIDATION_FAILED,
+    status: 'FAILURE',
+    metadata: { codeId, reason },
+    ipAddress: context.ipAddress,
+    userAgent: context.userAgent,
+  });
 }
 
 // --- Actions ---
@@ -136,11 +149,9 @@ export async function registerAction(formData: FormData): Promise<ActionResult<{
   // Pre-validate invite code (fast fail before expensive bcrypt)
   if (normalizedCode) {
     const code = await findByCode(normalizedCode);
-    if (!code) {
-      return { success: false, error: 'invalid_invite_code' };
-    }
-    const invalidReason = validateCodeRedeemable(code);
+    const invalidReason = code ? validateCodeRedeemable(code) : 'not_found';
     if (invalidReason) {
+      await auditRefusedInviteCode(code?.id ?? null, invalidReason, context);
       return { success: false, error: 'invalid_invite_code' };
     }
   }
@@ -444,24 +455,14 @@ export async function validateInviteCodeAction(formData: FormData): Promise<Acti
   const valid = invalidReason === null;
 
   // Audit (fire-and-forget)
-  if (valid && inviteCode) {
+  if (invalidReason) {
+    await auditRefusedInviteCode(inviteCode?.id ?? null, invalidReason, context);
+  } else if (inviteCode) {
     await auditService.log({
       userId: null,
       action: AuditAction.INVITE_CODE_VALIDATED,
       status: 'SUCCESS',
       metadata: { codeId: inviteCode.id },
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-    });
-  } else {
-    await auditService.log({
-      userId: null,
-      action: AuditAction.INVITE_CODE_VALIDATION_FAILED,
-      status: 'FAILURE',
-      metadata: {
-        codeId: inviteCode?.id ?? null,
-        reason: invalidReason,
-      },
       ipAddress: context.ipAddress,
       userAgent: context.userAgent,
     });

@@ -190,7 +190,7 @@ describe('auth service', () => {
       // findUserByEmail returns null
       mockDbQuery.mockResolvedValueOnce({ rows: [] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(false as never);
-      mockRecordFailedAttempt.mockResolvedValueOnce(undefined);
+      mockRecordFailedAttempt.mockResolvedValueOnce({ alreadyLocked: false });
 
       const result = await login('nobody@example.com', 'password123', context);
 
@@ -212,7 +212,7 @@ describe('auth service', () => {
       const userRow = createMockUserRow();
       mockDbQuery.mockResolvedValueOnce({ rows: [userRow] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(false as never);
-      mockRecordFailedAttempt.mockResolvedValueOnce(undefined);
+      mockRecordFailedAttempt.mockResolvedValueOnce({ alreadyLocked: false });
 
       const result = await login('test@example.com', 'wrong', context);
 
@@ -224,6 +224,21 @@ describe('auth service', () => {
         userId: 'test-user-id', action: 'LOGIN_FAILED', status: 'FAILURE',
         metadata: { emailProvided: true }, ...context,
       });
+    });
+
+    it('records why a wrong password was refused during a lock, with no extra lookup', async () => {
+      mockDbQuery.mockResolvedValueOnce({ rows: [createMockUserRow()] });
+      vi.mocked(bcrypt.compare).mockResolvedValueOnce(false as never);
+      mockRecordFailedAttempt.mockResolvedValueOnce({ alreadyLocked: true });
+
+      expect(await login('test@example.com', 'wrong', context)).toEqual({ success: false, error: 'invalid_credentials' });
+
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith({
+        userId: 'test-user-id', action: 'LOGIN_FAILED', status: 'FAILURE',
+        metadata: { emailProvided: true, reason: 'account_locked' }, ...context,
+      });
+      expect(mockDbQuery).toHaveBeenCalledTimes(1);
+      expect(mockGetAccountLockoutStatus).not.toHaveBeenCalled();
     });
 
     it('returns invalid_credentials for locked account (no lockout reveal)', async () => {
@@ -568,6 +583,10 @@ describe('auth service', () => {
       // Registration should still succeed, and no email is sent without a token
       expect(result).toMatchObject({ success: true });
       expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith({
+        userId: 'test-user-id', action: 'EMAIL_VERIFICATION_SENT', status: 'FAILURE',
+        metadata: { reason: 'token_or_email_failed' }, ...context,
+      });
     });
 
     it('logs verification email failures (including non-Error rejections) without failing registration', async () => {
@@ -595,8 +614,12 @@ describe('auth service', () => {
       expect(message).toBe('Failed to send verification email');
       expect(logContext).toMatchObject({ source: 'dal_auth', errorType: 'verification_email_failed' });
       expect((logContext.err as Error).message).toBe('resend 503');
-      // PII: the email address must not appear in the log context
+      // PII: the email address must not appear in the log context or the audit row
       expect(JSON.stringify(logContext)).not.toContain('new@example.com');
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ action: 'EMAIL_VERIFICATION_SENT', status: 'FAILURE' })
+      );
+      expect(JSON.stringify(mockAuditLog.mock.calls)).not.toContain('new@example.com');
     });
 
     it('records legal acceptances with null IP and user agent when the request context lacks them', async () => {
@@ -654,6 +677,10 @@ describe('auth service', () => {
         expect.objectContaining({ source: 'service_auth', userId: expect.any(String) }),
         'Registration successful'
       );
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith({
+        userId: 'test-user-id', action: 'EMAIL_VERIFICATION_SENT', status: 'SUCCESS', metadata: undefined, ...context,
+      });
+      expect(mockSendVerificationEmail).toHaveBeenCalledBefore(mockAuditLog);
     });
 
     it.each([null, 'new@example.com'])('redeems a beta invite bound to %s and audits redemption', async (invitedEmail) => {
@@ -878,6 +905,10 @@ describe('auth service', () => {
       });
 
       expect(result).toEqual({ success: false, error: 'invalid_invite_code' });
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        userId: null, action: 'INVITE_CODE_VALIDATION_FAILED', status: 'FAILURE',
+        metadata: { codeId: null, reason: 'not_found' },
+      }));
       expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
       expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
       expect(mockClient.release).toHaveBeenCalled();
@@ -998,6 +1029,10 @@ describe('auth service', () => {
       });
 
       expect(result).toEqual({ success: false, error: 'invalid_invite_code' });
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        userId: null, action: 'INVITE_CODE_VALIDATION_FAILED', status: 'FAILURE',
+        metadata: { codeId: 'code-no-org', reason: 'organization_unavailable' },
+      }));
       expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
       expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
       expect(mockClient.release).toHaveBeenCalled();
@@ -1037,6 +1072,10 @@ describe('auth service', () => {
       });
 
       expect(result).toEqual({ success: false, error: 'invalid_invite_code' });
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        userId: null, action: 'INVITE_CODE_VALIDATION_FAILED', status: 'FAILURE',
+        metadata: { codeId: 'code-bad-org', reason: 'organization_unavailable' },
+      }));
       expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
       expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
       expect(mockClient.release).toHaveBeenCalled();

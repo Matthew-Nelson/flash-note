@@ -251,7 +251,7 @@ ID fields use `z.guid()`, never `z.uuid()`. The seeded default SOAP template and
 - ALWAYS sanitize data before logging — assume any user-provided content may contain PHI
 
 **Audit Requirements:**
-- Log ALL authentication events (login, logout, session refresh, failed attempts)
+- Log ALL authentication events (login, logout, failed attempts). The sliding refresh that extends an active session is not one: it writes no audit row
 - Log ALL authorization failures (access denied events)
 - Log note generation metadata (timestamp, user ID, success/failure) but NEVER content
 - Audit logs must be immutable and retained per HIPAA requirements

@@ -44,7 +44,8 @@ export interface MonthlyUsageStats {
   totalTokens: number;
 }
 
-// Audit types
+// Audit types. Some values are reserved: nothing writes them yet.
+// docs/compliance/AUDIT_LOGGING_REQUIREMENTS.md lists which.
 export enum AuditAction {
   LOGIN = 'LOGIN',
   LOGIN_FAILED = 'LOGIN_FAILED',

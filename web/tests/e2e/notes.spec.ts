@@ -198,6 +198,44 @@ test.describe('Note generation', () => {
     await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
   });
 
+  test('starting a new note while the saved one opens clears the form and stores one copy', async ({ page }) => {
+    await signInNewUser(page, { label: 'interrupted-open' });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let opening = false;
+    await page.route(/\/dashboard\/notes\/[a-f0-9]{8}-[a-f0-9-]+/, async (route) => {
+      opening = true;
+      await held;
+      await route.continue().catch(() => {}); // The page may have dropped the request by now
+    });
+    let warnings = 0;
+    page.on('dialog', (dialog) => { warnings++; return dialog.accept(); });
+
+    await page.goto('/dashboard/notes/new');
+    const visitDate = page.getByLabel('Visit date');
+    await expect(visitDate).toBeEnabled();
+    const today = await visitDate.inputValue();
+    await visitDate.fill('2024-02-29');
+    await fill(page.getByLabel('Session Notes'), 'Pt reports L knee pain after stairs');
+    await page.getByRole('button', { name: 'Generate Professional Note' }).click();
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect.poll(() => opening).toBe(true);
+    await expect(page.getByRole('button', { name: /Save note/ })).toBeDisabled();
+    await expect(page.getByLabel('Session Notes')).toHaveCount(0);
+
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    await navigation.getByRole('link', { name: 'New Note' }).click();
+    await expect(page.getByLabel('Session Notes')).toHaveValue('');
+    await expect(page.getByLabel('Session Notes')).toBeEnabled();
+    await expect(visitDate).toHaveValue(today);
+    release();
+
+    await navigation.getByRole('link', { name: 'Notes', exact: true }).click();
+    await expect(page).toHaveURL('/dashboard/notes');
+    await expect(page.locator('main a[href^="/dashboard/notes/"]:not([href$="/new"])')).toHaveCount(1);
+    expect(warnings).toBe(0);
+  });
+
   test('rejects empty session notes without generating', async ({ page }) => {
     await signInNewUser(page, { label: 'generate-empty' });
     await page.goto('/dashboard/notes/new');
