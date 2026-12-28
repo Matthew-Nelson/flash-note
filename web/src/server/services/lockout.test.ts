@@ -88,7 +88,7 @@ describe('lockout service', () => {
         rows: [{ failed_login_attempts: 4, locked_until: null }],
       });
 
-      await recordFailedAttempt('user-1', context);
+      expect(await recordFailedAttempt('user-1', context)).toEqual({ alreadyLocked: false });
 
       expect(mockAuditLog).not.toHaveBeenCalled();
     });
@@ -102,7 +102,8 @@ describe('lockout service', () => {
         rows: [{ failed_login_attempts: attempts, locked_until: lockedUntil }],
       });
 
-      await recordFailedAttempt('user-1', context);
+      // The attempt that starts a lock was itself checked and counted
+      expect(await recordFailedAttempt('user-1', context)).toEqual({ alreadyLocked: false });
 
       expect(mockAuditLog).toHaveBeenCalledTimes(1);
       expect(mockAuditLog).toHaveBeenCalledWith({
@@ -118,10 +119,10 @@ describe('lockout service', () => {
       });
     });
 
-    it('does not audit an attempt that was not counted (already locked)', async () => {
+    it('reports an attempt that was not counted as already locked, without auditing a lock', async () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [] });
 
-      await recordFailedAttempt('user-1', context);
+      expect(await recordFailedAttempt('user-1', context)).toEqual({ alreadyLocked: true });
 
       expect(mockDbQuery).toHaveBeenCalledTimes(1);
       expect(mockAuditLog).not.toHaveBeenCalled();
@@ -130,7 +131,7 @@ describe('lockout service', () => {
     it('executes the same DB round-trip when userId is null (timing equalization)', async () => {
       mockDbQuery.mockResolvedValue({ rows: [] }); // neither UPDATE matches a row
 
-      await recordFailedAttempt(null, context);
+      expect(await recordFailedAttempt(null, context)).toEqual({ alreadyLocked: false });
       await recordFailedAttempt('user-1', context);
 
       expect(mockDbQuery).toHaveBeenCalledTimes(2);

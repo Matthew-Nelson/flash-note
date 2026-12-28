@@ -322,6 +322,51 @@ describe('auth actions', () => {
     });
   });
 
+  describe('registerAction with an invite code it refuses', () => {
+    const signup = { email: 'a@b.com', password: 'Password1', confirmPassword: 'Password1', acceptedLegalTerms: 'true' };
+
+    beforeEach(() => {
+      mockConfig.REGISTRATION_MODE = 'invite';
+    });
+
+    it.each([
+      ['not_found', null],
+      ['already_used', { id: 'code-1' }],
+      ['inactive', { id: 'code-1' }],
+      ['expired', { id: 'code-1' }],
+    ])('records one refusal with the reason %s and not the submitted code', async (reason, code) => {
+      mockFindByCode.mockResolvedValueOnce(code);
+      mockValidateCodeRedeemable.mockReturnValueOnce(reason);
+
+      expect(await registerAction(toFormData({ ...signup, inviteCode: 'ABCD-1234' }))).toEqual({
+        success: false, error: 'invalid_invite_code',
+      });
+
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith({
+        userId: null, action: 'INVITE_CODE_VALIDATION_FAILED', status: 'FAILURE',
+        metadata: { codeId: code?.id ?? null, reason },
+        ipAddress: '127.0.0.1', userAgent: 'TestAgent/1.0',
+      });
+      expect(JSON.stringify(mockAuditLog.mock.calls)).not.toMatch(/ABCD|a@b\.com/);
+      expect(mockRegister).not.toHaveBeenCalled();
+    });
+
+    it('leaves a refusal inside the signup transaction to the service, so it is recorded once', async () => {
+      mockFindByCode.mockResolvedValueOnce({ id: 'code-1' });
+      mockValidateCodeRedeemable.mockReturnValueOnce(null);
+      mockRegister.mockResolvedValueOnce({ success: false, error: 'invalid_invite_code' });
+
+      await registerAction(toFormData({ ...signup, inviteCode: 'ABCD-1234' }));
+
+      expect(mockAuditLog).not.toHaveBeenCalled();
+    });
+
+    it('records nothing when no code was submitted', async () => {
+      expect(await registerAction(toFormData(signup))).toEqual({ success: false, error: 'invite_code_required' });
+      expect(mockAuditLog).not.toHaveBeenCalled();
+    });
+  });
+
   it('does not accept the pilot confirmation in place of the legal terms outside pilot mode', async () => {
     const result = await registerAction(toFormData({
       email: 'a@b.com', password: 'Password1', confirmPassword: 'Password1', fictionalOnly: 'true',

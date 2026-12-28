@@ -53,7 +53,7 @@ type ResetResult =
 
 /** A refused invite, with what its audit row records. */
 class InviteRefused extends TransactionAbort {
-  constructor(readonly codeId: string, readonly reason: string | null) {
+  constructor(readonly codeId: string | null, readonly reason: string | null) {
     super('invalid_invite_code');
   }
 }
@@ -98,12 +98,13 @@ export async function login(
     // the user exists. When user is null, recordFailedAttempt executes the same
     // primary DB round-trip against a nil UUID (no rows match) to equalize the
     // dominant cost of both paths.
+    let alreadyLocked = false;
     try {
-      await recordFailedAttempt(user?.id ?? null, context);
+      ({ alreadyLocked } = await recordFailedAttempt(user?.id ?? null, context));
     } catch (error) {
       logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'lockout_record_failed', audit: true }, 'Lockout service error during failed attempt recording');
     }
-    await auditFailure();
+    await auditFailure(alreadyLocked ? 'account_locked' : undefined);
     return { success: false, error: 'invalid_credentials' };
   }
 
@@ -194,7 +195,7 @@ export async function register(
       if (context.inviteCode) {
         validatedCode = await findByCodeForUpdate(client, context.inviteCode);
         if (!validatedCode) {
-          throw new TransactionAbort('invalid_invite_code');
+          throw new InviteRefused(null, 'not_found');
         }
         const invalidReason = validateCodeRedeemable(validatedCode);
         const pilotReason = validatedCode.invitedEmail
@@ -221,12 +222,12 @@ export async function register(
       // Clinic invite code → auto-join organization
       if (validatedCode?.type === 'clinic') {
         if (!validatedCode.organizationId) {
-          throw new TransactionAbort('invalid_invite_code');
+          throw new InviteRefused(validatedCode.id, 'organization_unavailable');
         }
 
         const orgRow = await findOrganizationByIdForUpdate(client, validatedCode.organizationId);
         if (!orgRow) {
-          throw new TransactionAbort('invalid_invite_code');
+          throw new InviteRefused(validatedCode.id, 'organization_unavailable');
         }
 
         const billableSeats = await countBillableSeats(client, validatedCode.organizationId);
@@ -323,12 +324,22 @@ export async function register(
   );
 
   // Send verification email (non-blocking — user can resend)
+  let emailSent = false;
   try {
     const verificationToken = await createToken(user.id, 'email_verification');
     await sendVerificationEmail(email, verificationToken);
+    emailSent = true;
   } catch (error) {
     logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'dal_auth', errorType: 'verification_email_failed' }, 'Failed to send verification email');
   }
+  await auditService.log({
+    userId: user.id,
+    action: AuditAction.EMAIL_VERIFICATION_SENT,
+    status: emailSent ? 'SUCCESS' : 'FAILURE',
+    metadata: emailSent ? undefined : { reason: 'token_or_email_failed' },
+    ipAddress: context.ipAddress,
+    userAgent: context.userAgent,
+  });
 
   // The redemption is already committed and audited, so a failed notice must not fail signup.
   if (pilotRole) {
