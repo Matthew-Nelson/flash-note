@@ -11,6 +11,7 @@ import { toNoteListItem } from '@/lib/utils/list-items';
 import type { NoteType } from '@/lib/types';
 import { TopBar } from '@/components/TopBar';
 import { AnnounceLoading, ListLoadingStatus } from '@/components/ListLoadingStatus';
+import { PagerNav } from '@/components/ListPager';
 import { NoteListTable, NoteListTableSkeleton } from '@/components/notes/NoteListTable';
 import { SearchNotes } from '@/components/notes/SearchNotes';
 
@@ -123,6 +124,10 @@ export async function NotesTable({ userId, patientId, noteType, page }: NotesTab
     }).toString()}`;
   }
 
+  // An old link, or records archived since it was made. Without this the list
+  // would claim to be empty.
+  if (page > totalPages) redirect(pageHref(totalPages));
+
   return (
     <>
       {notes.length === 0 ? (
@@ -140,25 +145,27 @@ export async function NotesTable({ userId, patientId, noteType, page }: NotesTab
         <NoteListTable notes={notes.map(toNoteListItem)} />
       )}
 
-      {totalPages > 1 && (
-        <nav aria-label="Notes pagination" className="mt-4 flex items-center justify-between">
-          <p className="text-fn-sm text-fn-text-secondary">
-            Page {page} of {totalPages} · {total} {total === 1 ? 'note' : 'notes'}
-          </p>
-          <div className="flex gap-2">
-            {page > 1 && (
-              <Link href={pageHref(page - 1)} className={PAGER_LINK_CLASSES}>
-                Previous
-              </Link>
-            )}
-            {page < totalPages && (
-              <Link href={pageHref(page + 1)} className={PAGER_LINK_CLASSES}>
-                Next
-              </Link>
-            )}
-          </div>
-        </nav>
-      )}
+      <PagerNav
+        label="Notes pagination"
+        visible={totalPages > 1}
+        className="mt-4 flex items-center justify-between"
+      >
+        <p className="text-fn-sm text-fn-text-secondary">
+          Page {page} of {totalPages} · {total} {total === 1 ? 'note' : 'notes'}
+        </p>
+        <div className="flex gap-2">
+          {page > 1 && (
+            <Link href={pageHref(page - 1)} rel="prev" className={PAGER_LINK_CLASSES}>
+              Previous
+            </Link>
+          )}
+          {page < totalPages && (
+            <Link href={pageHref(page + 1)} rel="next" className={PAGER_LINK_CLASSES}>
+              Next
+            </Link>
+          )}
+        </div>
+      </PagerNav>
     </>
   );
 }

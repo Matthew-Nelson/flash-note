@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { Button, ConfirmDialog } from '@/components/ui';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import { archivePatientAction } from '@/actions/patients';
+import { toRequestFailure } from '@/lib/request-failure';
 import type { Patient } from '@/lib/types';
 import { mapPatientError } from './error-messages';
 
@@ -55,7 +56,7 @@ export function ClientPatientDetail({
       // which Next.js handles — the client-side navigation happens before this
       // promise resolves with a meaningful value. We only reach the code below
       // when the action returned an error discriminant.
-      const res = await archivePatientAction(patient.id);
+      const res = await archivePatientAction(patient.id).catch(toRequestFailure('request_failed'));
       // Extra-defensive: if navigation somehow didn't occur but success was
       // reported, explicitly push to the list so we never leave the user on a
       // stale detail page. Normal flow: redirect() has already navigated.

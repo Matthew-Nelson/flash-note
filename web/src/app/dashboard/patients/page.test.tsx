@@ -249,3 +249,23 @@ describe('PatientsTable', () => {
     );
   });
 });
+
+describe('PatientsTable past the last page', () => {
+  it.each([
+    [99, 125, '/dashboard/patients?page=3'],
+    [2, 0, '/dashboard/patients?page=1'],
+  ])('redirects page %i of a list of %i', async (page, total, href) => {
+    mockFindPatientsByScope.mockResolvedValueOnce({ patients: [], total });
+    await PatientsTable({ userId: 'u', page });
+    expect(redirect).toHaveBeenCalledWith(href);
+  });
+
+  it.each([
+    [1, 0],
+    [3, 125],
+  ])('stays on page %i of a list of %i', async (page, total) => {
+    mockFindPatientsByScope.mockResolvedValueOnce({ patients: [], total });
+    await PatientsTable({ userId: 'u', page });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});

@@ -225,7 +225,7 @@ export async function confirmFictionalOnlyAction(formData: FormData): Promise<Ac
   return { success: true };
 }
 
-export async function logoutAction(): Promise<void> {
+export async function logoutAction(clipboardNotCleared?: unknown): Promise<void> {
   const auth = await requireSession();
   const context = await getRequestContext();
 
@@ -257,7 +257,7 @@ export async function logoutAction(): Promise<void> {
   await clearSessionCookie();
 
   // redirect throws internally — must be called last
-  redirect('/login');
+  redirect(clipboardNotCleared === true ? '/login?notice=clipboard_not_cleared' : '/login');
 }
 
 export async function requestPasswordResetAction(formData: FormData): Promise<ActionResult> {

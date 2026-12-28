@@ -57,6 +57,8 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
   ai_error: 'Something went wrong generating your note. Please try again.',
 
   internal_error: 'Something went wrong. Please try again.',
+  request_failed:
+    'We couldn’t confirm that the change was saved. Copy anything you’ve typed, then refresh and check before trying again.',
 
   // The server may have saved the note before the response was lost
   save_unconfirmed:

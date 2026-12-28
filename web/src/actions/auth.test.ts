@@ -513,6 +513,23 @@ describe('auth actions', () => {
       );
     });
 
+    it('carries a failed clipboard clear to the login page as a fixed code', async () => {
+      mockGetSession.mockResolvedValueOnce(null);
+
+      await expect(logoutAction(true)).rejects.toThrow('NEXT_REDIRECT');
+
+      expect(mockRedirect).toHaveBeenCalledWith('/login?notice=clipboard_not_cleared');
+    });
+
+    // The argument comes from the client, so only a real `true` counts.
+    it.each([false, 'true', '/elsewhere', {}])('redirects to plain /login for %o', async (value) => {
+      mockGetSession.mockResolvedValueOnce(null);
+
+      await expect(logoutAction(value)).rejects.toThrow('NEXT_REDIRECT');
+
+      expect(mockRedirect).toHaveBeenCalledWith('/login');
+    });
+
     it('just clears cookie and redirects when no session', async () => {
       mockGetSession.mockResolvedValueOnce(null);
 

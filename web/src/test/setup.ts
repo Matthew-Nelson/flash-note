@@ -20,7 +20,10 @@ afterEach(() => {
 });
 
 // Mock next/navigation
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async () => ({
+  // Real: a stub would hide a handler that swallows a redirect.
+  unstable_rethrow: (await vi.importActual<typeof import('next/navigation')>('next/navigation'))
+    .unstable_rethrow,
   useRouter: vi.fn(() => ({
     push: vi.fn(),
     replace: vi.fn(),

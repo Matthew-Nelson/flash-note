@@ -93,3 +93,39 @@ test('signing out still clears the cookie', async ({ context, page }) => {
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   expect(await hasSessionCookie(context)).toBe(false);
 });
+
+test('signing out from the error page says when the clipboard could not be cleared', async ({ context, page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
+  });
+  await signInNewUser(page, { label: 'outage-clipboard' });
+  await breakSessionLookups();
+
+  await page.getByRole('link', { name: 'Templates' }).click();
+  await page.getByRole('button', { name: 'Return to sign in' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'clipboard' })).toBeVisible();
+  await expect(page).toHaveURL('/login');
+  expect(await hasSessionCookie(context)).toBe(false);
+});
+
+test('the error page stays and offers another try when the sign-out response is lost', async ({ context, page }) => {
+  await signInNewUser(page, { label: 'outage-lost-sign-out' });
+  await breakSessionLookups();
+  await page.getByRole('link', { name: 'Templates' }).click();
+  await expect(page.getByText(UNAVAILABLE)).toBeVisible();
+
+  let lost = false;
+  await page.route('**/*', (route) => {
+    if (lost || !route.request().headers()['next-action']) return route.fallback();
+    lost = true;
+    return route.abort();
+  });
+  await page.getByRole('button', { name: 'Return to sign in' }).click();
+  await expect(page.getByText('We couldn’t confirm that you’re signed out. Refresh the page and try again.')).toBeVisible();
+  expect(await hasSessionCookie(context)).toBe(true);
+
+  await page.getByRole('button', { name: 'Return to sign in' }).click();
+  await expect(page).toHaveURL('/login');
+  expect(await hasSessionCookie(context)).toBe(false);
+});
+

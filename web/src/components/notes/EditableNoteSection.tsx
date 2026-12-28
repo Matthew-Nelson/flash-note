@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { updateNoteSectionsAction } from '@/actions/notes';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
+import { toRequestFailure } from '@/lib/request-failure';
 import { Alert, Button } from '@/components/ui';
 import type { NoteSection } from '@/lib/types';
 
@@ -107,7 +108,7 @@ export function EditableNoteSection({
       fd.set('noteId', noteId);
       fd.set('expectedUpdatedAt', expectedUpdatedAt);
       fd.set('sections', JSON.stringify({ [section.sectionId]: draft }));
-      const result = await updateNoteSectionsAction(fd);
+      const result = await updateNoteSectionsAction(fd).catch(toRequestFailure('request_failed'));
       if (result.success) {
         setTracked({ upstream: draft, draft, mode: 'read' });
         setSavedMessage('Section saved.');

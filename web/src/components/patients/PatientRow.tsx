@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ConfirmDialog } from '@/components/ui';
 import { archivePatientAction } from '@/actions/patients';
+import { toRequestFailure } from '@/lib/request-failure';
 import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import type { PatientListItem } from '@/lib/types';
 import { mapPatientError } from './error-messages';
@@ -27,7 +28,7 @@ export function PatientRow({ patient }: PatientRowProps): React.ReactElement {
   function handleConfirm(): void {
     setErrorCode(null);
     startTransition(async () => {
-      const res = await archivePatientAction(patient.id);
+      const res = await archivePatientAction(patient.id).catch(toRequestFailure('request_failed'));
       if (res.success) {
         setDialogOpen(false);
         router.refresh();

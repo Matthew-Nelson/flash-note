@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { logoutAction } from '@/actions/auth';
 import { SERVICE_UNAVAILABLE_MESSAGE, SESSION_UNAVAILABLE_DIGEST } from '@/lib/service-unavailable';
+import { SIGN_OUT_UNCONFIRMED_MESSAGE, toRequestFailure } from '@/lib/request-failure';
 import { reportErrorBoundary } from '@/lib/telemetry';
-import { Button } from '@/components/ui';
+import { clearClipboard } from '@/lib/utils/clear-clipboard';
+import { Alert, Button } from '@/components/ui';
 
 export default function DashboardError({
   error,
@@ -14,6 +16,7 @@ export default function DashboardError({
   retry: () => void;
 }) {
   const [isPending, startTransition] = useTransition();
+  const [failed, setFailed] = useState(false);
 
   const unavailable = error.digest === SESSION_UNAVAILABLE_DIGEST;
 
@@ -22,19 +25,14 @@ export default function DashboardError({
   }, [error]);
 
   function handleSignOut() {
+    setFailed(false);
     startTransition(async () => {
-      try {
-        // Notify client components to clear PHI state before logout — Rule 4
-        window.dispatchEvent(new CustomEvent('flashnote:logout'));
-        // Clear clipboard to remove any PHI (copied SOAP notes) — Rule 4
-        if (navigator.clipboard) {
-          await navigator.clipboard.writeText('').catch(() => {});
-        }
-        await logoutAction();
-      } catch {
-        // Server unreachable — navigate to homepage (no auth required)
-        window.location.href = '/login';
-      }
+      // Notify client components to clear PHI state before logout — Rule 4
+      window.dispatchEvent(new CustomEvent('flashnote:logout'));
+      const cleared = await clearClipboard();
+      // Stay here on failure: /login would send a live session straight back.
+      const failure = await logoutAction(!cleared).catch(toRequestFailure('request_failed'));
+      if (failure) setFailed(true);
     });
   }
 
@@ -61,6 +59,9 @@ export default function DashboardError({
             >
               {isPending ? 'Signing out...' : 'Return to sign in'}
             </button>
+          </div>
+          <div aria-live="assertive">
+            {failed && <Alert variant="error">{SIGN_OUT_UNCONFIRMED_MESSAGE}</Alert>}
           </div>
         </div>
       </div>

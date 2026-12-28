@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { archiveNoteAction } from '@/actions/notes';
 import { Button, ConfirmDialog } from '@/components/ui';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
+import { toRequestFailure } from '@/lib/request-failure';
 import type { ClinicalNoteWithPatient, NoteVersionWithSection } from '@/lib/types';
 
 import { EditableNoteSection } from './EditableNoteSection';
@@ -65,7 +66,7 @@ export function ClientNoteDetail({ note, versions }: ClientNoteDetailProps) {
   function handleArchiveConfirm() {
     setArchiveError(null);
     startTransition(async () => {
-      const result = await archiveNoteAction(note.id);
+      const result = await archiveNoteAction(note.id).catch(toRequestFailure('request_failed'));
       if (result.success) {
         router.push('/dashboard/notes');
       } else {

@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 import { updateSectionStyleAction } from '@/actions/templates';
 import { Alert, Card, CardContent } from '@/components/ui';
 import { mapNoteError } from '@/components/notes/error-messages';
+import { toRequestFailure } from '@/lib/request-failure';
 import type { NoteTemplateSection, Verbosity, Styling } from '@/lib/types';
 
 interface NoteStylePreferencesSectionProps {
@@ -51,7 +52,7 @@ export function NoteStylePreferencesSection({
       const fd = new FormData();
       fd.set('sectionId', sectionId);
       fd.set(field, value);
-      const result = await updateSectionStyleAction(fd);
+      const result = await updateSectionStyleAction(fd).catch(toRequestFailure('request_failed'));
       if (result.success) {
         setSavedMessage('Preferences saved.');
       } else {
