@@ -4,6 +4,7 @@ import type pg from 'pg';
 
 import { db } from '@/server/db';
 import { sanitizeIpAddress } from '@/server/lib/request-utils';
+import { AuditAction } from '@/server/types';
 import type { AuditLogEntry } from '@/server/types';
 
 const AUDIT_INSERT = `INSERT INTO audit_logs (user_id, action, status, metadata, ip_address, user_agent)
@@ -38,4 +39,19 @@ export async function insertAuditLogWithClient(
   entry: AuditLogEntry,
 ): Promise<void> {
   await client.query(AUDIT_INSERT, buildParams(entry));
+}
+
+/** True if the user's renewal for this invoice is already recorded. */
+export async function hasRenewalAuditLog(
+  client: pg.PoolClient,
+  userId: string,
+  invoiceId: string,
+): Promise<boolean> {
+  const result = await client.query(
+    `SELECT 1 FROM audit_logs
+     WHERE user_id = $1 AND action = $2 AND metadata->>'invoiceId' = $3
+     LIMIT 1`,
+    [userId, AuditAction.SUBSCRIPTION_RENEWED, invoiceId],
+  );
+  return result.rows.length > 0;
 }

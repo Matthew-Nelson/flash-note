@@ -1,6 +1,6 @@
 # Stripe Integration Reference
 
-**Last Updated:** 2026-12-27
+**Last Updated:** 2026-12-28
 
 Reference documentation for the Stripe payment integration — architecture, dashboard config, test cards, and security notes.
 
@@ -69,12 +69,24 @@ No database connection is held during a Stripe request, so slow answers cannot u
 | `checkout.session.completed` | `handleCheckoutComplete` | Stores the customer ID, subscription ID, and status, and writes `SUBSCRIPTION_CREATED`. Ignored if the subscription has already ended. If the user has a different subscription that has not ended in Stripe, `duplicate_subscription` is logged as an error, so an operator can cancel or refund one. The new one replaces it only if the new one gives access and the stored one does not. A stored subscription that Stripe does not know counts as ended. If the user does not exist, it logs `checkout_not_applied` as an error |
 | `customer.subscription.updated` | `handleSubscriptionUpdate` | Stores the status |
 | `customer.subscription.deleted` | `handleSubscriptionDelete` | Stores `canceled` and keeps the subscription ID |
-| `invoice.paid` | `handleInvoicePaid` | Stores the status. Writes `SUBSCRIPTION_RENEWED` when a renewal invoice makes it `active`. For a canceled subscription it changes nothing and writes `WEBHOOK_PROCESSING_FAILED` |
+| `invoice.paid` | `handleInvoicePaid` | Stores the status. Records a paid renewal invoice (see [Renewal records](#renewal-records)). For a canceled subscription it changes nothing and writes `WEBHOOK_PROCESSING_FAILED` |
 | `invoice.payment_failed` | `handleInvoicePaymentFailed` | Stores the status and always writes `PAYMENT_FAILED`. It does not send an email |
 
 Whichever event first stores `canceled` writes `SUBSCRIPTION_CANCELLED`, in the same transaction. It is not written for an old subscription that ended in Stripe if a checkout replaces it before its delete event is handled: the late event no longer matches the stored ID and is only logged as ignored.
 
 Only `checkout.session.completed` can change which subscription a user has. The other events apply only to the stored subscription ID and never move it out of `canceled` (`storeStatus`). Events that do not apply are logged as `subscription_event_ignored` warnings; a few are normal for a new subscription, whose other events can arrive before checkout completes.
+
+### Renewal records
+
+`invoice.paid` writes `SUBSCRIPTION_RENEWED` once for each paid invoice whose `billing_reason` is `subscription_cycle`, which Stripe sets when a subscription moves into a new period. It is written whether the subscription was already `active` or had lapsed, and also when the status stays `past_due` because another invoice is open. An invoice that was marked as paid outside Stripe, or that had nothing to charge, is also paid and is recorded. Invoices with any other `billing_reason` are not recorded: the first one (`subscription_create`) is covered by `SUBSCRIPTION_CREATED`.
+
+The row is written in the transaction that stores the status, and `metadata` holds only `subscriptionId` and `invoiceId`. Before inserting, the handler looks for a row with the same user and invoice. The status update locks the user's row first, so two deliveries cannot both insert.
+
+A paid renewal gets no `SUBSCRIPTION_RENEWED` row when the event does not apply:
+
+- The subscription is already stored as `canceled`. `WEBHOOK_PROCESSING_FAILED` with the invoice ID is written instead.
+- The user has a different subscription stored, for example a duplicate one. Only a `subscription_event_ignored` warning is logged.
+- The user does not exist. `WEBHOOK_PROCESSING_FAILED` is written if the database accepts it.
 
 ### Repeated deliveries
 
@@ -86,7 +98,7 @@ A handler can therefore run more than once for one event: after a failure, after
 |---|---|
 | `SUBSCRIPTION_CANCELLED` | No. It is written in the transaction that changes the status to `canceled`, which is final |
 | `SUBSCRIPTION_CREATED` | Not while the subscription stays stored, because it is written in the transaction that stores it. It repeats if another checkout replaced the subscription and the retry then puts it back |
-| `SUBSCRIPTION_RENEWED` | Only if the status leaves `active` between two attempts and the later one makes it `active` again. Two attempts that overlap write one row. Repeated rows have the same `invoiceId` |
+| `SUBSCRIPTION_RENEWED` | No. There is one row for each invoice, also if another event reports the same invoice (see [Renewal records](#renewal-records)) |
 | `PAYMENT_FAILED` | Yes, once for each run that reaches the end. The rows have the same `invoiceId` |
 | `WEBHOOK_PROCESSING_FAILED` | Yes, once for each run that finds the problem. A retry of `invoice.paid` can also write one if the subscription was canceled after an earlier attempt stored the payment |
 
