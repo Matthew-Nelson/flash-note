@@ -57,6 +57,7 @@ const note = {
   modality: null,
   durationMinutes: null,
   generationTimeMs: null,
+  generationId: null,
   visitDate: null,
   archivedAt: null,
   createdAt: new Date(),
