@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { db, getPoolClient } from '@/server/db';
+import { withTransaction } from '@/server/db/transaction';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
 
@@ -29,6 +30,7 @@ export async function reservePilotAttempt(userId: string, latestStartMs = Infini
   };
   const client = await getPoolClient();
   try {
+    // withTransaction takes the database's default isolation level, and this depends on this one.
     await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
     // Serialize reservations and operator changes. The next statement sees the
     // attempts committed by any reservation that held this lock before us.
@@ -79,9 +81,7 @@ export async function getPilotGenerationStatus() {
 }
 
 export async function updatePilotGeneration(operatorId: string, action: 'pause' | 'resume' | 'reset'): Promise<void> {
-  const client = await getPoolClient();
-  try {
-    await client.query('BEGIN');
+  await withTransaction(async (client) => {
     const { rows: [control] } = await client.query<{ cycle: number; paused: boolean }>(
       `UPDATE pilot_generation_control
        SET cycle = cycle + CASE WHEN $1 = 'reset' THEN 1 ELSE 0 END,
@@ -96,11 +96,5 @@ export async function updatePilotGeneration(operatorId: string, action: 'pause' 
       status: 'SUCCESS',
       metadata: { operation: action, ...control },
     });
-    await client.query('COMMIT');
-  } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
