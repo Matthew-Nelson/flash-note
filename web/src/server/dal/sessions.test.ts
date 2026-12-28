@@ -130,6 +130,51 @@ describe('Session DAL', () => {
       expect(deleteCall).toBeDefined();
     });
 
+    it("should end the browser's session and audit it for its owner on the same client (Rule 9)", async () => {
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '5' }] });
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ user_id: 'user-123' }] }); // replaced session
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ id: 'new-sess' }] });
+
+      await createSession('user-123', { ipAddress: '10.0.0.1', userAgent: 'TestBrowser' }, client, 'old-hash');
+
+      const [sql, params] = mockClientQuery.mock.calls[1] as [string, unknown[]];
+      expect(sql).toContain('DELETE FROM sessions WHERE token_hash = $1');
+      expect(params).toEqual(['old-hash']);
+      // The replaced session made room, so no other device is signed out
+      expect(mockClientQuery).toHaveBeenCalledTimes(3);
+      expect(auditService.logWithClient).toHaveBeenCalledExactlyOnceWith(client, {
+        userId: 'user-123',
+        action: 'LOGOUT',
+        status: 'SUCCESS',
+        metadata: { reason: 'replaced_by_new_session' },
+        ipAddress: '10.0.0.1',
+        userAgent: 'TestBrowser',
+      });
+    });
+
+    it("should not make room under the limit by ending another account's session", async () => {
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '5' }] });
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ user_id: 'user-456' }] }); // replaced session
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ id: 'oldest' }] }); // evicted
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ id: 'new-sess' }] });
+
+      await createSession('user-123', {}, client, 'old-hash');
+
+      expect(mockClientQuery.mock.calls[2]?.[1]).toEqual(['user-123', 1]);
+      const audited = vi.mocked(auditService.logWithClient).mock.calls.map(([, entry]) => [entry.userId, entry.action]);
+      expect(audited).toEqual([['user-456', 'LOGOUT'], ['user-123', 'SESSION_LIMIT_EXCEEDED']]);
+    });
+
+    it('should audit nothing when the browser had no open session', async () => {
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '0' }] });
+      mockClientQuery.mockResolvedValueOnce({ rows: [] }); // nothing deleted
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ id: 'new-sess' }] });
+
+      await createSession('user-123', {}, client, 'unknown-hash');
+
+      expect(auditService.logWithClient).not.toHaveBeenCalled();
+    });
+
     it('should throw when INSERT returns no rows (Rule 10)', async () => {
       mockClientQuery.mockResolvedValueOnce({ rows: [{ count: '0' }] });
       mockClientQuery.mockResolvedValueOnce({ rows: [] }); // Empty RETURNING (INSERT)

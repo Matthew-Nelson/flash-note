@@ -20,6 +20,7 @@ const mockSendVerificationEmail = vi.hoisted(() => vi.fn());
 const mockSendPasswordResetEmail = vi.hoisted(() => vi.fn());
 const mockSetSessionCookie = vi.hoisted(() => vi.fn(() => Promise.resolve(undefined)));
 const mockClearSessionCookie = vi.hoisted(() => vi.fn(() => Promise.resolve(undefined)));
+const mockGetSessionToken = vi.hoisted(() => vi.fn<() => Promise<string | null>>(() => Promise.resolve(null)));
 const mockGetSession = vi.hoisted(() => vi.fn());
 const mockFindUserByEmail = vi.hoisted(() => vi.fn());
 const mockFindUserById = vi.hoisted(() => vi.fn());
@@ -96,8 +97,8 @@ vi.mock('@/server/lib/rate-limit', () => ({
 vi.mock('@/server/lib/session-cookie', () => ({
   setSessionCookie: mockSetSessionCookie,
   clearSessionCookie: mockClearSessionCookie,
-  getSessionToken: vi.fn(() => Promise.resolve(null)),
-  hashSessionToken: vi.fn(() => 'hash'),
+  getSessionToken: mockGetSessionToken,
+  hashSessionToken: (token: string) => `hash of ${token}`,
 }));
 
 vi.mock('@/server/lib/get-session', () => ({
@@ -319,6 +320,26 @@ describe('auth actions', () => {
       expect(result).toEqual({ success: false, error: 'rate_limit_exceeded' });
       // Verify service was NOT called (rate limit fires before auth service)
       expect(mockRegister).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('with a session cookie already in the browser', () => {
+    const context = { ipAddress: '127.0.0.1', userAgent: 'TestAgent/1.0' };
+    const signup = { email: 'a@b.com', password: 'Password1', confirmPassword: 'Password1', acceptedLegalTerms: 'true' };
+
+    it.each([
+      ['the hash of its token', 'old-token', 'hash of old-token'],
+      ['nothing when there is none', null, undefined],
+    ])('passes on %s, so that its session is replaced', async (_case, cookie, hash) => {
+      mockGetSessionToken.mockResolvedValue(cookie);
+      mockLogin.mockResolvedValueOnce({ success: false, error: 'invalid_credentials' });
+      mockRegister.mockResolvedValueOnce({ success: false, error: 'email_exists' });
+
+      await loginAction(toFormData({ email: 'a@b.com', password: 'pass' }));
+      await registerAction(toFormData(signup));
+
+      expect(mockLogin).toHaveBeenCalledWith('a@b.com', 'pass', context, hash);
+      expect(mockRegister).toHaveBeenCalledWith('a@b.com', 'Password1', { ...context, inviteCode: undefined }, hash);
     });
   });
 

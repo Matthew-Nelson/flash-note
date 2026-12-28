@@ -104,6 +104,7 @@ This section cites files and functions, not line numbers, so that it stays right
 | `EMAIL_VERIFICATION_SUCCESS` | `server/services/auth.ts`: `verifyEmail` |
 | `PASSWORD_RESET_SUCCESS` | `server/services/auth.ts`: `completePasswordReset` |
 | `SESSION_LIMIT_EXCEEDED` | `server/dal/sessions.ts`: `enforceSessionLimit` |
+| `LOGOUT`, when a sign-in or signup replaces the browser's session | `server/dal/sessions.ts`: `endReplacedSession` |
 | `PATIENT_CREATED` | `server/services/patients.ts`: `createPatientRecord`; `server/services/recruiter-cases.ts`: `seedRecruiterCases` |
 | `PATIENT_UPDATED`, `PATIENT_ARCHIVED` | `server/services/patients.ts`: `updatePatientRecord`, `archivePatientRecord` |
 | `NOTE_SAVED` | `server/services/notes.ts`: `saveNote`; `server/services/recruiter-cases.ts`: `seedRecruiterCases` |
@@ -140,6 +141,7 @@ If the audit row for a password reset or an email verification cannot be written
 ### Event details
 
 - **Failed logins.** Each login that fails after its password is checked has a single `LOGIN_FAILED` row, whether it was refused or stopped on a server error. `metadata.reason` is `session_error` when the password was right but an error occurred while creating the session, `lockout_check_failed` when the lock could not be checked, and `account_locked` for any attempt during a lock, whether or not the password was right. The attempt that starts a lock has no reason, and an `ACCOUNT_LOCKED` row goes with it.
+- **Replaced sessions.** A sign-in or signup from a browser that still has an open session ends that session and writes a `LOGOUT` row with `metadata.reason` `replaced_by_new_session`. Its `user_id` is the owner of the ended session, who may not be the account that signed in. An expired or unknown session writes no row. A `LOGOUT` row without a reason is a sign-out the user asked for.
 - **Rate-limited requests.** A request refused by an auth rate limit is never checked, so it writes no `LOGIN_FAILED` or similar row. `AUTH_RATE_LIMITED` is written instead, once per window for each limiter and IP network (one IPv4 address or one IPv6 /64). `metadata.limiter` names the limiter in `server/lib/rate-limit.ts`; sign-in has two, `login` and `login_ip`. The window is the limiter's own, and windows start at fixed clock times, so attempts that span two of them can write two rows.
   - The row has the IP address and no email, user ID or user agent. It covers every later refusal in the window, so it does not say how many there were or which accounts were tried. Earlier `LOGIN_FAILED` rows hold the user ID when the account exists.
   - A refusal because Redis could not be reached is not recorded here, since no limit was reached; it is logged at `error` level. If only the once-per-window check fails, the request is still refused and the row is skipped. That check comes before the insert, so if the insert fails, the window has no row; the failed write is logged at `error` level.
