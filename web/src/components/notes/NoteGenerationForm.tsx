@@ -83,14 +83,25 @@ const subscribeToHydration = () => () => {};
 
 export function NoteGenerationForm(props: NoteGenerationFormProps) {
   const [formKey, setFormKey] = useState(0);
-  return <NoteDraftForm key={formKey} {...props} onStored={() => setFormKey((key) => key + 1)} />;
+  // Rule 4: the page's props outlive the cleanup, so a form remounted after it
+  // must not be given the preloaded patient again.
+  const [phiCleared, setPhiCleared] = useState(false);
+  return (
+    <NoteDraftForm
+      key={formKey}
+      {...(phiCleared ? {} : props)}
+      onStored={() => setFormKey((key) => key + 1)}
+      onPhiCleared={() => setPhiCleared(true)}
+    />
+  );
 }
 
 function NoteDraftForm({
   selectedPatient: initialPatient,
   initialPatientId = null,
   onStored,
-}: NoteGenerationFormProps & { onStored: () => void }) {
+  onPhiCleared,
+}: NoteGenerationFormProps & { onStored: () => void; onPhiCleared: () => void }) {
   const [selectedPatient, setSelectedPatient] = useState(initialPatient);
   const pilotMode = usePilotMode();
   const [picker, setPicker] = useState<'search' | 'create' | 'loading' | null>(null);
@@ -166,6 +177,7 @@ function NoteDraftForm({
   // away from /dashboard/notes/new via usePhiCleanup.
   function clearPhi() {
     generationRef.current += 1;
+    onPhiCleared();
     returnPatientFocus.current = false;
     setPicker(null);
     setLookupFailed(false);

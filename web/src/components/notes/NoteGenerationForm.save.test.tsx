@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { startTransition } from 'react';
-import { expect, it, vi } from 'vitest';
-import { NoteGenerationForm } from './NoteGenerationForm';
+import { describe, expect, it, vi } from 'vitest';
+import { NoteGenerationForm, type NoteGenerationFormProps } from './NoteGenerationForm';
 
 // Runs the real review screen, because that is where unsaved section edits live.
 
@@ -45,7 +45,19 @@ function leavingPrompts() {
   return event.defaultPrevented;
 }
 
-async function reviewWithOpenEdit() {
+function holdOpeningOfSavedNote() {
+  mockSaveNoteAction.mockResolvedValue({ success: true, data: { id: 'n1' } });
+  let settle!: () => void;
+  mockPush.mockImplementation(() => {
+    startTransition(() => new Promise<void>((resolve) => { settle = resolve; }));
+  });
+  return () => act(async () => {
+    settle();
+    await Promise.resolve();
+  });
+}
+
+async function reviewWithOpenEdit(props: NoteGenerationFormProps = {}) {
   mockGenerateNoteAction.mockResolvedValue({
     success: true,
     data: {
@@ -56,7 +68,7 @@ async function reviewWithOpenEdit() {
     },
   });
   const user = userEvent.setup();
-  render(<NoteGenerationForm />);
+  render(<NoteGenerationForm {...props} />);
   initialVisitDate = screen.getByLabelText<HTMLInputElement>('Visit date').value;
   await user.selectOptions(screen.getByLabelText('Note Type'), 'progress_note');
   await user.type(screen.getByLabelText(/Session Notes/), 'pt reports less knee pain');
@@ -102,11 +114,7 @@ it('keeps an unsaved section edit when the save fails, and sends it on the retry
 });
 
 it('stays locked and stops guarding the draft while the saved note opens, then clears if it is still here', async () => {
-  mockSaveNoteAction.mockResolvedValue({ success: true, data: { id: 'n1' } });
-  let settleNavigation!: () => void;
-  mockPush.mockImplementation(() => {
-    startTransition(() => new Promise<void>((resolve) => { settleNavigation = resolve; }));
-  });
+  const settleNavigation = holdOpeningOfSavedNote();
   const user = await reviewWithOpenEdit();
   expect(leavingPrompts()).toBe(true);
 
@@ -117,15 +125,51 @@ it('stays locked and stops guarding the draft while the saved note opens, then c
   expect(screen.getByRole('button', { name: /Save note/ })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Discard and edit session notes' })).toBeDisabled();
 
-  await act(async () => {
-    settleNavigation();
-    await Promise.resolve();
-  });
+  await settleNavigation();
 
   expect(await screen.findByLabelText(/Session Notes/)).toHaveValue('');
   expect(screen.getByLabelText('Visit date')).toHaveValue(initialVisitDate);
   expect(screen.getByLabelText('Note Type')).toHaveValue('daily_note');
   expect(mockSaveNoteAction).toHaveBeenCalledTimes(1);
+});
+
+describe('with a preloaded patient', () => {
+  const patient = {
+    id: '11111111-1111-1111-1111-111111111111',
+    firstName: 'Fictional',
+    lastName: 'Patient',
+    dateOfBirth: null,
+    context: 'Fictional saved context',
+  };
+  const props = { selectedPatient: patient, initialPatientId: patient.id };
+
+  it('keeps the patient when the form resets after a save', async () => {
+    const settleNavigation = holdOpeningOfSavedNote();
+    const user = await reviewWithOpenEdit(props);
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+
+    await settleNavigation();
+
+    expect(await screen.findByLabelText('Patient')).toHaveValue('Fictional Patient');
+    expect(screen.getByText('Fictional saved context')).toBeInTheDocument();
+  });
+
+  it('does not bring the patient back when the form resets after sign-out (Rule 4)', async () => {
+    const settleNavigation = holdOpeningOfSavedNote();
+    const user = await reviewWithOpenEdit(props);
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    act(() => { window.dispatchEvent(new CustomEvent('flashnote:logout')); });
+    expect(screen.getByLabelText('Patient')).toHaveValue('');
+
+    await settleNavigation();
+    await user.type(screen.getByLabelText(/Session Notes/), 'x');
+
+    expect(screen.getByLabelText('Patient')).toHaveValue('');
+    expect(screen.queryByText('Fictional saved context')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Link patient' })).toBeEnabled();
+  });
 });
 
 it('does not unlock a newer save when one from before sign-out fails', async () => {
