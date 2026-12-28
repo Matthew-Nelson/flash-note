@@ -18,6 +18,7 @@ import {
   lockClinicalNoteByGeneration,
   lockNoteGeneration,
   updateClinicalNoteContent,
+  updateNoteFromDraft,
 } from '@/server/dal';
 import { TransactionAbort, withTransaction } from '@/server/db/transaction';
 import { AuditAction } from '@/server/types';
@@ -118,14 +119,14 @@ export async function saveNote(
         modality: input.modality ?? null,
         durationMinutes: input.durationMinutes ?? null,
         generationTimeMs: input.generationTimeMs ?? null,
-        generation,
+        generation: { ...generation, saveAttempt: input.attempt },
       },
     );
 
-    await createInitialVersions(client, note.id, draft.content, 'generated', session.userId, input.attempt);
+    await createInitialVersions(client, note.id, draft.content, 'generated', session.userId, true);
     const edited = content.filter((section, i) => section.content !== draft.content[i].content);
     for (const section of edited) {
-      await createVersionForSection(client, note.id, section.sectionId, section.content, 'manual', session.userId, input.attempt);
+      await createVersionForSection(client, note.id, section.sectionId, section.content, 'manual', session.userId, true);
     }
 
     await auditService.logWithClient(client, {
@@ -152,35 +153,40 @@ export async function saveNote(
  * the clinician may have edited the draft further, or opened the saved note and
  * edited that; the draft's edits are added only if nothing else was.
  *
- * The first save can also arrive after its retry. Its attempt number is then the
- * lower one, and it must not put the older text back. The number comes from the
- * browser, but the note and draft were both found by user, so a forged one only
- * reorders the user's own saves.
+ * An earlier save can also arrive after a later one. Its attempt number is then
+ * the lower one, and it must not put the older text back. So the number is stored
+ * even when the text is the same, which advances `updated_at`. The number comes
+ * from the browser, but the note and draft were both found by user, so a forged
+ * one only reorders the user's own saves.
+ *
+ * Once the note was edited elsewhere no save of the draft can change it, so the
+ * number isn't stored and an edit open in another tab gets no needless conflict.
  */
 async function saveDraftAgain(
   client: pg.PoolClient,
   session: SessionData,
   context: SessionContext,
-  note: ClinicalNote,
+  note: ClinicalNote & { saveAttempt: number },
   content: NoteSection[],
   attempt: number,
 ): Promise<ClinicalNote> {
   if (note.archivedAt) throw new TransactionAbort('draft_conflict');
+  if (attempt <= note.saveAttempt) return note;
 
   const versions = await findVersionTexts(client, session.userId, note.id);
-  if (versions.some((v) => v.reviewAttempt !== null && v.reviewAttempt >= attempt)) return note;
-
-  const lastReviewed = new Map(versions.filter((v) => v.reviewAttempt !== null).map((v) => [v.sectionId, v.content]));
+  const lastReviewed = new Map(versions.filter((v) => v.fromReview).map((v) => [v.sectionId, v.content]));
   const edited = content.filter((section) => section.content !== lastReviewed.get(section.sectionId));
-  if (edited.length === 0) return note;
 
-  if (versions.some((v) => v.reviewAttempt === null)) throw new TransactionAbort('draft_conflict');
+  if (versions.some((v) => !v.fromReview)) {
+    if (edited.length === 0) return note;
+    throw new TransactionAbort('draft_conflict');
+  }
 
-  const scope: QueryScope = { type: 'user', userId: session.userId };
-  const updated = await updateClinicalNoteContent(client, scope, note.id, content, note.updatedAt);
-  if (!updated) throw new Error('A locked note could not be updated');
+  const updated = await updateNoteFromDraft(client, session.userId, note.id, content, attempt);
+  if (edited.length === 0) return updated;
+
   for (const section of edited) {
-    await createVersionForSection(client, note.id, section.sectionId, section.content, 'manual', session.userId, attempt);
+    await createVersionForSection(client, note.id, section.sectionId, section.content, 'manual', session.userId, true);
   }
   await auditService.logWithClient(client, {
     userId: session.userId,

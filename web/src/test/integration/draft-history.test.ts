@@ -190,6 +190,18 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
     expect(await audits('NOTE_UPDATED', stored?.id as string)).toBe(0);
   });
 
+  it('ignores a held-up save when a newer one went back to the text already stored', async () => {
+    const note = await generate();
+    const noteId = await save(note);
+    const heldUp = saveForm(note, { content: edited(note.content, 'Wrong: RIGHT knee.') });
+    expect(await save(note)).toBe(noteId);
+
+    expect(await notes.saveNoteAction(heldUp)).toEqual({ success: true, data: { id: noteId } });
+    expect(await rows('SELECT content FROM clinical_notes WHERE id = $1', [noteId])).toEqual([{ content: note.content }]);
+    expect(await versionsOf(noteId, PLAN_ID)).toHaveLength(1);
+    expect(await audits('NOTE_UPDATED', noteId)).toBe(0);
+  });
+
   it.each(['0', '-1', '1.5', '1001', 'x', ''])('refuses attempt number %j', async (attempt) => {
     expect(await notes.saveNoteAction(saveForm(await generate(), { fields: { attempt } }))).toEqual({
       success: false, error: 'validation_error', fieldErrors: { attempt: ['Validation failed'] },
@@ -214,7 +226,11 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
 
     expect(await notes.saveNoteAction(saveForm(note, { content: edited(note.content, 'Late edit.') })))
       .toEqual({ success: false, error: 'draft_conflict' });
+    const updatedAt = () => rows('SELECT updated_at FROM clinical_notes WHERE id = $1', [noteId]);
+    const before = await updatedAt();
     expect(await save(note)).toBe(noteId);
+    // Unchanged, so an edit open in another tab can still be saved.
+    expect(await updatedAt()).toEqual(before);
     expect((await versionsOf(noteId, PLAN_ID)).map((version) => version.content)).toEqual([planOf(note), 'Edited elsewhere.']);
     expect(await noteCount()).toBe(1);
   });

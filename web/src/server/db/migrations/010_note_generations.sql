@@ -29,17 +29,21 @@ CREATE TRIGGER note_generations_no_update
   FOR EACH ROW EXECUTE FUNCTION prevent_note_generation_update();
 
 -- NULL for notes saved before this migration and for notes no model wrote.
--- UNIQUE: one draft becomes at most one note.
+-- UNIQUE: one draft becomes at most one note. save_attempt is the newest save of
+-- the draft that was accepted, counted by the browser, so that an older one that
+-- arrives late can be ignored.
 ALTER TABLE clinical_notes
   ADD COLUMN generation_id UUID UNIQUE REFERENCES note_generations(id) ON DELETE RESTRICT,
   ADD COLUMN model TEXT,
   ADD COLUMN app_version TEXT,
+  ADD COLUMN save_attempt INT CHECK (save_attempt > 0),
   ADD CONSTRAINT clinical_notes_generation_complete CHECK (
-    (generation_id IS NULL) = (model IS NULL) AND (generation_id IS NULL) = (app_version IS NULL)
+    (generation_id IS NULL) = (model IS NULL)
+    AND (generation_id IS NULL) = (app_version IS NULL)
+    AND (generation_id IS NULL) = (save_attempt IS NULL)
   );
 
--- Which save of the draft wrote a version, counted by the browser. NULL for a
--- later edit of the saved note, and for versions older than this migration. It
--- lets a repeated save add to the first, never bury an edit made elsewhere, and
--- be ignored when it arrives after a newer one.
-ALTER TABLE note_versions ADD COLUMN review_attempt INT CHECK (review_attempt > 0);
+-- True for text written by saving the draft, false for a later edit of the saved
+-- note and for versions older than this migration. A repeated save adds to the
+-- first one, but must never bury an edit made elsewhere.
+ALTER TABLE note_versions ADD COLUMN from_review BOOLEAN NOT NULL DEFAULT false;

@@ -87,7 +87,7 @@ describe('recruiter demo cases', () => {
 
     // Hand-written, so nothing may present them as a model's text.
     expect(sources).toEqual(['manual', 'manual']);
-    expect(inserted.map((params) => params.slice(12))).toEqual([[null, null, null], [null, null, null]]);
+    expect(inserted.map((params) => params.slice(12))).toEqual([[null, null, null, null], [null, null, null, null]]);
 
     const saved = inserted.map((params) => saveNoteSchema.omit({ draft: true, attempt: true }).parse({
       patientId: params[2], templateId: params[3], noteType: params[4],

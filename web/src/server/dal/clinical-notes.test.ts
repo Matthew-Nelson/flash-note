@@ -10,6 +10,7 @@ import {
   findClinicalNoteById,
   findClinicalNotesByScope,
   updateClinicalNoteContent,
+  updateNoteFromDraft,
   archiveClinicalNote,
   NoteContentSchema,
 } from './clinical-notes';
@@ -481,6 +482,22 @@ describe('clinical-notes DAL', () => {
       expect(listSql).toContain('WHERE cn.organization_id = $1 AND cn.archived_at IS NULL');
       expect(countParams[0]).toBe(ORG_A);
       expect(listParams[0]).toBe(ORG_A);
+    });
+  });
+
+  describe('updateNoteFromDraft', () => {
+    it('filters by user_id and stores the attempt with the text', async () => {
+      mockClientQuery.mockResolvedValueOnce({ rows: [createMockNoteRow()] });
+      const content = [createMockNoteSection()];
+      await updateNoteFromDraft(mockClient(), USER_A, NOTE_1, content, 3);
+      const [sql, params] = mockClientQuery.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('WHERE user_id = $1 AND id = $2 AND archived_at IS NULL');
+      expect(params).toEqual([USER_A, NOTE_1, JSON.stringify(content), 3]);
+    });
+
+    it('throws when the locked note was not updated', async () => {
+      mockClientQuery.mockResolvedValueOnce({ rows: [] });
+      await expect(updateNoteFromDraft(mockClient(), USER_A, NOTE_1, [], 3)).rejects.toThrow('returned no rows');
     });
   });
 

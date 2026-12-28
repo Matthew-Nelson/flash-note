@@ -67,7 +67,7 @@ export async function createInitialVersions(
   content: NoteSection[],
   source: 'generated' | 'manual',
   userId: string,
-  reviewAttempt: number | null = null
+  fromReview = false
 ): Promise<NoteVersion[]> {
   if (content.length === 0) {
     return [];
@@ -77,10 +77,10 @@ export async function createInitialVersions(
   const contents = content.map((s) => s.content);
 
   const result = await client.query<NoteVersionRow>(
-    `INSERT INTO note_versions (note_id, section_id, version, content, source, created_by, review_attempt)
-     SELECT $1::uuid, unnest($2::uuid[]), 1, unnest($3::text[]), $4::text, $5::uuid, $6::int
+    `INSERT INTO note_versions (note_id, section_id, version, content, source, created_by, from_review)
+     SELECT $1::uuid, unnest($2::uuid[]), 1, unnest($3::text[]), $4::text, $5::uuid, $6::boolean
      RETURNING ${VERSION_COLUMNS}`,
-    [noteId, sectionIds, contents, source, userId, reviewAttempt]
+    [noteId, sectionIds, contents, source, userId, fromReview]
   );
 
   return result.rows.map((r) => rowToNoteVersion(r));
@@ -95,7 +95,7 @@ export async function createInitialVersions(
  * UNIQUE INDEX on (note_id, section_id, version) catches it as a duplicate-key
  * error. The enclosing transaction rolls back; the caller maps to `conflict`.
  *
- * `reviewAttempt` is set for an edit made on the review screen rather than on the
+ * `fromReview` is true for an edit made on the review screen rather than on the
  * saved note; see findVersionTexts.
  */
 export async function createVersionForSection(
@@ -105,10 +105,10 @@ export async function createVersionForSection(
   content: string,
   source: NoteVersionSource,
   userId: string,
-  reviewAttempt: number | null = null
+  fromReview = false
 ): Promise<NoteVersion> {
   const result = await client.query<NoteVersionRow>(
-    `INSERT INTO note_versions (note_id, section_id, version, content, source, created_by, review_attempt)
+    `INSERT INTO note_versions (note_id, section_id, version, content, source, created_by, from_review)
      VALUES (
        $1,
        $2,
@@ -119,7 +119,7 @@ export async function createVersionForSection(
        $6
      )
      RETURNING ${VERSION_COLUMNS}`,
-    [noteId, sectionId, content, source, userId, reviewAttempt]
+    [noteId, sectionId, content, source, userId, fromReview]
   );
 
   if (result.rows.length === 0) {
@@ -133,9 +133,9 @@ export async function findVersionTexts(
   client: pg.PoolClient,
   userId: string,
   noteId: string
-): Promise<{ sectionId: string; content: string; reviewAttempt: number | null }[]> {
-  const result = await client.query<{ sectionId: string; content: string; reviewAttempt: number | null }>(
-    `SELECT nv.section_id AS "sectionId", nv.content, nv.review_attempt AS "reviewAttempt"
+): Promise<{ sectionId: string; content: string; fromReview: boolean }[]> {
+  const result = await client.query<{ sectionId: string; content: string; fromReview: boolean }>(
+    `SELECT nv.section_id AS "sectionId", nv.content, nv.from_review AS "fromReview"
      FROM note_versions nv
      INNER JOIN clinical_notes cn ON cn.id = nv.note_id
      WHERE cn.user_id = $1 AND nv.note_id = $2
