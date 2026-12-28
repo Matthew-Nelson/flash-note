@@ -277,7 +277,6 @@ describe('BaseLLMProvider', () => {
 
       const result = await provider.generatePTNote('test system', 'test prompt', {
         maxTokens: 2000,
-        temperature: 0.2,
         timeoutMs: 30000,
       });
 
@@ -307,7 +306,6 @@ describe('BaseLLMProvider', () => {
 
       const result = await provider.generatePTNote('test system', 'test', {
         maxTokens: 2000,
-        temperature: 0.2,
         timeoutMs: 30000,
       });
 

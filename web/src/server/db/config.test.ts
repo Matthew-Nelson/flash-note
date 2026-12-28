@@ -289,8 +289,17 @@ describe('Server Config', () => {
       expect(config.GEMINI_MODEL).toBe('gemini-3.5-flash-lite');
       expect(config.GEMINI_MAX_TOKENS).toBe(8000);
       expect(config.GEMINI_THINKING_LEVEL).toBe('MEDIUM');
-      expect(config.GEMINI_TEMPERATURE).toBe(0.2);
       expect(config.GEMINI_TIMEOUT_MS).toBe(30000);
+    });
+
+    it('should ignore a temperature left in the environment', async () => {
+      env.DATABASE_URL = 'postgres://localhost:5432/flashnote';
+      env.NODE_ENV = 'test';
+      env.GEMINI_API_KEY = 'test-key';
+      env.GEMINI_TEMPERATURE = 'warm';
+
+      const { config } = await import('./config');
+      expect(config).not.toHaveProperty('GEMINI_TEMPERATURE');
     });
   });
 

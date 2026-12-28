@@ -213,7 +213,6 @@ export class GeminiProvider extends BaseLLMProvider {
           ],
           generationConfig: {
             maxOutputTokens: config.maxTokens,
-            temperature: config.temperature,
             responseMimeType: 'application/json',
             responseSchema: this.geminiSchema,
             ...(config.thinkingLevel && { thinkingConfig: { thinkingLevel: config.thinkingLevel } }),

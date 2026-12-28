@@ -45,7 +45,6 @@ vi.mock('@/server/db/config', () => ({
     GEMINI_API_URL: 'https://example.com',
     GEMINI_USE_ADC: false,
     GEMINI_MAX_TOKENS: 4000,
-    GEMINI_TEMPERATURE: 0.2,
     GEMINI_TIMEOUT_MS: 30000,
     GEMINI_THINKING_LEVEL: 'MEDIUM',
   },
@@ -253,7 +252,7 @@ describe('generateNote', () => {
     expect(mockProvider.generatePTNote).toHaveBeenCalledWith(
       'the system prompt',
       'the user prompt',
-      expect.objectContaining({ maxTokens: 4000, temperature: 0.2, timeoutMs: 30000, thinkingLevel: 'MEDIUM' }),
+      expect.objectContaining({ maxTokens: 4000, timeoutMs: 30000, thinkingLevel: 'MEDIUM' }),
     );
   });
 
@@ -431,7 +430,6 @@ describe('generateNote (mock AI mode)', () => {
         GEMINI_API_URL: 'https://example.com',
         GEMINI_USE_ADC: false,
         GEMINI_MAX_TOKENS: 4000,
-        GEMINI_TEMPERATURE: 0.2,
         GEMINI_TIMEOUT_MS: 30000,
     GEMINI_THINKING_LEVEL: 'MEDIUM',
       },
@@ -515,7 +513,6 @@ describe('generateNote (environment-dependent configuration)', () => {
     GEMINI_API_URL: 'https://example.com',
     GEMINI_USE_ADC: false,
     GEMINI_MAX_TOKENS: 4000,
-    GEMINI_TEMPERATURE: 0.2,
     GEMINI_TIMEOUT_MS: 30000,
     GEMINI_THINKING_LEVEL: 'MEDIUM',
   };

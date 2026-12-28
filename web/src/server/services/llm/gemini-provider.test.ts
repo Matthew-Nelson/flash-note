@@ -41,7 +41,6 @@ describe('GeminiProvider', () => {
 
   const requestConfig: LLMRequestConfig = {
     maxTokens: 2000,
-    temperature: 0.7,
     timeoutMs: 30000,
   };
 
@@ -995,11 +994,29 @@ describe('GeminiProvider', () => {
 
       expect(schema.type).toBe('OBJECT');
     });
+
+    it('sends no temperature', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            candidates: [
+              { content: { parts: [{ text: JSON.stringify(validPTNoteResponse) }] }, finishReason: 'STOP' },
+            ],
+          }),
+      });
+
+      await provider.generatePTNote('test system prompt', 'test user prompt', requestConfig);
+
+      const [, options] = mockFetch.mock.calls[0];
+      const body = JSON.parse((options as { body: string }).body);
+      expect(body.generationConfig).not.toHaveProperty('temperature');
+    });
   });
 });
 
 describe('GeminiProvider time budget', () => {
-  const requestConfig: LLMRequestConfig = { maxTokens: 2000, temperature: 0.7, timeoutMs: 30_000 };
+  const requestConfig: LLMRequestConfig = { maxTokens: 2000, timeoutMs: 30_000 };
   const providerConfig = {
     apiKey: 'test-api-key',
     model: 'gemini-2.5-flash',

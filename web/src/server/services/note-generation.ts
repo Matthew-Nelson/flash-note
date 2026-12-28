@@ -71,7 +71,6 @@ if (isProduction && config.USE_MOCK_AI) {
 function getRequestConfig(): LLMRequestConfig {
   return {
     maxTokens: config.GEMINI_MAX_TOKENS,
-    temperature: config.GEMINI_TEMPERATURE,
     timeoutMs: config.GEMINI_TIMEOUT_MS,
     thinkingLevel: config.GEMINI_THINKING_LEVEL,
   };

@@ -75,7 +75,6 @@ const baseSchema = z.object({
   GEMINI_MAX_TOKENS: z.coerce.number().default(8000),
   // Gemini 3.5 Flash-Lite defaults to MINIMAL, which Google suggests for simple extraction.
   GEMINI_THINKING_LEVEL: z.enum(['MINIMAL', 'LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'),
-  GEMINI_TEMPERATURE: z.coerce.number().default(0.2),
   GEMINI_TIMEOUT_MS: z.coerce.number().default(30000),
   // Use Application Default Credentials (service account) instead of API key.
   // Required for Vertex AI on Cloud Run. When true, GEMINI_API_KEY is not needed.
