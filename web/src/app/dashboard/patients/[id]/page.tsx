@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getSession } from '@/server/lib/get-session';
 import { findClinicalNotesByScope, findPatientById } from '@/server/dal';
 import { auditService } from '@/server/services/audit';
+import { auditRecordUnavailable } from '@/server/lib/record-unavailable';
 import { getRequestContext } from '@/server/lib/request-context';
 import { AuditAction } from '@/server/types';
 import { TopBar } from '@/components/TopBar';
@@ -31,7 +32,10 @@ export default async function PatientDetailPage({ params }: Props) {
     { type: 'user', userId: session.userId },
     idParsed.data,
   );
-  if (!patient) notFound();
+  if (!patient) {
+    await auditRecordUnavailable(session.userId, { source: 'patient_page', patientId: idParsed.data });
+    notFound();
+  }
 
   // PATIENT_VIEWED audit (fire-and-forget read path). The audit service catch
   // branch logs at error level per M-6 — see web/src/server/services/audit.ts.
