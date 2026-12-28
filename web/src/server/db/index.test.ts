@@ -117,14 +117,14 @@ describe('db/index', () => {
   it('does not attach duplicate error handlers when globalThis cache is populated', async () => {
     // First import — attaches each handler once
     await import('./index');
-    expect(mockPool.on.mock.calls.map(([event]) => event as string)).toEqual(['connect', 'error']);
+    expect(mockPool.on.mock.calls.map(([event]) => event as string)).toEqual(['connect', 'connect', 'error']);
 
     // Simulate HMR: reset modules so the next import re-evaluates the module body
     vi.resetModules();
 
     // Second import reuses the cached pool — isNewPool is false, so on() is NOT called again
     await import('./index');
-    expect(mockPool.on).toHaveBeenCalledTimes(2);
+    expect(mockPool.on).toHaveBeenCalledTimes(3);
   });
 
   describe('query errors', () => {
@@ -134,9 +134,10 @@ describe('db/index', () => {
 
     async function connectClient(query: (...args: unknown[]) => unknown) {
       await import('./index');
-      const client = { query };
-      const onConnect = mockPool.on.mock.calls.find(([event]) => event === 'connect')?.[1] as (c: unknown) => void;
-      onConnect(client);
+      const client = { query, on: vi.fn() };
+      for (const [event, listener] of mockPool.on.mock.calls) {
+        if (event === 'connect') (listener as (c: unknown) => void)(client);
+      }
       return client;
     }
 

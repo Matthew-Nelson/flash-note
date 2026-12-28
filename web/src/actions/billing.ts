@@ -60,10 +60,11 @@ export async function createCheckoutAction(
     );
     return { success: true, data: { checkoutUrl } };
   } catch (error) {
-    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_checkout', errorType: 'checkout_failed', userId: session.userId }, 'createCheckoutAction failed');
     if (error instanceof SubscriptionExistsError) {
+      logger.warn({ source: 'action_checkout', errorType: 'subscription_exists', userId: session.userId }, 'Checkout refused: already subscribed');
       return { success: false, error: 'subscription_exists' };
     }
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_checkout', errorType: 'checkout_failed', userId: session.userId }, 'createCheckoutAction failed');
     return { success: false, error: 'billing_error' };
   }
 }

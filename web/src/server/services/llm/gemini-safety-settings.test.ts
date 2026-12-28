@@ -41,7 +41,6 @@ const FAST_RETRY_CONFIG: LLMRetryConfig = {
 
 const requestConfig: LLMRequestConfig = {
   maxTokens: 2000,
-  temperature: 0.7,
   timeoutMs: 30000,
 };
 

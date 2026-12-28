@@ -111,20 +111,35 @@ function stripQueryErrors(client: pg.PoolClient): void {
   }) as pg.PoolClient['query'];
 }
 
+/**
+ * pg-pool listens for errors only while a connection is idle, and an 'error'
+ * event with no listener is an uncaught exception. This one stays for the life
+ * of the connection. pg can report one dropped connection twice, so only the
+ * first is logged.
+ */
+function logConnectionError(client: pg.PoolClient): void {
+  let logged = false;
+  client.on('error', (err) => {
+    if (logged) return;
+    logged = true;
+    logger.error({ err, source: 'database', errorType: 'pool_error' }, 'PostgreSQL connection error');
+  });
+}
+
 export const db =
   globalForDb._flashnoteDb ?? new Pool(buildPoolConfig());
 
-// Pool error handler — prevents unhandled promise rejections from crashing the process.
 // Only attach on first creation to avoid duplicate listeners on HMR reloads.
 if (isNewPool) {
   logger.info({ source: 'database', poolSize: 20 }, 'PostgreSQL connection pool created');
 
   // Emitted once per new connection, before the pool hands it out.
   db.on('connect', stripQueryErrors);
+  db.on('connect', logConnectionError);
 
-  db.on('error', (err) => {
-    logger.error({ err, source: 'database', errorType: 'pool_error' }, 'PostgreSQL pool error');
-  });
+  // The pool repeats an idle connection's error, already logged above, and
+  // would throw it if nothing listened.
+  db.on('error', () => {});
 }
 
 if (process.env.NODE_ENV !== 'production') {

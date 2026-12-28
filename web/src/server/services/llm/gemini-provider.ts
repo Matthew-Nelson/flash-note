@@ -13,6 +13,7 @@ import type { LLMProviderType, LLMRequestConfig, LLMRetryConfig, PTNoteResult } 
 import {
   LLMError,
   RateLimitError,
+  OverloadedError,
   AuthenticationError,
   InvalidRequestError,
   ContentBlockedError,
@@ -212,7 +213,6 @@ export class GeminiProvider extends BaseLLMProvider {
           ],
           generationConfig: {
             maxOutputTokens: config.maxTokens,
-            temperature: config.temperature,
             responseMimeType: 'application/json',
             responseSchema: this.geminiSchema,
             ...(config.thinkingLevel && { thinkingConfig: { thinkingLevel: config.thinkingLevel } }),
@@ -381,9 +381,10 @@ export class GeminiProvider extends BaseLLMProvider {
         return new AuthenticationError(this.name);
       case 429:
         return new RateLimitError(this.name, retryAfter);
+      case 503:
+        return new OverloadedError(this.name, retryAfter);
       case 500:
       case 502:
-      case 503:
         return new ProviderError(this.name, status);
       default:
         return new ProviderError(this.name, status);
