@@ -3,7 +3,7 @@ import 'server-only';
 import type pg from 'pg';
 import { z } from 'zod';
 
-import { db } from '@/server/db';
+import { db, getPoolClient } from '@/server/db';
 import type { User, SubscriptionStatus } from '@/server/types';
 import type { UserRow } from '@/lib/types/database';
 
@@ -103,32 +103,79 @@ export async function createUserWithClient(
   return rowToUser(result.rows[0]);
 }
 
+/**
+ * Run a subscription update and its audit row in one transaction. Do not call Stripe
+ * inside: a slow answer would keep the connection, and a burst would empty the pool.
+ */
+export async function withBillingTransaction<T>(
+  work: (client: pg.PoolClient) => Promise<T>
+): Promise<T> {
+  const client = await getPoolClient();
+  let unusable = false;
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Its transaction could still be open, so it must not go back to the pool.
+      unusable = true;
+    }
+    throw error;
+  } finally {
+    client.release(unusable);
+  }
+}
+
+/**
+ * Store a new subscription in place of the one the caller checked. Returns false if
+ * nothing changed: the user is gone, another subscription was stored since the check,
+ * or this one is already stored and must not be moved out of canceled.
+ */
 export async function updateUserSubscription(
+  client: pg.PoolClient,
   userId: string,
   stripeCustomerId: string,
   subscriptionId: string,
-  status: SubscriptionStatus
-): Promise<void> {
-  await db.query(
+  status: SubscriptionStatus,
+  replacedSubscriptionId: string | null
+): Promise<boolean> {
+  const result = await client.query(
     `UPDATE users SET
        stripe_customer_id = $1,
        subscription_id = $2,
        subscription_status = $3,
        updated_at = NOW()
-     WHERE id = $4 AND NOT is_deleted`,
-    [stripeCustomerId, subscriptionId, status, userId]
+     WHERE id = $4 AND NOT is_deleted
+       AND subscription_id IS DISTINCT FROM $2
+       AND subscription_id IS NOT DISTINCT FROM $5`,
+    [stripeCustomerId, subscriptionId, status, userId, replacedSubscriptionId]
   );
+  return (result.rowCount ?? 0) > 0;
 }
 
+/**
+ * Update the status of the subscription the user currently has. Returns false if
+ * the update did not apply. Stripe can deliver events late, so an event for
+ * another subscription is ignored, and a canceled one never changes again.
+ */
 export async function updateSubscriptionStatus(
+  client: pg.PoolClient,
   userId: string,
+  subscriptionId: string,
   status: SubscriptionStatus
-): Promise<void> {
-  await db.query(
+): Promise<boolean> {
+  const result = await client.query(
     `UPDATE users SET subscription_status = $1, updated_at = NOW()
-     WHERE id = $2 AND NOT is_deleted`,
-    [status, userId]
+     WHERE id = $2 AND NOT is_deleted
+       AND subscription_id = $3
+       AND subscription_status IS DISTINCT FROM 'canceled'`,
+    [status, userId, subscriptionId]
   );
+  return (result.rowCount ?? 0) > 0;
 }
 
 export async function markEmailVerified(

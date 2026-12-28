@@ -1,6 +1,6 @@
 # Stripe Integration Reference
 
-**Last Updated:** 2026-11-07
+**Last Updated:** 2026-12-27
 
 Reference documentation for the Stripe payment integration — architecture, dashboard config, test cards, and security notes.
 
@@ -12,16 +12,49 @@ Reference documentation for the Stripe payment integration — architecture, das
 
 - Checkout session creation with subscription mode
 - Customer billing portal sessions
-- Webhook signature verification + handlers (`checkout.session.completed`, `subscription.updated`, `subscription.deleted`, `invoice.paid`, `invoice.payment_failed`)
+- Webhook signature verification + handlers for five events (see [What each webhook does](#what-each-webhook-does))
 - User metadata propagation (userId in subscription metadata)
 - Audit logging for subscription events
 - Promotion codes support (`allow_promotion_codes: true`)
-- Webhook idempotency (database-backed, atomic INSERT); the idempotency row is deleted and the error rethrown when a handler fails, so Stripe's retry is processed (`web/src/server/services/billing.ts:194-243`)
-- Raw body parsing for webhook signature verification (`web/src/app/api/webhooks/stripe/route.ts:5-7`)
-- Price validation (Zod schema in `web/src/actions/billing.ts:12-27` validates against `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_ANNUAL`)
+- Webhook idempotency (database-backed, atomic INSERT); the idempotency row is deleted and the error rethrown when a handler fails, so Stripe's retry is processed (`handleWebhook` in `web/src/server/services/billing.ts`)
+- Raw body parsing for webhook signature verification (`POST` in `web/src/app/api/webhooks/stripe/route.ts`)
+- Price validation (`checkoutSchema` in `web/src/actions/billing.ts` validates against `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_ANNUAL`)
 - Structured logging for webhook processing failures
-- Subscription gate for note generation: `checkSubscriptionAccess` (`web/src/server/services/subscription.ts`), called from `web/src/actions/notes.ts:92`. Allows an active subscription or an unexpired trial, falls back to the organization's subscription, and otherwise denies with `trial_expired`, `subscription_required`, or `clinic_subscription_expired`
-- `invoice.payment_failed` sets the user's subscription status to `past_due` and writes a `PAYMENT_FAILED` audit entry (`billing.ts:404-432`). It does not send an email
+- Subscription gate for note generation: `checkSubscriptionAccess` (`web/src/server/services/subscription.ts`), called from `generateNoteAction` in `web/src/actions/notes.ts`. Allows an active subscription or an unexpired trial, falls back to the organization's subscription, and otherwise denies with `trial_expired`, `subscription_required`, or `clinic_subscription_expired`
+- One subscription at a time: `createCheckoutSession` refuses a user who has a subscription that has not ended. A canceled customer can subscribe again and keeps the same Stripe customer. If the stored status is not `canceled`, it asks Stripe before refusing, so a missed event cannot block someone for good. If Stripe does not know the stored subscription, checkout fails and `stored_subscription_missing` is logged as an error
+
+### What each webhook does
+
+The handlers are in `web/src/server/services/billing.ts`. Stripe can deliver events late, out of order, or at the same time, so a handler that stores a status reads the current one from Stripe instead of trusting the event. After the write it reads Stripe again (`verifyStored`). If the status changed in between, it stores the new one and checks again, up to three times, and then fails the webhook so that Stripe sends it again. `handleSubscriptionDelete` reads nothing, because `canceled` is final.
+
+| Handler | Stripe reads when nothing changes in between | Most reads |
+|---|---|---|
+| `handleCheckoutComplete` | 2. 3 if it replaces a subscription that is not stored as `canceled`. 1 if the new subscription has already ended | 9 |
+| `handleSubscriptionUpdate`, `handleInvoicePaid`, `handleInvoicePaymentFailed` | 2, or 1 if the event does not apply or the stored status is `canceled` | 4 |
+| `handleSubscriptionDelete` | 0 | 0 |
+
+No database connection is held during a Stripe request, so slow answers cannot use up the connection pool. A request times out after 10 seconds without any network activity, so one that sends data slowly can take longer. At 10 seconds each, the most reads take about 90 seconds for a checkout and 40 seconds for the other events, plus any wait for the database. Webhook requests set `maxNetworkRetries` to 0, but the SDK still retries once if the connection is closed. If a request fails, the webhook fails and Stripe sends it again.
+
+`toStoredStatus` maps the status:
+
+| Stripe status | Stored status | Subscription gives access |
+|---|---|---|
+| `active`, `trialing` | `active` | Yes |
+| `past_due` | `past_due` | No |
+| `unpaid`, `incomplete`, `paused`, or unknown (also logged as an error) | `unpaid` | No |
+| `canceled`, `incomplete_expired` | `canceled` | No; a new checkout is allowed |
+
+| Event | Handler | Effect |
+|---|---|---|
+| `checkout.session.completed` | `handleCheckoutComplete` | Stores the customer ID, subscription ID, and status, and writes `SUBSCRIPTION_CREATED`. Ignored if the subscription has already ended. If the user has a different subscription that has not ended in Stripe, `duplicate_subscription` is logged as an error, so an operator can cancel or refund one. The new one replaces it only if the new one gives access and the stored one does not. A stored subscription that Stripe does not know counts as ended. If the user does not exist, it logs `checkout_not_applied` as an error |
+| `customer.subscription.updated` | `handleSubscriptionUpdate` | Stores the status |
+| `customer.subscription.deleted` | `handleSubscriptionDelete` | Stores `canceled` and keeps the subscription ID |
+| `invoice.paid` | `handleInvoicePaid` | Stores the status. If it is already `active`, only checks it against Stripe. Writes `SUBSCRIPTION_RENEWED` when a renewal invoice makes it `active`. For a canceled subscription it changes nothing and writes `WEBHOOK_PROCESSING_FAILED` |
+| `invoice.payment_failed` | `handleInvoicePaymentFailed` | Stores the status and always writes `PAYMENT_FAILED`. It does not send an email |
+
+Whichever event first stores `canceled` writes `SUBSCRIPTION_CANCELLED`, in the same transaction. It is not written for an old subscription that ended in Stripe if a checkout replaces it before its delete event is handled: the late event no longer matches the stored ID and is only logged as ignored. A status corrected after the second read writes no other audit row, except `SUBSCRIPTION_RENEWED` as described above.
+
+Only `checkout.session.completed` can change which subscription a user has. The other events apply only to the stored subscription ID and never move it out of `canceled` (`updateSubscriptionStatus` in `web/src/server/dal/users.ts`). Events that do not apply are logged as `subscription_event_ignored` warnings; a few are normal for a new subscription, whose other events can arrive before checkout completes.
 
 ---
 
@@ -34,8 +67,8 @@ Reference documentation for the Stripe payment integration — architecture, das
 The `processed_webhook_events` table stores event IDs to prevent duplicate processing and grows without cleanup.
 
 - Route Handler: `POST /api/cleanup/webhook-events` (`web/src/app/api/cleanup/webhook-events/route.ts`). Requires `Authorization: Bearer <CLEANUP_SECRET>` and deletes events older than 7 days.
-- DAL: `cleanupOldWebhookEvents(daysToKeep = 7)` in `web/src/server/dal/webhooks.ts:43`.
-- Scheduling: the route's comment says it is called by Cloud Scheduler, but no scheduler is defined. A search of `infra/` and `.github/` finds only the `CLEANUP_SECRET` secret wiring (`infra/secrets.tf:14`, `infra/cloudrun-service.tf:188`). A scheduled caller still has to be created.
+- DAL: `cleanupOldWebhookEvents(daysToKeep = 7)` in `web/src/server/dal/webhooks.ts`.
+- Scheduling: the route's comment says it is called by Cloud Scheduler, but no scheduler is defined. A search of `infra/` and `.github/` finds only the `CLEANUP_SECRET` secret wiring (`infra/secrets.tf`, `infra/cloudrun-service.tf`). A scheduled caller still has to be created.
 
 **Retention:** 7 days is safe (Stripe retries for up to 72 hours).
 
@@ -109,11 +142,11 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 
 5. **Price Validation** - ✅ Implemented
    - Zod schema validates priceId against `STRIPE_PRICE_MONTHLY` and `STRIPE_PRICE_ANNUAL`
-   - Fail-closed: if neither env var is set, all checkout attempts are rejected (`web/src/actions/billing.ts:12-15`)
+   - Fail-closed: if neither env var is set, all checkout attempts are rejected (`allowedPriceIds` in `web/src/actions/billing.ts`)
    - Prevents arbitrary price ID attacks
 
 6. **Error Handling** - ✅ Implemented
-   - Signature failures throw `WebhookSignatureError` without the underlying error (`billing.ts:177-185`)
+   - Signature failures throw `WebhookSignatureError` without the underlying error (`handleWebhook`)
    - Handler failures are logged with structured context (`webhook_handler_failed`)
    - Audit trail via `WEBHOOK_PROCESSING_FAILED` action
 
@@ -128,9 +161,10 @@ Stripe → webhook endpoint → signature verification → event routing → dat
 
 ### Current Limitations
 
-1. **Retries rely on Stripe** - If a handler fails, `billing.ts` deletes the idempotency row and rethrows so Stripe receives a 500 and redelivers. If that row deletion also fails, the event stays marked processed and will not be reprocessed (logged as `idempotency_cleanup_failed`, `billing.ts:238`)
-2. **No dead letter queue** - Failed events are logged but not queued for manual review
-3. **Single price per checkout** - UI would need update for quantity or multiple products
+1. **Retries rely on Stripe** - If a handler fails, `handleWebhook` deletes the idempotency row and rethrows so Stripe receives a 500 and redelivers. If that row deletion also fails, the event stays marked processed and will not be reprocessed (logged as `idempotency_cleanup_failed`)
+2. **A stopped process can lose an event** - `handleWebhook` marks an event as processed before handling it. If the process is killed before the handler finishes, Stripe's retry is skipped as a duplicate. The same happens if a retry arrives while the first attempt is still running and that attempt then fails. Handlers make their Stripe requests in that interval, so slow answers make it longer
+3. **No dead letter queue** - Failed events are logged but not queued for manual review
+4. **Single price per checkout** - UI would need update for quantity or multiple products
 
 ### Future Considerations
 
