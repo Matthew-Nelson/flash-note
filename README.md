@@ -19,7 +19,7 @@ Single Next.js 16 application with an integrated server-side backend — no sepa
 |-------|------------|
 | Framework | Next.js 16 (App Router, Server Components, Server Actions) |
 | Language | TypeScript (strict mode) |
-| Database | PostgreSQL on Google Cloud SQL |
+| Database | PostgreSQL (Neon for the pilot) |
 | Auth | Cookie-based sessions (opaque tokens, bcryptjs) |
 | Validation | Zod |
 | Rate Limiting | Upstash Redis (`@upstash/ratelimit`) |
@@ -98,13 +98,8 @@ web/tests/e2e/      # Playwright suite
 
 ## Engineering Guide
 
-See [CLAUDE.md](./CLAUDE.md) for the full engineering guide including:
-- Architecture decisions and rationale
-- HIPAA compliance requirements
-- Mandatory engineering rules
-- Security requirements
-- Database schema
-- Code patterns and conventions
+- [CLAUDE.md](./CLAUDE.md): engineering rules, HIPAA and security requirements, and code conventions
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md): decisions and their reasons, project structure, and database tables
 
 ## License
 
