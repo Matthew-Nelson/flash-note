@@ -124,6 +124,10 @@ export async function NotesTable({ userId, patientId, noteType, page }: NotesTab
     }).toString()}`;
   }
 
+  // An old link, or records archived since it was made. Without this the list
+  // would claim to be empty.
+  if (page > totalPages) redirect(pageHref(totalPages));
+
   return (
     <>
       {notes.length === 0 ? (

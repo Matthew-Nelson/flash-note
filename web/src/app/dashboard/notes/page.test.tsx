@@ -305,3 +305,34 @@ describe('NotesTable', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('NotesTable past the last page', () => {
+  it.each([
+    ['unfiltered', {}, '/dashboard/notes?page=3'],
+    ['filtered', { noteType: 'daily_note' as const }, '/dashboard/notes?noteType=daily_note&page=3'],
+    [
+      'for one patient',
+      { patientId: '00000000-0000-0000-0000-0000000abcde' },
+      '/dashboard/notes?patientId=00000000-0000-0000-0000-0000000abcde&page=3',
+    ],
+  ])('redirects to the last page, %s', async (_what, filters, href) => {
+    mockFindClinicalNotesByScope.mockResolvedValueOnce({ notes: [], total: 125 });
+    await NotesTable({ userId: 'u', page: 99, ...filters });
+    expect(redirect).toHaveBeenCalledWith(href);
+  });
+
+  it('redirects an emptied list to page 1, which shows the empty state', async () => {
+    mockFindClinicalNotesByScope.mockResolvedValueOnce({ notes: [], total: 0 });
+    await NotesTable({ userId: 'u', page: 2 });
+    expect(redirect).toHaveBeenCalledWith('/dashboard/notes?page=1');
+  });
+
+  it.each([
+    [1, 0],
+    [3, 125],
+  ])('stays on page %i of a list of %i', async (page, total) => {
+    mockFindClinicalNotesByScope.mockResolvedValueOnce({ notes: [], total });
+    await NotesTable({ userId: 'u', page });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});

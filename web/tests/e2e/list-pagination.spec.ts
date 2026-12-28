@@ -127,4 +127,17 @@ test.describe('List pagination', () => {
       await expect(pager).toBeFocused();
     });
   }
+
+  test('a page past the end shows the last page and keeps the filter', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'past-the-end' });
+    for (let i = 0; i < 51; i++) await createNote(user.id, { subjective: `Fictional visit ${i}.` });
+
+    await page.goto('/dashboard/notes?noteType=daily_note&page=99');
+    await expect(page).toHaveURL('/dashboard/notes?noteType=daily_note&page=2');
+    await expect(page.getByRole('navigation', { name: 'Notes pagination' })).toContainText('Page 2 of 2');
+
+    await page.goto('/dashboard/patients?page=99');
+    await expect(page).toHaveURL('/dashboard/patients?page=1');
+    await expect(page.getByRole('heading', { name: 'No patients yet' })).toBeVisible();
+  });
 });

@@ -76,6 +76,9 @@ export async function PatientsTable({ userId, page }: PatientsTableProps) {
   );
 
   const totalPages = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
+  // An old link, or records archived since it was made. Without this the list
+  // would claim to be empty.
+  if (page > totalPages) redirect(`/dashboard/patients?page=${totalPages}`);
   const hasPrev = page > 1;
   const hasNext = page < totalPages;
 
