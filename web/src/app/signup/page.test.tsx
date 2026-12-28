@@ -18,6 +18,12 @@ vi.mock('@/actions/auth', () => ({
 
 const mockPush = vi.fn();
 
+const REQUEST_ACCESS_HREF =
+  'mailto:support@flashnote.co?subject=FlashNote%20pilot%20access%20request&body=Name%3A%0D%0AA%20little%20about%20me%3A%0D%0AWhat%20I%20would%20like%20to%20try%3A%0D%0A%0D%0APlease%20do%20not%20include%20any%20patient%20information%20in%20this%20email.';
+
+const REQUEST_ACCESS_TEXT =
+  'No invite yet? Request access, or email support@flashnote.co and tell us who you are and what you\'d like to try. Please don\'t include patient information.';
+
 describe('SignupPage', () => {
   it.each([
     [false, 'Start your 14-day free trial'],
@@ -254,6 +260,24 @@ describe('SignupPage', () => {
       name: /^I agree to the Business Associate Agreement\s?, Terms of Service\s?, and Privacy Policy$/,
     })).not.toBeChecked();
     expect(screen.queryByText(/fictional/i)).not.toBeInTheDocument();
+  });
+
+  it('offers a visitor without an invite a way to ask for one, below the form, in pilot mode', () => {
+    mockConfig.PILOT_MODE = true;
+    render(<SignupPage />);
+    mockConfig.PILOT_MODE = false;
+
+    const link = screen.getByRole('link', { name: 'Request access' });
+    expect(link).toHaveAttribute('href', REQUEST_ACCESS_HREF);
+    expect(link.closest('p')?.textContent).toBe(REQUEST_ACCESS_TEXT);
+    const submit = screen.getByRole('button', { name: 'Create account' });
+    expect(submit.compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('offers no access request outside pilot mode', () => {
+    const { container } = render(<SignupPage />);
+    expect(screen.queryByRole('link', { name: 'Request access' })).not.toBeInTheDocument();
+    expect(container).not.toHaveTextContent('support@flashnote.co');
   });
 
   it('renders "Already have an account? Sign in" link pointing to /login', () => {

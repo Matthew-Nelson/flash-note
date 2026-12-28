@@ -17,6 +17,12 @@ vi.mock('@/components/Footer', () => ({
   Footer: () => <footer data-testid="footer" />,
 }));
 
+const REQUEST_ACCESS_HREF =
+  'mailto:support@flashnote.co?subject=FlashNote%20pilot%20access%20request&body=Name%3A%0D%0AA%20little%20about%20me%3A%0D%0AWhat%20I%20would%20like%20to%20try%3A%0D%0A%0D%0APlease%20do%20not%20include%20any%20patient%20information%20in%20this%20email.';
+
+const REQUEST_ACCESS_TEXT =
+  'No invite yet? Request access, or email support@flashnote.co and tell us who you are and what you\'d like to try. Please don\'t include patient information.';
+
 describe('Home (landing page)', () => {
   afterEach(() => {
     mockConfig.PILOT_MODE = false;
@@ -35,6 +41,20 @@ describe('Home (landing page)', () => {
     expect(screen.getByText('Invite-only evaluation. Use fictional cases only.')).toBeInTheDocument();
     expect(container.querySelector('a[href="/pricing"]')).toBeNull();
     expect(container).not.toHaveTextContent(/14 days|free trial|\$29/i);
+  });
+
+  it('offers a visitor without an invite a way to ask for one in pilot mode', () => {
+    mockConfig.PILOT_MODE = true;
+    render(<Home />);
+    const link = screen.getByRole('link', { name: 'Request access' });
+    expect(link).toHaveAttribute('href', REQUEST_ACCESS_HREF);
+    expect(link.closest('p')?.textContent).toBe(REQUEST_ACCESS_TEXT);
+  });
+
+  it('offers no access request outside pilot mode', () => {
+    const { container } = render(<Home />);
+    expect(screen.queryByRole('link', { name: 'Request access' })).not.toBeInTheDocument();
+    expect(container).not.toHaveTextContent('support@flashnote.co');
   });
 
   it('renders MarketingNav component', () => {
