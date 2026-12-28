@@ -42,7 +42,10 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'text-summary', 'html', 'lcov', 'json-summary'],
       reportsDirectory: './coverage',
-      include: ['src/lib/**', 'src/components/**', 'src/server/**'],
+      include: [
+        'src/lib/**', 'src/components/**', 'src/server/**',
+        'src/actions/**', 'src/hooks/**', 'src/proxy.ts',
+      ],
       exclude: [
         'src/**/*.test.{ts,tsx}',
         'src/test/**',
