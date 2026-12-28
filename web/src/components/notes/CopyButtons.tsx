@@ -75,7 +75,7 @@ export function SectionCopyButton({ text, label }: { text: string; label: string
   );
 }
 
-/** Icon + text copy button for the "Copy All" action bar. */
+/** Icon + text copy button: "Copy All" in the action bar, and the billing codes. */
 export function FullCopyButton({
   text,
   label,
