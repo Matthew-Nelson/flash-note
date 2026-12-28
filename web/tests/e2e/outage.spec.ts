@@ -47,12 +47,12 @@ test('a link inside the dashboard fails in place, and Try Again recovers it', as
   await signInNewUser(page, { label: 'outage-link' });
   await breakSessionLookups();
 
-  await page.getByRole('link', { name: 'Templates' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByText(UNAVAILABLE)).toBeVisible();
 
   await restoreSessionLookups();
   await page.getByRole('button', { name: 'Try Again' }).click();
-  await expect(page.getByRole('heading', { name: 'Templates', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Account Settings', level: 1 })).toBeVisible();
 });
 
 test('a login link with a reason keeps the session', async ({ context, page }) => {

@@ -23,13 +23,11 @@ function NavItem({
   href,
   label,
   pathname,
-  comingSoon = false,
   onNavigate,
 }: {
   href: string;
   label: string;
   pathname: string;
-  comingSoon?: boolean;
   onNavigate?: () => void;
 }) {
   const confirmNavigation = useConfirmNavigation();
@@ -48,11 +46,6 @@ function NavItem({
                    aria-[current=page]:bg-fn-sidebar-active aria-[current=page]:text-fn-sidebar-text-active"
       >
         {label}
-        {comingSoon && (
-          <span className="text-fn-2xs text-fn-sidebar-text ml-auto">
-            Soon
-          </span>
-        )}
       </Link>
     </li>
   );
@@ -145,13 +138,6 @@ function SidebarContent({
         </span>
       </div>
       <ul className="px-3 space-y-1 flex-1">
-        <NavItem
-          href="/dashboard/templates"
-          label="Templates"
-          pathname={pathname}
-          comingSoon
-          onNavigate={onNavigate}
-        />
         <NavItem
           href="/dashboard/settings"
           label="Settings"

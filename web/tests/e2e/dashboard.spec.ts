@@ -13,14 +13,12 @@ test.describe('Sidebar navigation', () => {
   for (const { link, url, heading } of [
     { link: 'Notes', url: '/dashboard/notes', heading: 'Notes' },
     { link: 'Patients', url: '/dashboard/patients', heading: 'Patients' },
-    { link: 'Templates', url: '/dashboard/templates', heading: 'Templates' },
     { link: 'Settings', url: '/dashboard/settings', heading: 'Account Settings' },
     { link: 'New Note', url: '/dashboard/notes/new', heading: 'New Note' },
   ]) {
     test(`${link} link opens ${url}`, async ({ page }) => {
       await page.goto('/dashboard');
       const nav = page.getByRole('navigation', { name: 'Main navigation' });
-      // Not exact: Templates carries a "Soon" badge inside its link
       await nav.getByRole('link', { name: link }).click();
 
       await expect(page).toHaveURL(url);
