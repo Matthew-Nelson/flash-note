@@ -467,6 +467,50 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
       expect(await stored()).toEqual({ id: newSub, status: expected });
     });
 
+    // The events do not store the new subscription, so the checkout has to notice them.
+    it.each([1, 2])('replaces a stored subscription that is deleted during read %i of a checkout that would keep it', async (read) => {
+      await store(oldSub, 'active');
+      stripe.statuses.set(oldSub, 'active');
+      const held = holdRead(read);
+      const first = checkoutCompleted(newSub);
+      await held.reached;
+      stripe.statuses.set(oldSub, 'canceled');
+      await deleted(oldSub);
+      held.release();
+      await first;
+
+      expect(await stored()).toEqual({ id: newSub, status: 'active' });
+    });
+
+    it.each([1, 2])('replaces a past-due subscription when the new one is paid during read %i of its checkout', async (read) => {
+      await store(oldSub, 'past_due');
+      stripe.statuses.set(oldSub, 'past_due');
+      stripe.statuses.set(newSub, 'incomplete');
+      const held = holdRead(read);
+      const first = checkoutCompleted(newSub);
+      await held.reached;
+      stripe.statuses.set(newSub, 'active');
+      await updated(newSub, 'active');
+      await invoice('invoice.paid', newSub);
+      held.release();
+      await first;
+
+      expect(await stored()).toEqual({ id: newSub, status: 'active' });
+    });
+
+    it('keeps the stored subscription when the user only signs in during the checkout', async () => {
+      await store(oldSub, 'active');
+      stripe.statuses.set(oldSub, 'active');
+      let reads = 0;
+      stripe.afterRead = async () => {
+        reads += 1;
+        if (reads === 1) await signIn();
+      };
+      await checkoutCompleted(newSub);
+      expect(await stored()).toEqual({ id: oldSub, status: 'active' });
+      expect(reads).toBe(4);
+    });
+
     it('stores a new checkout while late events for the canceled subscription arrive', async () => {
       await store(oldSub, 'canceled');
       const held = holdStep('write');

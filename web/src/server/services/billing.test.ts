@@ -1015,6 +1015,23 @@ describe('BillingService', () => {
       );
     });
 
+    it('decides again, and reports one duplicate, when the row changed before a checkout kept the stored subscription', async () => {
+      mockStripeWebhooksConstructEvent.mockReturnValue(makeEvent('checkout.session.completed', checkoutSession));
+      mockFindSubscription
+        .mockResolvedValueOnce(makeStored({ subscriptionId: 'sub-stored', version: 'v1' }))
+        .mockResolvedValue(makeStored({ subscriptionId: 'sub-stored', version: 'v2' }));
+      mockStripeSubscriptionsRetrieve.mockImplementation((id: string) => Promise.resolve(makeSubscription({ id })));
+
+      await billingService.handleWebhook(Buffer.from('{}'), 'sig');
+
+      expect(mockStripeSubscriptionsRetrieve).toHaveBeenCalledTimes(4);
+      expect(mockUpdateUserSubscription).not.toHaveBeenCalled();
+      expect(mockLogger.error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ errorType: 'duplicate_subscription', keptSubscriptionId: 'sub-stored' }),
+        expect.any(String)
+      );
+    });
+
     it('reads the row and Stripe again when the row changed before the write', async () => {
       mockStripeWebhooksConstructEvent.mockReturnValue(makeEvent('customer.subscription.updated', makeSubscription()));
       mockFindSubscription
@@ -1253,7 +1270,7 @@ describe('BillingService', () => {
         })
       );
       expect(mockLogger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ source: 'billing_webhook', errorType: 'missing_user_metadata' }),
+        expect.objectContaining({ source: 'billing_webhook', errorType: 'missing_user_metadata', subscriptionId: 'sub-orphan' }),
         expect.any(String)
       );
     });

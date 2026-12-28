@@ -383,8 +383,7 @@ class BillingService {
       return;
     }
 
-    // Same approach as storeStatus. Where nothing is stored below, the version stays the
-    // same: whatever changed in Stripe since an older attempt has its own event for that.
+    // Same approach as storeStatus: act only on a row that has not changed since it was read.
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const stored = await findSubscription(userId);
       if (!stored) {
@@ -406,6 +405,7 @@ class BillingService {
         continue;
       }
 
+      // Final whatever the row says, so there is no need to check the version.
       if (status === 'canceled') {
         this.logIgnoredEvent('checkout.session.completed', userId, subscriptionId);
         return;
@@ -419,19 +419,27 @@ class BillingService {
         replace = !isDuplicate || (status === 'active' && storedStatus !== 'active');
       }
 
-      const applied = replace && await withBillingTransaction(async (client) => {
-        const updated = await updateUserSubscription(client, userId, stored.version, customerId, subscriptionId, status);
-        if (updated) {
-          await auditService.logWithClient(client, {
-            userId,
-            action: AuditAction.SUBSCRIPTION_CREATED,
-            status: 'SUCCESS',
-            metadata: { subscriptionId, customerId },
-          });
-        }
-        return updated;
-      });
-      if (replace && !applied) continue;
+      let settled: boolean;
+      if (replace) {
+        settled = await withBillingTransaction(async (client) => {
+          const updated = await updateUserSubscription(client, userId, stored.version, customerId, subscriptionId, status);
+          if (updated) {
+            await auditService.logWithClient(client, {
+              userId,
+              action: AuditAction.SUBSCRIPTION_CREATED,
+              status: 'SUCCESS',
+              metadata: { subscriptionId, customerId },
+            });
+          }
+          return updated;
+        });
+      } else {
+        // Events for the new subscription are ignored while it is not stored, so nothing
+        // would correct this decision later. Decide again if one arrived meanwhile.
+        const current = await findSubscription(userId);
+        settled = current?.version === stored.version;
+      }
+      if (!settled) continue;
 
       if (isDuplicate) {
         logger.error({ source: 'billing_webhook', errorType: 'duplicate_subscription', userId, subscriptionId, storedSubscriptionId: stored.subscriptionId, keptSubscriptionId: replace ? subscriptionId : stored.subscriptionId, sessionId: session.id }, 'Customer has two subscriptions that have not ended');
@@ -613,7 +621,7 @@ class BillingService {
     eventType: string,
     context: Record<string, unknown>
   ): void {
-    logger.error({ source: 'billing_webhook', errorType: 'missing_user_metadata', eventType, eventId: context['eventId'] }, 'Webhook missing or invalid userId in metadata');
+    logger.error({ source: 'billing_webhook', errorType: 'missing_user_metadata', eventType, ...context }, 'Webhook missing or invalid userId in metadata');
 
     // Fire-and-forget — auditService.log swallows errors internally (never rejects).
     void auditService.log({
