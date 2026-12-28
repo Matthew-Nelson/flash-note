@@ -141,7 +141,7 @@ If the audit row for a password reset or an email verification cannot be written
 - **Failed logins.** Each one has a single `LOGIN_FAILED` row. `metadata.reason` is `account_locked` for any attempt during a lock, whether or not the password was right. The attempt that starts a lock has no reason, and an `ACCOUNT_LOCKED` row goes with it.
 - **Verification emails.** `EMAIL_VERIFICATION_SENT` (signup) and `EMAIL_VERIFICATION_RESENT` (resend) are `SUCCESS` or `FAILURE` and never hold the address.
 - **Refused invite codes.** A signup refused because of its code has one `INVITE_CODE_VALIDATION_FAILED` row with a reason and the invite's ID when the code exists, never the submitted code. A signup that sends no code, or that is refused because the clinic has no free seat, has no such row. The signup rate limit is checked first, so it also bounds these rows.
-- **Records that are not available.** Opening a patient or note page for a record that does not exist, is archived, or is not available to the user writes `ACCESS_DENIED` with the requested ID. A malformed ID writes nothing. Pages have no rate limit, so the `api` limiter bounds these rows at 100 per minute for each user; past that the page still answers, without another row.
+- **Records that are not available.** Opening a patient or note page for a record that does not exist, is archived, or is not available to the user writes `ACCESS_DENIED` with the requested ID. A malformed ID writes nothing. Pages have no rate limit, so the `api` limiter bounds these rows at 100 per minute for each user; past that the page still answers, without another row. If the limit cannot be checked, the row is still written.
 
 ---
 

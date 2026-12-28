@@ -14,7 +14,8 @@ type UnavailableRecord =
  *
  * Pages have no rate limit and audit rows are kept for good, so the limit here is on the
  * row only: past it the page still answers, without another row. If the limit cannot be
- * checked the row is written, as the `api` limiter allows requests during an outage.
+ * checked the row is written: an outage must not stop access failures being recorded.
+ * Not moved to `after()`: Cloud Run can throttle the CPU after a response and lose the row.
  */
 export async function auditRecordUnavailable(userId: string, metadata: UnavailableRecord): Promise<void> {
   const rate = await checkRateLimit(apiRateLimit, `record-unavailable:${userId}`).catch(() => null);
