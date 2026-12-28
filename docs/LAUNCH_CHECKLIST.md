@@ -109,6 +109,7 @@ Records:
 - [ ] Avoid deploying while a tester is working. An open tab keeps the old version, a submit from it may fail, and refreshing loses unsaved shorthand.
 - [x] `pnpm check:ai` sends the app's real prompt to Vertex AI (see the operator reference). The mocked tests did not catch #143.
 - [x] A sending domain is verified in Resend, and mail reaches an address outside the Resend account (2026-12-26).
+- [ ] A test message from an outside account to each of `support@flashnote.co`, `privacy@flashnote.co`, and `legal@flashnote.co` arrives, and a reply shows a `flashnote.co` address.
 - [x] Redeeming an invite emails the operator (2026-12-26). Deploys fail without the `PILOT_ALERT_EMAIL` secret in the GitHub `pilot` environment.
 - [x] The operator CLI exits with an error when an ID or email matches nothing.
 - [x] Google Cloud budgets exist for the pilot project: $2 total, $1 for Cloud Run, and $1 for Vertex AI, with alerts at 50%, 80%, and 100% (2026-12-26). They send alerts and do not stop spending; the generation limits and the operator `pause` do that.

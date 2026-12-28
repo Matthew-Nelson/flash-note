@@ -1,0 +1,112 @@
+# Architecture
+
+How FlashNote is built, and why. The rules for changing it are in [CLAUDE.md](../CLAUDE.md).
+
+## Decisions
+
+- **One app.** A single Next.js app with an integrated server, because there is one web client and no plan to offer an API. Offering note generation to other platforms would mean extracting an API server, and would reopen this decision.
+- **Google Cloud for real patient data.** Cloud Run, Cloud SQL, and Vertex AI are covered by one BAA. Cloud Run was chosen over Vercel because it runs the app as a long-lived container, so a normal `pg.Pool` works. The original comparison is in the [Next.js migration plan](https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/archive/planning/NEXTJS_MIGRATION_PLAN.md) (historical).
+- **The pilot differs.** It uses fictional cases only, and runs on Cloud Run and Vertex AI with [Neon](./ROADMAP.md#private-evaluation) as the database, Upstash for rate limits, Resend for email, and a Cloudflare Worker (`edge/`) in front.
+- **Opaque session tokens, not JWTs.** Every request already reads the database to check for revoked sessions and ended access, so a JWT would save nothing. The token is a random UUID, and the database stores only its SHA-256 hash.
+- **A data access layer (DAL).** All SQL is in `web/src/server/dal/`, so there is one place to audit for who can read what.
+- **Gemini through Vertex AI.** Chosen for cost. The model defaults to `gemini-3.5-flash-lite` (`web/src/server/db/config.ts`). Production accepts only a Vertex AI endpoint, which the BAA covers, or a stand-in model server on the same machine.
+- **Raw SQL, no ORM.** PostgreSQL through `pg`.
+- **Copy and paste into the EMR.** There is no direct EMR integration.
+- **Stored notes.** Patients, notes, and note versions are in PostgreSQL. Versions are immutable: triggers block `UPDATE` and `DELETE`. Notes and patients are archived, not deleted. PHI writes share a transaction with their audit rows.
+
+## Project structure
+
+```
+web/src/
+  app/                    # Next.js App Router: pages, layouts, error and loading boundaries
+    login/ signup/ forgot-password/ reset-password/
+    verify-email/ resend-verification/ check-email/   # Auth pages
+    confirm-fictional-only/                           # Pilot confirmation for existing accounts
+    pricing/ terms/ privacy/ baa/                     # Public pages
+    dashboard/            # Signed-in pages: notes, patients, templates, settings
+    api/
+      webhooks/stripe/    # Stripe webhook
+      health/             # Health check; reports whether the database answers
+      telemetry/          # Client error reports, sent on to the server logger
+      session-end/        # Clears the cookie of a session that has ended, then /login
+      cleanup/webhook-events/  # Deletes old webhook events; nothing calls it yet
+  actions/                # Server Actions: auth, billing, notes, patients, templates
+  components/             # React components: ui/ (primitives), auth/, notes/, patients/, layout
+  hooks/                  # use-phi-cleanup, use-draft-guard
+  lib/                    # Shared by client and server: Zod schemas, types, utilities, telemetry
+  server/                 # Server-only
+    dal/                  # All SQL, access scoping, row transforms
+    services/             # Business logic: auth, billing, notes, patients, email, audit, llm/
+    db/                   # Connection pool, transactions, env schema, migrations
+    lib/                  # Logger, session, action guard, rate limits, request context
+    prompts/              # LLM prompts
+  test/                   # Test setup, helpers, factories, integration tests
+  proxy.ts                # CSP nonce and optimistic redirects
+  instrumentation*.ts     # Server onRequestError logging; client error capture
+web/tests/e2e/            # Playwright suite
+web/design-system/        # Design tokens and component classes
+web/scripts/              # Pilot operator CLI, model check, icon generation
+edge/                     # Cloudflare Worker that serves the pilot at pilot.flashnote.co
+site/                     # Static page for flashnote.co, deployed separately from web/
+```
+
+## Database
+
+Migrations are in `web/src/server/db/migrations/` and run in filename order. `migrate.ts` records them in a `migrations` table.
+
+Accounts, auth, and billing:
+
+- `users`: accounts, subscription, organization, email verification, lockout state
+- `sessions`: hashed tokens and expiry, with the IP address and user agent at sign-in
+- `email_tokens`: hashed email verification and password reset tokens, with expiry
+- `audit_logs`: immutable through triggers. See [audit logging](./compliance/AUDIT_LOGGING_REQUIREMENTS.md)
+- `usage`: monthly note and token counts per user
+- `organizations`, `organization_members`: clinics with seat limits. Members leave by soft delete
+- `invite_codes`: personal or clinic invitations, with expiry
+- `legal_acceptances`: consent per document version, including the pilot's fictional-patients confirmation
+- `processed_webhook_events`: makes Stripe webhooks idempotent
+
+Fictional-data pilot (`PILOT_MODE`):
+
+- `pilot_access`: one grant per pilot invite, bound to an email, with the tester's role, end date, and disable flag
+- `pilot_generation_control`: a single row with the current allowance cycle and the operator pause
+- `pilot_generation_attempts`: one row per reserved model attempt, counted against the per-user and shared limits
+
+PHI and notes:
+
+- `patients`: patient records and persistent clinical context (PHI)
+- `clinical_notes`: SOAP content, the original quick notes, and the context given to the AI (PHI)
+- `note_versions`: append-only history of each section (PHI)
+- `note_generations`: one salted fingerprint per generated draft, with the model and app version, and no note text. A save that claims a draft is refused unless its AI text matches
+- `note_templates`, `note_template_sections`: the built-in SOAP template is seeded with fixed IDs that are not RFC 9562 UUIDs
+- `user_style_preferences`: each user's style per section
+
+Queries on patients, notes, and versions take a `userId` or a `QueryScope` (`web/src/server/dal/scope.ts`). A scope can be a user or an organization, but every page and action passes a user scope today, so clinic members do not see each other's records.
+
+## Requests
+
+### Proxy
+
+`web/src/proxy.ts` runs before pages, on the Node.js runtime. It does not query the database, so that it stays fast. It:
+
+- sets the `Content-Security-Policy` header, with a new nonce for each request
+- redirects `/dashboard/*` to `/login` when there is no session cookie
+- redirects `/login` and `/signup` to `/dashboard` when there is one, except for a submitted form. `/login` with a known session-end `?reason=` goes to `/api/session-end` instead, which looks the session up and clears the cookie only if it has ended
+- drops `?q=` from old patient and note list links, because search terms are PHI
+
+Every other page passes through. The matcher skips `/api/*`, so Route Handlers get no CSP header from it.
+
+### Client IP
+
+Rate limits and audit rows need the visitor's real IP. Cloud Run appends the address it saw to `x-forwarded-for` but keeps whatever the caller sent, so only entries counted from the right can be trusted. `getRequestContext` skips `TRUSTED_PROXY_COUNT` entries from the right (default `1`). The right value depends on the path:
+
+- `0` for the pilot's direct `run.app` address, and for local development
+- a load balancer in front adds hops. Check the value against a live request, because one that is too high lets callers choose their own IP
+
+Visitors to `pilot.flashnote.co` arrive through the Worker, which sends their address in `x-edge-client-ip`. It is used only when the request also carries a secret listed in `EDGE_SECRETS` (`web/src/server/lib/edge-client-ip.ts`).
+
+## Logging and errors
+
+- **Server:** Pino (`web/src/server/lib/logger.ts`). Production output follows the Cloud Logging format, so `error` entries can group in Cloud Error Reporting. Development uses `pino-pretty`.
+- **Browser:** `web/src/lib/telemetry.ts` posts uncaught errors, error boundary reports, and failed action calls to `/api/telemetry`, which logs them through Pino.
+- **Next.js:** `onRequestError` in `web/src/instrumentation.ts` logs unhandled errors from pages and actions, without the query string.

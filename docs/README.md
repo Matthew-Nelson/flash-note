@@ -1,9 +1,10 @@
 # FlashNote Documentation
 
-Engineering rules, architecture decisions, and conventions live in [CLAUDE.md](../CLAUDE.md). The files here cover what CLAUDE.md doesn't.
+Engineering rules and conventions live in [CLAUDE.md](../CLAUDE.md). The files here cover the rest.
 
 | Document | What it's for |
 |---|---|
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | How the app is built and why: decisions, project structure, database tables, proxy, client IP, logging. |
 | [ROADMAP.md](./ROADMAP.md) | Product direction and pilot priorities. |
 | [GitHub Issues](https://github.com/Matthew-Nelson/flash-note/issues) | Actionable work and task status. |
 | [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) | Gates for broader release, payments, and real patient data. |
@@ -21,3 +22,4 @@ Engineering rules, architecture decisions, and conventions live in [CLAUDE.md](.
 2. **Delete, don't archive.** When a plan ships or a doc goes stale, delete it. Git history is the archive; link to an old version with a commit permalink if needed.
 3. **Every claim must be checkable.** Cite a file path or a command, and don't put numbers in a doc that you haven't measured.
 4. **Prefer editing an existing doc to adding a new one.** A new planning doc is fine while work is in progress. Delete it when the work ships.
+5. **Leave out** what is obvious from the code, temporary debugging notes, anything another doc already says, and features nobody has discussed. The repository is public, so also leave out business, financial, and personal planning.
