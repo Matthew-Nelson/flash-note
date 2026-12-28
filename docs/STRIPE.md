@@ -85,8 +85,9 @@ The row is written in the transaction that stores the status, and `metadata` hol
 A paid renewal gets no `SUBSCRIPTION_RENEWED` row when the event does not apply:
 
 - The subscription is already stored as `canceled`. `WEBHOOK_PROCESSING_FAILED` with the invoice ID is written instead.
-- The user has a different subscription stored, for example a duplicate one. Only a `subscription_event_ignored` warning is logged.
+- The user has a different subscription stored, for example a duplicate one, or none. Only a `subscription_event_ignored` warning is logged.
 - The user does not exist. `WEBHOOK_PROCESSING_FAILED` is written if the database accepts it.
+- The subscription's `metadata.userId` is missing or malformed. An error is logged and `WEBHOOK_PROCESSING_FAILED` is written without a user.
 
 ### Repeated deliveries
 
