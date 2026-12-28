@@ -485,7 +485,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('PHI data access with PostgreSQL
       ]);
       expect(history.map((v) => [v.noteId, v.createdBy])).toEqual(history.map(() => [saved.id, owner.userId]));
       expect(await versions.findVersionsByNoteId(userScope(owner.userId), untouched.id))
-        .toMatchObject([{ version: 2 }, { version: 1 }]);
+        .toMatchObject([{ version: 2 }, { version: 1, source: 'manual' }]);
 
       const texts = await withTransaction((client) => versions.findVersionTexts(client, owner.userId, saved.id));
       expect(texts.filter((t) => t.sectionId === SUBJECTIVE_ID).map((t) => [t.content, t.fromReview])).toEqual([
