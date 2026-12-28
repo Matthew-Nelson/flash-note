@@ -23,7 +23,8 @@ const editing: NoteStage = {
 const generating: NoteStage = { name: 'generating' };
 const reviewing: NoteStage = { name: 'reviewing', note, saveError: null, confirmDiscard: false };
 const confirming: NoteStage = { ...reviewing, confirmDiscard: true };
-const saving: NoteStage = { name: 'saving', note };
+const saving: NoteStage = { name: 'saving', note, stored: false };
+const stored: NoteStage = { name: 'saving', note, stored: true };
 
 const events: NoteStageEvent[] = [
   { type: 'inputRejected', fieldErrors: {} },
@@ -36,6 +37,7 @@ const events: NoteStageEvent[] = [
   { type: 'discarded' },
   { type: 'saveStarted' },
   { type: 'saveFailed', error: 'internal_error' },
+  { type: 'saveConfirmed' },
 ];
 
 describe('noteStageReducer', () => {
@@ -90,6 +92,14 @@ describe('noteStageReducer', () => {
     });
   });
 
+  it('marks the note as stored when the save is confirmed', () => {
+    expect(noteStageReducer(saving, { type: 'saveConfirmed' })).toEqual(stored);
+  });
+
+  it.each(events)('ignores $type once the note is stored', (event) => {
+    expect(noteStageReducer(stored, event)).toBe(stored);
+  });
+
   describe('field errors', () => {
     it('clears one field and keeps the alert while another field is still wrong', () => {
       expect(noteStageReducer(editing, { type: 'fieldEdited', field: 'duration' })).toEqual({
@@ -116,7 +126,7 @@ describe('noteStageReducer', () => {
     });
   });
 
-  it.each([editing, generating, confirming, saving])('clears everything from $name', (stage) => {
+  it.each([editing, generating, confirming, saving, stored])('clears everything from $name', (stage) => {
     expect(noteStageReducer(stage, { type: 'cleared' })).toEqual(INITIAL_NOTE_STAGE);
   });
 
@@ -127,7 +137,7 @@ describe('noteStageReducer', () => {
       editing: ['inputRejected', 'fieldEdited', 'generateStarted'],
       generating: ['generated', 'generateFailed'],
       reviewing: ['discardRequested', 'discardCancelled', 'discarded', 'saveStarted'],
-      saving: ['saveFailed'],
+      saving: ['saveFailed', 'saveConfirmed'],
     };
     const ignored = [editing, generating, confirming, saving].flatMap((stage) =>
       events

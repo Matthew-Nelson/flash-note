@@ -81,10 +81,16 @@ async function searchPatients(query: string, signal: AbortSignal) {
 // Before hydration a native date edit can be overwritten by the client default.
 const subscribeToHydration = () => () => {};
 
-export function NoteGenerationForm({
+export function NoteGenerationForm(props: NoteGenerationFormProps) {
+  const [formKey, setFormKey] = useState(0);
+  return <NoteDraftForm key={formKey} {...props} onStored={() => setFormKey((key) => key + 1)} />;
+}
+
+function NoteDraftForm({
   selectedPatient: initialPatient,
   initialPatientId = null,
-}: NoteGenerationFormProps = {}) {
+  onStored,
+}: NoteGenerationFormProps & { onStored: () => void }) {
   const [selectedPatient, setSelectedPatient] = useState(initialPatient);
   const pilotMode = usePilotMode();
   const [picker, setPicker] = useState<'search' | 'create' | 'loading' | null>(null);
@@ -121,7 +127,8 @@ export function NoteGenerationForm({
     if (saveErrorCode || errorCode) errorRef.current?.focus();
   }, [saveErrorCode, errorCode]);
 
-  const hasDraft = !!(quickNotes.trim() || patientContext.trim() || draft || picker === 'create');
+  const isStored = stage.name === 'saving' && stage.stored;
+  const hasDraft = !isStored && !!(quickNotes.trim() || patientContext.trim() || draft || picker === 'create');
 
   useDraftGuard(hasDraft);
 
@@ -266,7 +273,11 @@ export function NoteGenerationForm({
       const result = await saveNoteAction(formData).catch(toRequestFailure('save_unconfirmed'));
       if (generation !== generationRef.current) return;
       if (result.success) {
+        dispatch({ type: 'saveConfirmed' });
         router.push(`/dashboard/notes/${result.data.id}`);
+        // Joins the navigation's transition, so an empty form shows only if
+        // another navigation replaced the one opening the note.
+        startSaving(onStored);
       } else {
         dispatch({ type: 'saveFailed', error: result.error });
       }

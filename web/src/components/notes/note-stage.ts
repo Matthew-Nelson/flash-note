@@ -6,7 +6,7 @@ export type NoteStage =
   | { name: 'editing'; error: string | null; fieldErrors: FieldErrors | null }
   | { name: 'generating' }
   | { name: 'reviewing'; note: GenerateNoteResponse; saveError: string | null; confirmDiscard: boolean }
-  | { name: 'saving'; note: GenerateNoteResponse };
+  | { name: 'saving'; note: GenerateNoteResponse; stored: boolean };
 
 export type NoteStageEvent =
   | { type: 'inputRejected'; fieldErrors: FieldErrors }
@@ -19,6 +19,7 @@ export type NoteStageEvent =
   | { type: 'discarded' }
   | { type: 'saveStarted' }
   | { type: 'saveFailed'; error: string }
+  | { type: 'saveConfirmed' }
   | { type: 'cleared' };
 
 export const INITIAL_NOTE_STAGE: NoteStage = { name: 'editing', error: null, fieldErrors: null };
@@ -29,8 +30,9 @@ export const INITIAL_NOTE_STAGE: NoteStage = { name: 'editing', error: null, fie
  * tell two requests of the same kind apart; the form checks that before it
  * dispatches.
  *
- * There is no event for a successful save: the form stays in `saving` until
- * navigation unmounts it, so the same draft can't be saved twice.
+ * A stored note stays in `saving`, which has no way back to review, so it can't
+ * be saved twice. Opening the note usually unmounts the form; if another
+ * navigation replaces that one, a new form takes its place.
  */
 export function noteStageReducer(stage: NoteStage, event: NoteStageEvent): NoteStage {
   if (event.type === 'cleared') return INITIAL_NOTE_STAGE;
@@ -65,14 +67,20 @@ export function noteStageReducer(stage: NoteStage, event: NoteStageEvent): NoteS
         case 'discarded':
           return INITIAL_NOTE_STAGE;
         case 'saveStarted':
-          return { name: 'saving', note: stage.note };
+          return { name: 'saving', note: stage.note, stored: false };
         default:
           return stage;
       }
     case 'saving':
-      return event.type === 'saveFailed'
-        ? { name: 'reviewing', note: stage.note, saveError: event.error, confirmDiscard: false }
-        : stage;
+      if (stage.stored) return stage;
+      switch (event.type) {
+        case 'saveFailed':
+          return { name: 'reviewing', note: stage.note, saveError: event.error, confirmDiscard: false };
+        case 'saveConfirmed':
+          return { ...stage, stored: true };
+        default:
+          return stage;
+      }
   }
 }
 
