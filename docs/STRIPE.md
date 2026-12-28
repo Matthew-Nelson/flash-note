@@ -25,15 +25,29 @@ Reference documentation for the Stripe payment integration — architecture, das
 
 ### What each webhook does
 
-The handlers are in `web/src/server/services/billing.ts`. Stripe can deliver events late, out of order, or at the same time, so a handler that stores a status reads the current one from Stripe instead of trusting the event. After the write it reads Stripe again (`verifyStored`). If the status changed in between, it stores the new one and checks again, up to three times, and then fails the webhook so that Stripe sends it again. `handleSubscriptionDelete` reads nothing, because `canceled` is final.
+The handlers are in `web/src/server/services/billing.ts`. Stripe can deliver events late, out of order, or at the same time, so a handler that stores a status reads the current one from Stripe instead of trusting the event. `handleSubscriptionDelete` reads nothing, because `canceled` is final.
 
-| Handler | Stripe reads when nothing changes in between | Most reads |
+Two handlers for one customer can overlap, so an older answer from Stripe could replace a newer one. To prevent that, each handler:
+
+1. Reads the user's subscription and `updated_at`, which serves as the version of the row (`findSubscription` in `web/src/server/dal/users.ts`).
+2. Reads Stripe.
+3. Stores the status only if the row still has that version. The write always changes the version, even if the status stays the same.
+4. If the row has changed, starts again. After three rounds it fails the webhook, so that Stripe sends it again.
+
+An event for a subscription that the user does not have changes only the version (`changeVersionUnlessStored`). Without that, a checkout that read Stripe just before the event could still store the older status. Any other update of the user, such as a sign-in, also changes the version and costs one more round.
+
+Two cases leave the version alone. An event for a stored subscription that is `canceled` has nothing newer to protect. A checkout that stores nothing relies on the events for whatever changed in Stripe, which change the version themselves.
+
+This works only if every update of `users` that changes the subscription also sets `updated_at` to a new value. `updated_at` is compared as text converted by PostgreSQL, because a JavaScript `Date` drops the microseconds.
+
+| Handler | Stripe reads in one round | Most reads |
 |---|---|---|
-| `handleCheckoutComplete` | 2. 3 if it replaces a subscription that is not stored as `canceled`. 1 if the new subscription has already ended | 9 |
-| `handleSubscriptionUpdate`, `handleInvoicePaid`, `handleInvoicePaymentFailed` | 2, or 1 if the event does not apply or the stored status is `canceled` | 4 |
+| `handleCheckoutComplete` | 1. 2 if the user has another subscription that is not stored as `canceled`. 0 if this one is already stored as `canceled` | 6 |
+| `handleSubscriptionUpdate` | 1. 0 if the event does not apply | 3 |
+| `handleInvoicePaid`, `handleInvoicePaymentFailed` | 2: one for the user ID and, after reading the row, one for the status. 1 if the event does not apply | 4 |
 | `handleSubscriptionDelete` | 0 | 0 |
 
-No database connection is held during a Stripe request, so slow answers cannot use up the connection pool. A request times out after 10 seconds without any network activity, so one that sends data slowly can take longer. At 10 seconds each, the most reads take about 90 seconds for a checkout and 40 seconds for the other events, plus any wait for the database. Webhook requests set `maxNetworkRetries` to 0, but the SDK still retries once if the connection is closed. If a request fails, the webhook fails and Stripe sends it again.
+No database connection is held during a Stripe request, so slow answers cannot use up the connection pool. A request times out after 10 seconds without any network activity, so one that sends data slowly can take longer. At 10 seconds each, the most reads take about 60 seconds for a checkout, 30 seconds for `customer.subscription.updated`, and 40 seconds for the invoice events, plus any wait for the database. Webhook requests set `maxNetworkRetries` to 0, but the SDK still retries once if the connection is closed. If a request fails, the webhook fails and Stripe sends it again.
 
 `toStoredStatus` maps the status:
 
@@ -49,24 +63,24 @@ No database connection is held during a Stripe request, so slow answers cannot u
 | `checkout.session.completed` | `handleCheckoutComplete` | Stores the customer ID, subscription ID, and status, and writes `SUBSCRIPTION_CREATED`. Ignored if the subscription has already ended. If the user has a different subscription that has not ended in Stripe, `duplicate_subscription` is logged as an error, so an operator can cancel or refund one. The new one replaces it only if the new one gives access and the stored one does not. A stored subscription that Stripe does not know counts as ended. If the user does not exist, it logs `checkout_not_applied` as an error |
 | `customer.subscription.updated` | `handleSubscriptionUpdate` | Stores the status |
 | `customer.subscription.deleted` | `handleSubscriptionDelete` | Stores `canceled` and keeps the subscription ID |
-| `invoice.paid` | `handleInvoicePaid` | Stores the status. If it is already `active`, only checks it against Stripe. Writes `SUBSCRIPTION_RENEWED` when a renewal invoice makes it `active`. For a canceled subscription it changes nothing and writes `WEBHOOK_PROCESSING_FAILED` |
+| `invoice.paid` | `handleInvoicePaid` | Stores the status. Writes `SUBSCRIPTION_RENEWED` when a renewal invoice makes it `active`. For a canceled subscription it changes nothing and writes `WEBHOOK_PROCESSING_FAILED` |
 | `invoice.payment_failed` | `handleInvoicePaymentFailed` | Stores the status and always writes `PAYMENT_FAILED`. It does not send an email |
 
-Whichever event first stores `canceled` writes `SUBSCRIPTION_CANCELLED`, in the same transaction. It is not written for an old subscription that ended in Stripe if a checkout replaces it before its delete event is handled: the late event no longer matches the stored ID and is only logged as ignored. A status corrected after the second read writes no other audit row, except `SUBSCRIPTION_RENEWED` as described above.
+Whichever event first stores `canceled` writes `SUBSCRIPTION_CANCELLED`, in the same transaction. It is not written for an old subscription that ended in Stripe if a checkout replaces it before its delete event is handled: the late event no longer matches the stored ID and is only logged as ignored.
 
-Only `checkout.session.completed` can change which subscription a user has. The other events apply only to the stored subscription ID and never move it out of `canceled` (`updateSubscriptionStatus` in `web/src/server/dal/users.ts`). Events that do not apply are logged as `subscription_event_ignored` warnings; a few are normal for a new subscription, whose other events can arrive before checkout completes.
+Only `checkout.session.completed` can change which subscription a user has. The other events apply only to the stored subscription ID and never move it out of `canceled` (`storeStatus`). Events that do not apply are logged as `subscription_event_ignored` warnings; a few are normal for a new subscription, whose other events can arrive before checkout completes.
 
 ### Repeated deliveries
 
 `handleWebhook` skips an event that is already in `processed_webhook_events`, without reading Stripe. Otherwise it runs the handler and then records the event. If the lookup, the handler, or the recording fails, it logs `webhook_handler_failed` and Stripe gets a 500 and sends the event again. If only the recording failed, the retry repeats work that was done, which is safe. It also gives audit rows that are written outside a transaction a second chance, because their own failures are only logged.
 
-A handler can therefore run more than once for one event: after a failure, after the process stopped, or while another attempt is still running. The status stays right because each run reads it from Stripe and checks it again after writing, and `canceled` is final. Audit rows can repeat:
+A handler can therefore run more than once for one event: after a failure, after the process stopped, or while another attempt is still running. The status stays right because a run can store only an answer that it read from Stripe after the last change to the row. An old attempt that continues after its retry finds that the row has changed and asks Stripe again. Audit rows can repeat:
 
 | Audit row | Can it repeat for one event? |
 |---|---|
-| `SUBSCRIPTION_CANCELLED` | No. It is written in the transaction that first stores `canceled` |
+| `SUBSCRIPTION_CANCELLED` | No. It is written in the transaction that changes the status to `canceled`, which is final |
 | `SUBSCRIPTION_CREATED` | Not while the subscription stays stored, because it is written in the transaction that stores it. It repeats if another checkout replaced the subscription and the retry then puts it back |
-| `SUBSCRIPTION_RENEWED` | Only if two attempts store `active` at the same time, or if the status leaves `active` and becomes `active` again, between two attempts or during one. The rows have the same `invoiceId` |
+| `SUBSCRIPTION_RENEWED` | Only if the status leaves `active` between two attempts and the later one makes it `active` again. Two attempts that overlap write one row. Repeated rows have the same `invoiceId` |
 | `PAYMENT_FAILED` | Yes, once for each run that reaches the end. The rows have the same `invoiceId` |
 | `WEBHOOK_PROCESSING_FAILED` | Yes, once for each run that finds the problem. A retry of `invoice.paid` can also write one if the subscription was canceled after an earlier attempt stored the payment |
 
@@ -176,9 +190,8 @@ Stripe → webhook endpoint → signature verification → event routing → dat
 ### Current Limitations
 
 1. **Retries rely on Stripe** - A failed or interrupted event is handled only if Stripe sends it again. Once Stripe stops retrying, someone has to resend it from the Stripe Dashboard
-2. **An old attempt can finish after its retry** - An attempt can store a status it read before the retry stored the current one. If it then stops or fails before it has checked that status and stored any correction, the older status stays until another event for that subscription arrives. That can leave a paying customer without access, or give access to one who no longer pays. Resending the same event does not help, because it is already recorded
-3. **No dead letter queue** - Failed events are logged but not queued for manual review
-4. **Single price per checkout** - UI would need update for quantity or multiple products
+2. **No dead letter queue** - Failed events are logged but not queued for manual review
+3. **Single price per checkout** - UI would need update for quantity or multiple products
 
 ### Future Considerations
 
