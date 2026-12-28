@@ -156,7 +156,7 @@ describe('DashboardError', () => {
     await user.click(screen.getByText('Return to sign in'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'We couldn’t confirm that you’re signed out. Try again.',
+      'We couldn’t confirm that you’re signed out. Refresh the page and try again.',
     );
     expect(window.location.href).toBe('');
     // Rule 4: PHI clearing must still happen even when logoutAction fails

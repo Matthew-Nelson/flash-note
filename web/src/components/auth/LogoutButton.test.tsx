@@ -127,7 +127,7 @@ describe('LogoutButton', () => {
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'We couldn’t confirm that you’re signed out. Try again.',
+      'We couldn’t confirm that you’re signed out. Refresh the page and try again.',
     );
     expect(clear).toHaveBeenCalledOnce();
 

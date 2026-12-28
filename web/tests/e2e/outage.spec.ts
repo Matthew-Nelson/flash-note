@@ -121,7 +121,7 @@ test('the error page stays and offers another try when the sign-out response is 
     return route.abort();
   });
   await page.getByRole('button', { name: 'Return to sign in' }).click();
-  await expect(page.getByText('We couldn’t confirm that you’re signed out. Try again.')).toBeVisible();
+  await expect(page.getByText('We couldn’t confirm that you’re signed out. Refresh the page and try again.')).toBeVisible();
   expect(await hasSessionCookie(context)).toBe(true);
 
   await page.getByRole('button', { name: 'Return to sign in' }).click();

@@ -200,7 +200,7 @@ for (const { name, lose } of [
 
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'sign' })).toHaveText(
-      'We couldn’t confirm that you’re signed out. Try again.',
+      'We couldn’t confirm that you’re signed out. Refresh the page and try again.',
     );
 
     await page.getByRole('button', { name: 'Sign out' }).click();
