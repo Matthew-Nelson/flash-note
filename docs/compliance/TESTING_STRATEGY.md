@@ -11,6 +11,7 @@ For security-test requirements, see [Rule 6 in CLAUDE.md](../../CLAUDE.md). This
 | Unit and component | Colocated `*.test.ts` / `*.test.tsx` under `web/src/` | Vitest, React Testing Library, jsdom | `pnpm test` |
 | Integration | `web/src/test/integration/` | Vitest | `pnpm test` (same include glob) |
 | End-to-end | `web/tests/e2e/` | Playwright (Chromium only) | `pnpm test:e2e` |
+| Production smoke | `web/tests/smoke/` | Playwright (Chromium only) | `pnpm test:smoke` |
 
 Vitest picks up `src/**/*.test.{ts,tsx}` (`web/vitest.config.ts`). `tests/e2e/**` is excluded from Vitest.
 
@@ -21,6 +22,7 @@ Vitest picks up `src/**/*.test.{ts,tsx}` (`web/vitest.config.ts`). `tests/e2e/**
 - `pnpm test:coverage`: `vitest --run --coverage`
 - `pnpm test:ci`: `vitest --run --coverage --reporter=verbose`
 - `pnpm test:e2e`: `pnpm exec playwright test` (also `:ui`, `:headed`, `:debug`, `:codegen` variants)
+- `pnpm test:smoke`: `playwright test --config playwright.smoke.config.ts`
 - `pnpm lint`: `eslint src`
 
 ### Unit and component tests
@@ -85,6 +87,26 @@ Details:
 
 `fullyParallel: true`; in CI (`process.env.CI`) 2 retries and 2 workers, `forbidOnly`; 60 s test timeout; trace on first retry; screenshot on failure; video on first retry.
 
+## Production Smoke Test (`web/tests/smoke/`)
+
+The e2e suite runs `next dev`. `web/playwright.smoke.config.ts` runs `next build` and `next start` with `NODE_ENV=production` instead, and one test signs in, generates a note, saves it and opens it from the notes list. It has no retries, and it fails on:
+
+- any content security policy violation the browser reports
+- any page served without an enforced policy
+- any uncaught page error
+
+The app has no test mode for this. Each production check is met by the environment the config sets:
+
+| Check | How the run meets it |
+|-------|----------------------|
+| `USE_MOCK_AI` is refused, and so is the direct Gemini API | The real Gemini provider calls a stand-in on `127.0.0.1` with a dummy key |
+| Upstash credentials are required, and sign-in is refused when Redis does not answer | The real Upstash client and limiters call the same stand-in, which counts with `src/test/fake-redis.ts` |
+| PostgreSQL needs TLS unless it is on the same machine | The database is on `localhost` |
+| The session cookie is `Secure` | Chromium accepts `Secure` cookies over HTTP on `localhost` |
+| Stripe and cleanup secrets are required | Dummy values. The test opens no page that uses them |
+
+`tests/smoke/stand-ins.ts` answers only those two calls and returns 404 for anything else. The run uses the e2e suite's port, database and safety checks (`E2E_PORT`, `E2E_DATABASE_URL`), and `E2E_PORT` + 1 for the stand-in. In production mode Next also loads a developer's local env file, so the config sets every key that could reach a real service. It builds into `.next`, replacing any build already there.
+
 ## Coverage
 
 Provider: v8. Measured scope: `src/lib/**`, `src/components/**`, `src/server/**`. Excluded: tests, `src/test/**`, `src/app/**` (covered by e2e instead), type-only files, `src/server/db/migrate.ts`, and barrel `index.ts` files (full list in `vitest.config.ts`).
@@ -104,7 +126,7 @@ Enforcement points:
 
 `CI Success` fails if `Web` did not succeed.
 
-`.github/workflows/e2e.yml` runs on pushes to `main`, every pull request, and `workflow_dispatch`. On a pull request its test job is skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, it uses a `postgres:15` service container, runs `pnpm test:db` against `flashnote_test`, then installs Chromium and runs Playwright against `flashnote_e2e`. Playwright report and test results are uploaded as artifacts (7-day retention).
+`.github/workflows/e2e.yml` runs on pushes to `main`, every pull request, and `workflow_dispatch`. On a pull request its test job is skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, it uses a `postgres:15` service container, runs `pnpm test:db` against `flashnote_test`, then installs Chromium and runs Playwright against `flashnote_e2e`, then the production smoke test. Playwright report and test results are uploaded as artifacts (7-day retention).
 
 ## Known Gaps
 
@@ -114,3 +136,4 @@ Enforcement points:
 - E2E clipboard coverage is one test (`notes.spec.ts`: copy, then sign out clears the clipboard). Other copy paths are not covered in e2e.
 - No e2e spec exercises rate-limit behavior or its user-facing message. Rate limiting is mocked in the integration test above.
 - E2E runs on Chromium only.
+- The production smoke test does not cover service-account sign-in to Vertex AI, a TLS connection to PostgreSQL, real Upstash or pilot mode. It runs `next start`, while the release container runs `web/server.js` from the standalone build.
