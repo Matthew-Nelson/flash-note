@@ -37,7 +37,7 @@ HIPAA's Security Rule mandates audit controls as part of the Technical Safeguard
 | Event Type | HIPAA Basis | FlashNote Status | Implementation |
 |------------|-------------|------------------|----------------|
 | Login/logout | § 164.312(b) | Implemented | `LOGIN`, `LOGOUT` |
-| Failed authentication | § 164.312(b) | Implemented | `LOGIN_FAILED` (`AUTH_FAILED` is reserved) |
+| Failed authentication | § 164.312(b) | Implemented | `LOGIN_FAILED`; `AUTH_RATE_LIMITED` when a rate limit is reached (`AUTH_FAILED` is reserved) |
 | Access to PHI | § 164.312(b) | Implemented | `NOTE_GENERATED`, `PATIENT_*`, `NOTE_*` (see PHI audit pattern below) |
 | Authorization failures | § 164.312(b) | Implemented | `ACCESS_DENIED` |
 | User/account changes | § 164.308(a)(4) | Implemented | `REGISTER`, `SUBSCRIPTION_*`, `LEGAL_CONSENT_ACCEPTED`, `USER_PREFERENCES_UPDATED` |
@@ -54,7 +54,7 @@ All audit actions are defined in the `AuditAction` enum in `web/src/server/types
 
 | Group | Actions |
 |-------|---------|
-| Authentication | `LOGIN`, `LOGIN_FAILED`, `LOGOUT`, `AUTH_FAILED` |
+| Authentication | `LOGIN`, `LOGIN_FAILED`, `LOGOUT`, `AUTH_RATE_LIMITED`, `AUTH_FAILED` |
 | Account / access | `REGISTER`, `ACCESS_DENIED`, `LEGAL_CONSENT_ACCEPTED`, `USER_PREFERENCES_UPDATED` |
 | Account lockout | `ACCOUNT_LOCKED`, `ACCOUNT_UNLOCKED`, `LOGIN_BLOCKED_LOCKED` |
 | Email verification | `EMAIL_VERIFICATION_SENT`, `EMAIL_VERIFICATION_SUCCESS`, `EMAIL_VERIFICATION_FAILED`, `EMAIL_VERIFICATION_RESENT` |
@@ -122,6 +122,7 @@ If the audit row for a password reset or an email verification cannot be written
 |---------|------------|
 | `LOGIN`, `LOGOUT` | `actions/auth.ts`: `loginAction`, `logoutAction` |
 | `LOGIN_FAILED` | `server/services/auth.ts`: `login` |
+| `AUTH_RATE_LIMITED` | `actions/auth.ts`: `rateLimitRefusal`, for every rate-limited sign-in, signup, email verification, password reset and invite code action |
 | `ACCOUNT_LOCKED` | `server/services/lockout.ts`: `recordFailedAttempt` |
 | `EMAIL_VERIFICATION_SENT` | `server/services/auth.ts`: `register`, after the signup email |
 | `EMAIL_VERIFICATION_RESENT`, `EMAIL_VERIFICATION_FAILED` | `actions/auth.ts`: `resendVerificationAction`, `verifyEmailAction` |
@@ -139,6 +140,9 @@ If the audit row for a password reset or an email verification cannot be written
 ### Event details
 
 - **Refused logins.** Each one has a single `LOGIN_FAILED` row. `metadata.reason` is `account_locked` for any attempt during a lock, whether or not the password was right. The attempt that starts a lock has no reason, and an `ACCOUNT_LOCKED` row goes with it.
+- **Rate-limited requests.** A request refused by an auth rate limit is never checked, so it writes no `LOGIN_FAILED` or similar row. `AUTH_RATE_LIMITED` is written instead, once per window for each limiter and IP network (one IPv4 address or one IPv6 /64). `metadata.limiter` names the limiter in `server/lib/rate-limit.ts`; sign-in has two, `login` and `login_ip`. The window is the limiter's own, and windows start at fixed clock times, so attempts that span two of them can write two rows.
+  - The row has the IP address and no email, user ID or user agent. It covers every later refusal in the window, so it does not say how many there were or which accounts were tried. Earlier `LOGIN_FAILED` rows hold the user ID when the account exists.
+  - A refusal because Redis could not be reached is not recorded here, since no limit was reached; it is logged at `error` level. If only the once-per-window check fails, the request is still refused and the row is skipped.
 - **Verification emails.** `EMAIL_VERIFICATION_SENT` (signup) and `EMAIL_VERIFICATION_RESENT` (resend) are `SUCCESS` or `FAILURE` and never hold the address.
 - **Refused invite codes.** A signup refused because of its code has one `INVITE_CODE_VALIDATION_FAILED` row with a reason and the invite's ID when the code exists, never the submitted code. A signup that sends no code, or that is refused because the clinic has no free seat, has no such row. The signup rate limit is checked first, so it also bounds these rows.
 - **Records that are not available.** Opening a patient or note page for a record that does not exist, is archived, or is not available to the user writes `ACCESS_DENIED` with the requested ID. A malformed ID writes nothing. Pages have no rate limit, so the `api` limiter bounds these rows at 100 per minute for each user; past that the page still answers, without another row. If the limit cannot be checked, the row is still written.
@@ -292,6 +296,7 @@ Core audit logging is implemented (`web/src/server/services/audit.ts`, tests in 
 | 1.3 | 2026-02-22 | Log integrity protection complete — database triggers implemented via migration 012 |
 | 1.4 | 2026-11-07 | Updated to current code: enum catalog now matches `AuditAction` (49 values) with a defined-but-not-emitted list; PHI audit write pattern (Rule 9); Cloud Logging sink noted as not configured; removed Express endpoint wording, deleted-doc references, test counts and the nonexistent `db:verify:audit` script; triggers now live in `001_initial_schema.sql` |
 | 1.5 | 2026-12-27 | Citations name functions instead of line numbers; every write path listed; unused values marked reserved; added `EMAIL_VERIFICATION_SENT`, refused invite codes at signup, `ACCESS_DENIED` on the patient and note pages, and the lock reason on wrong passwords |
+| 1.6 | 2026-12-27 | Added `AUTH_RATE_LIMITED` |
 
 ---
 
