@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { GeneratedNote } from './GeneratedNote';
 import type { GenerateNoteResponse } from '@/actions/notes';
@@ -1010,6 +1010,87 @@ describe('GeneratedNote', () => {
       expect(notes).toHaveLength(2);
       expect(notes[0]).toHaveTextContent('First.');
       expect(notes[1]).toHaveTextContent('Second.');
+    });
+  });
+
+  describe('suggestions that are not saved with the note', () => {
+    const NOT_SAVED = 'Not saved with the note. Copy anything you need before saving.';
+
+    function renderNote(overrides: Partial<NoteResponse>) {
+      return render(
+        <GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote(overrides)} />,
+      );
+    }
+
+    it.each<[string, Partial<NoteResponse>]>([
+      ['alerts', { alerts: ['Add the GP modifier.'] }],
+      ['uncertain areas', { uncertainAreas: ["Read 'ther ex' as therapeutic exercise."] }],
+      ['billing codes', { billing: { suggestedCodes: [{ cptCode: '97110', description: 'Therapeutic Exercise' }] } }],
+      ['goals', { goals: { shortTerm: [{ description: 'Stairs without pain', status: 'progressing' }] } }],
+    ])('says so once beside %s, ahead of them in reading order', (_name, overrides) => {
+      renderNote(overrides);
+
+      // One copy per layout: the side column and the block under the note
+      // hide each other by CSS, which jsdom does not apply.
+      const aside = screen.getByRole('complementary', { name: 'AI suggestions' });
+      const inAside = within(aside).getByText(NOT_SAVED);
+      expect(screen.getAllByText(NOT_SAVED)).toHaveLength(2);
+      expect(aside.firstElementChild).toBe(inAside);
+    });
+
+    it.each<[string, Partial<NoteResponse>]>([
+      ['there are no suggestions', {}],
+      ['the suggestions are all empty', { alerts: [], uncertainAreas: [], billing: {}, goals: { shortTerm: [] } }],
+    ])('says nothing when %s', (_name, overrides) => {
+      renderNote(overrides);
+
+      expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    });
+
+    it('copies the billing codes, one per line', async () => {
+      const user = userEvent.setup();
+      mockWriteText.mockResolvedValue(undefined);
+      armClipboardMock();
+      renderNote({
+        billing: {
+          charges: [
+            { cptCode: '97110', description: 'Therapeutic Exercise', minutes: 23, units: 2 },
+            { cptCode: '97140', description: 'Manual Therapy', minutes: 15, units: 1 },
+          ],
+          totalTimedMinutes: 38,
+          totalUnits: 3,
+          suggestedCodes: [{ cptCode: '97112', description: 'Neuromuscular Re-education' }],
+          suggestedModifiers: ['GP'],
+        },
+      });
+      const aside = screen.getByRole('complementary', { name: 'AI suggestions' });
+
+      await user.click(within(aside).getByRole('button', { name: 'Copy billing codes' }));
+
+      expect(mockWriteText).toHaveBeenCalledWith(
+        [
+          '97110 Therapeutic Exercise, 23 min, 2 units',
+          '97140 Manual Therapy, 15 min, 1 unit',
+          '97112 Neuromuscular Re-education',
+          'Modifier: GP',
+        ].join('\n'),
+      );
+      expect(within(aside).getByText('Copied to clipboard')).toBeInTheDocument();
+    });
+
+    it('offers the billing codes to copy by hand when the clipboard is refused', async () => {
+      const user = userEvent.setup();
+      mockWriteText.mockRejectedValue(new Error('denied'));
+      armClipboardMock();
+      renderNote({ billing: { suggestedCodes: [{ cptCode: '97110', description: 'Therapeutic Exercise' }] } });
+      const aside = screen.getByRole('complementary', { name: 'AI suggestions' });
+
+      await user.click(within(aside).getByRole('button', { name: 'Copy billing codes' }));
+
+      expect(within(aside).getByText('Clipboard unavailable. Select the text to copy manually.')).toBeInTheDocument();
+      expect(within(aside).getByRole('textbox', { name: 'Copy billing codes — manual copy fallback' }))
+        .toHaveValue('97110 Therapeutic Exercise');
     });
   });
 });

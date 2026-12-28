@@ -25,11 +25,15 @@ function GoalStatusBadge({ status }: { status: GoalItem['status'] }) {
   );
 }
 
+export function hasGoalsContent(goals: GoalsData): boolean {
+  return !!(goals.shortTerm?.length || goals.longTerm?.length);
+}
+
 export function GoalsSection({ goals }: { goals: GoalsData }) {
   const hasShortTerm = goals.shortTerm && goals.shortTerm.length > 0;
   const hasLongTerm = goals.longTerm && goals.longTerm.length > 0;
 
-  if (!hasShortTerm && !hasLongTerm) return null;
+  if (!hasGoalsContent(goals)) return null;
 
   function renderGoals(items: GoalItem[]) {
     return (

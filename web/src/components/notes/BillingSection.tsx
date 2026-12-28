@@ -1,15 +1,30 @@
 import type { GenerateNoteResponse } from '@/actions/notes';
+import { FullCopyButton } from './CopyButtons';
 
 type BillingData = NonNullable<GenerateNoteResponse['billing']>;
 type BillingCharge = NonNullable<BillingData['charges']>[number];
 type BillingSuggestedCode = NonNullable<BillingData['suggestedCodes']>[number];
+
+export function hasBillingContent(billing: BillingData): boolean {
+  return !!(billing.charges?.length || billing.suggestedCodes?.length || billing.suggestedModifiers?.length);
+}
+
+function buildBillingText({ charges = [], suggestedCodes = [], suggestedModifiers = [] }: BillingData): string {
+  return [
+    ...charges.map(
+      (c) => `${c.cptCode} ${c.description}, ${c.minutes} min, ${c.units} ${c.units === 1 ? 'unit' : 'units'}`,
+    ),
+    ...suggestedCodes.map((c) => `${c.cptCode} ${c.description}`),
+    ...suggestedModifiers.map((modifier) => `Modifier: ${modifier}`),
+  ].join('\n');
+}
 
 export function BillingSection({ billing }: { billing: BillingData }) {
   const hasCharges = billing.charges && billing.charges.length > 0;
   const hasSuggestedCodes = billing.suggestedCodes && billing.suggestedCodes.length > 0;
   const hasModifiers = billing.suggestedModifiers && billing.suggestedModifiers.length > 0;
 
-  if (!hasCharges && !hasSuggestedCodes && !hasModifiers) return null;
+  if (!hasBillingContent(billing)) return null;
 
   return (
     <div className="card p-4">
@@ -84,6 +99,10 @@ export function BillingSection({ billing }: { billing: BillingData }) {
           </div>
         </div>
       )}
+
+      <div className="mt-3 print:hidden">
+        <FullCopyButton text={buildBillingText(billing)} label="Copy billing codes" visibleText="Copy billing codes" />
+      </div>
     </div>
   );
 }

@@ -130,6 +130,24 @@ test.describe('Note generation', () => {
     await expect(page.getByRole('main')).toContainText(/Notes This Month\s*1(?!\d)/);
   });
 
+  test('billing codes can be copied from a review that says they are not saved', async ({ context, page }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await signInNewUser(page, { label: 'not-saved' });
+    await generateNote(page, 'Pt reports L knee pain 5/10, manual therapy + ther ex');
+
+    // The narrow layout's copy is hidden at this width, so one is on screen.
+    const notice = page.getByText('Not saved with the note. Copy anything you need before saving.')
+      .filter({ visible: true });
+    await expect(notice).toHaveCount(1);
+    await page.getByRole('button', { name: 'Copy billing codes' }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe('97140 Manual Therapy\n97110 Therapeutic Exercise');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(notice).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Copy billing codes' })).toBeVisible();
+  });
+
   test('lists numbers missing from the input until they are edited out, and does not save the list', async ({ page }) => {
     await signInNewUser(page, { label: 'number-check' });
     await page.goto('/dashboard/notes/new');
