@@ -62,17 +62,21 @@ const NIL_UUID = '00000000-0000-0000-0000-000000000000';
  * dominant cost. An attempt during a lock runs the same UPDATE and also matches no
  * row. Note: when an attempt starts a lock, the real path fires an additional audit
  * log write that the null path does not.
+ *
+ * `alreadyLocked` is true for an attempt made during a lock, so the caller can record
+ * the reason without another query. It is false for the attempt that starts one.
  */
 export async function recordFailedAttempt(
   userId: string | null,
   context: SessionContext
-): Promise<void> {
+): Promise<{ alreadyLocked: boolean }> {
   const result = await recordFailedLoginAttempt(userId ?? NIL_UUID);
-  if (userId === null || !result) return;
+  if (userId === null) return { alreadyLocked: false };
+  if (!result) return { alreadyLocked: true };
 
   const { failedLoginAttempts, lockedUntil } = result;
   const lockout = determineLockout(failedLoginAttempts);
-  if (!lockout) return;
+  if (!lockout) return { alreadyLocked: false };
 
   // Attempts during a lock are not counted, so a counted one at or above a threshold
   // always starts a new lock.
@@ -89,6 +93,7 @@ export async function recordFailedAttempt(
     ipAddress: context.ipAddress,
     userAgent: context.userAgent,
   });
+  return { alreadyLocked: false };
 }
 
 /**

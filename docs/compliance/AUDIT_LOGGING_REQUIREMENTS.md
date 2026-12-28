@@ -1,7 +1,7 @@
 # HIPAA Audit Logging Requirements
 
 **Created:** January 2026
-**Last Updated:** 2026-11-07
+**Last Updated:** 2026-12-27
 **Deployment status:** Invite-only pilot with fictional cases; no real PHI (see the "Not for clinical use" notice in `README.md`).
 **Purpose:** Document HIPAA audit logging requirements and FlashNote's compliance status
 **Regulatory Reference:** 45 CFR § 164.312 (Technical Safeguards), 45 CFR § 164.308 (Administrative Safeguards)
@@ -37,20 +37,20 @@ HIPAA's Security Rule mandates audit controls as part of the Technical Safeguard
 | Event Type | HIPAA Basis | FlashNote Status | Implementation |
 |------------|-------------|------------------|----------------|
 | Login/logout | § 164.312(b) | Implemented | `LOGIN`, `LOGOUT` |
-| Failed authentication | § 164.312(b) | Implemented | `LOGIN_FAILED` (`AUTH_FAILED` is defined but not emitted) |
+| Failed authentication | § 164.312(b) | Implemented | `LOGIN_FAILED` (`AUTH_FAILED` is reserved) |
 | Access to PHI | § 164.312(b) | Implemented | `NOTE_GENERATED`, `PATIENT_*`, `NOTE_*` (see PHI audit pattern below) |
 | Authorization failures | § 164.312(b) | Implemented | `ACCESS_DENIED` |
 | User/account changes | § 164.308(a)(4) | Implemented | `REGISTER`, `SUBSCRIPTION_*`, `LEGAL_CONSENT_ACCEPTED`, `USER_PREFERENCES_UPDATED` |
-| Security incidents | § 164.308(a)(6) | Partial | `CSRF_FAILED` is defined but never emitted (see "Defined but not emitted") |
-| Account lockout | § 164.312(b) | Partial | `ACCOUNT_LOCKED`, `ACCOUNT_UNLOCKED` emitted; `LOGIN_BLOCKED_LOCKED` defined but not emitted |
-| Email verification | § 164.308(a)(4) | Partial | `EMAIL_VERIFICATION_SUCCESS/FAILED/RESENT` emitted; `EMAIL_VERIFICATION_SENT` not emitted |
+| Security incidents | § 164.308(a)(6) | Partial | `WEBHOOK_PROCESSING_FAILED` is written; `CSRF_FAILED` is reserved (see "Reserved values") |
+| Account lockout | § 164.312(b) | Implemented | `ACCOUNT_LOCKED` when a lock starts; `LOGIN_FAILED` with reason `account_locked` for each attempt during it |
+| Email verification | § 164.308(a)(4) | Implemented | `EMAIL_VERIFICATION_SENT/RESENT/SUCCESS/FAILED` |
 | Password reset | § 164.308(a)(4) | Implemented | `PASSWORD_RESET_*` |
-| Session management | § 164.312(d) | Implemented | `SESSION_DEVICE_CHANGE`, `SESSION_LIMIT_EXCEEDED` |
+| Session management | § 164.312(d) | Partial | `SESSION_LIMIT_EXCEEDED` is written; `SESSION_DEVICE_CHANGE` is not (see "Reserved values"). The sliding refresh of an active session writes no row |
 | Webhook failures | § 164.308(a)(6) | Implemented | `WEBHOOK_PROCESSING_FAILED` |
 
 ### Full AuditAction Enum Reference
 
-All audit actions are defined in the `AuditAction` enum in `web/src/server/types.ts:48` (49 values, counted from the enum body). The string values must not be changed or removed; a comment in the enum notes external audit log queries depend on them.
+All audit actions are defined in the `AuditAction` enum in `web/src/server/types.ts`. The string values must not be changed or removed; a comment in the enum notes external audit log queries depend on them.
 
 | Group | Actions |
 |-------|---------|
@@ -69,35 +69,79 @@ All audit actions are defined in the `AuditAction` enum in `web/src/server/types
 | Pilot operations | `PILOT_ACCESS_DISABLED`, `PILOT_ACCESS_ENABLED`, `PILOT_ACCESS_EXTENDED`, `PILOT_GENERATION_CHANGED`. `PILOT_OPERATOR_BOOTSTRAPPED` is written by the one-time SQL in [LAUNCH_CHECKLIST.md](../LAUNCH_CHECKLIST.md#fictional-data-pilot), not by the app |
 | Security events | `CSRF_FAILED`, `WEBHOOK_PROCESSING_FAILED` |
 
-### Defined but not emitted
+### Reserved values
 
-These enum values have no reference of the form `AuditAction.<NAME>` in non-test code under `web/src` (checked with grep, excluding `*.test.*` and `web/src/test/`). Any claim above that depends on them is a gap, not an implemented control.
+Nothing in the app writes these values today. They stay in the enum because its values are never removed, and they are not evidence of an implemented control.
 
-- `AUTH_FAILED`, `CSRF_FAILED`, `LOGIN_BLOCKED_LOCKED`, `EMAIL_VERIFICATION_SENT`
+No code refers to them:
+
+- `AUTH_FAILED`
+- `CSRF_FAILED`
+- `LOGIN_BLOCKED_LOCKED`: an attempt during a lock is a `LOGIN_FAILED` row with reason `account_locked`, so each refused login has exactly one row
 - `ORG_CREATED`, `ORG_SUBSCRIPTION_CHANGED`, `ORG_MEMBER_REMOVED`, `ORG_MEMBER_LEFT`, `ORG_MEMBER_ROLE_CHANGED`, `ORG_OWNERSHIP_TRANSFERRED`
 
-Of the `ORG_*` actions only `ORG_MEMBER_JOINED` is emitted (`web/src/server/services/auth.ts:289`).
+A function writes them, but nothing calls it:
+
+- `ACCOUNT_UNLOCKED`: `unlockAccount` in `web/src/server/services/lockout.ts`
+- `SESSION_DEVICE_CHANGE`: `checkDeviceBinding` in `web/src/server/dal/sessions.ts`
+- `INVITE_CODE_VALIDATED`: `validateInviteCodeAction` in `web/src/actions/auth.ts`
 
 ### Audit write paths
 
-`auditService` (`web/src/server/services/audit.ts`) exposes two methods:
+This section cites files and functions, not line numbers, so that it stays right when code moves. Paths are relative to `web/src/`.
 
-- `log(entry)`: fire-and-forget. A failed insert is caught and logged at `error` level (`errorType: 'audit_write_failed'`) and does not fail the caller.
+`auditService` (`server/services/audit.ts`) exposes two methods:
+
 - `logWithClient(client, entry)`: writes through a caller-supplied `PoolClient` and lets errors propagate, so the audit row commits or rolls back with the action it documents (Rule 9).
+- `log(entry)`: fire-and-forget. A failed insert is caught and logged at `error` level (`errorType: 'audit_write_failed'`) and does not fail the caller.
 
-**PHI write pattern.** The services behind the PHI-writing Server Actions call `auditService.logWithClient` inside the same transaction as the write (`withTransaction` in `web/src/server/db/transaction.ts`):
+**In the same transaction as the action** (`logWithClient`):
 
-- `web/src/server/services/patients.ts`: `PATIENT_CREATED`, `PATIENT_UPDATED`, `PATIENT_ARCHIVED`
-- `web/src/server/services/notes.ts`: `NOTE_SAVED`, `NOTE_UPDATED`, `NOTE_ARCHIVED`
+| Actions | Written by |
+|---------|------------|
+| `REGISTER`, `INVITE_CODE_REDEEMED`, `ORG_MEMBER_JOINED` | `server/services/auth.ts`: `register` |
+| `LEGAL_CONSENT_ACCEPTED` | `server/services/auth.ts`: `register`, `confirmFictionalOnly` |
+| `EMAIL_VERIFICATION_SUCCESS` | `server/services/auth.ts`: `verifyEmail` |
+| `PASSWORD_RESET_SUCCESS` | `server/services/auth.ts`: `completePasswordReset` |
+| `SESSION_LIMIT_EXCEEDED` | `server/dal/sessions.ts`: `enforceSessionLimit` |
+| `PATIENT_CREATED` | `server/services/patients.ts`: `createPatientRecord`; `server/services/recruiter-cases.ts`: `seedRecruiterCases` |
+| `PATIENT_UPDATED`, `PATIENT_ARCHIVED` | `server/services/patients.ts`: `updatePatientRecord`, `archivePatientRecord` |
+| `NOTE_SAVED` | `server/services/notes.ts`: `saveNote`; `server/services/recruiter-cases.ts`: `seedRecruiterCases` |
+| `NOTE_UPDATED`, `NOTE_ARCHIVED` | `server/services/notes.ts`: `updateNoteSections`, `archiveNote` |
+| `INVITE_CODE_GENERATED`, `INVITE_CODE_REVOKED` | `server/dal/pilot-access.ts`: `issuePilotInvite`, `revokePilotInvites` |
+| `PILOT_ACCESS_DISABLED`, `PILOT_ACCESS_ENABLED`, `PILOT_ACCESS_EXTENDED` | `server/dal/pilot-access.ts`: `setPilotAccessDisabled`, `extendPilotAccess` |
+| `PILOT_GENERATION_CHANGED` | `server/dal/pilot-generation.ts`: `updatePilotGeneration` |
 
-`web/src/server/services/auth.ts` does the same for `PASSWORD_RESET_SUCCESS` and `EMAIL_VERIFICATION_SUCCESS`: if the audit row cannot be written, the change rolls back and the emailed link still works.
+If the audit row for a password reset or an email verification cannot be written, the change rolls back and the emailed link still works.
 
-Signup with a recruiter pilot invite follows the same pattern. `seedRecruiterCases` (`web/src/server/services/recruiter-cases.ts`) writes one `PATIENT_CREATED` and two `NOTE_SAVED` rows inside the registration transaction. Nobody performed these actions, so `user_id` is null; `metadata` holds the account in `targetUserId` and `source: 'recruiter_demo_seed'`. A query for an account's PHI writes must check both `user_id` and `targetUserId`.
+`seedRecruiterCases` runs inside the registration transaction for a recruiter pilot invite and writes one `PATIENT_CREATED` and two `NOTE_SAVED` rows. Nobody performed these actions, so `user_id` is null; `metadata` holds the account in `targetUserId` and `source: 'recruiter_demo_seed'`. A query for an account's PHI writes must check both `user_id` and `targetUserId`.
 
-Not transactional (fire-and-forget `auditService.log`):
+**Not transactional** (`log`):
 
-- `NOTE_GENERATED` success and failure (`web/src/actions/notes.ts:183`, `:231`)
-- Read events: `PATIENT_VIEWED` (`web/src/app/dashboard/patients/[id]/page.tsx:40`), `NOTE_VIEWED` and `NOTE_HISTORY_VIEWED` (`web/src/app/dashboard/notes/[id]/page.tsx`)
+| Actions | Written by |
+|---------|------------|
+| `LOGIN`, `LOGOUT` | `actions/auth.ts`: `loginAction`, `logoutAction` |
+| `LOGIN_FAILED` | `server/services/auth.ts`: `login` |
+| `ACCOUNT_LOCKED` | `server/services/lockout.ts`: `recordFailedAttempt` |
+| `EMAIL_VERIFICATION_SENT` | `server/services/auth.ts`: `register`, after the signup email |
+| `EMAIL_VERIFICATION_RESENT`, `EMAIL_VERIFICATION_FAILED` | `actions/auth.ts`: `resendVerificationAction`, `verifyEmailAction` |
+| `PASSWORD_RESET_REQUESTED` | `actions/auth.ts`: `requestPasswordResetAction` |
+| `PASSWORD_RESET_FAILED`, `PASSWORD_RESET_TOKEN_INVALID` | `actions/auth.ts`: `resetPasswordAction` |
+| `INVITE_CODE_VALIDATION_FAILED` | `actions/auth.ts`: `registerAction` (and `validateInviteCodeAction`, which nothing calls); `server/services/auth.ts`: `register` |
+| `ACCESS_DENIED` | `server/lib/fictional-only.ts`: `isFictionalOnlyUnconfirmed`; `server/lib/record-unavailable.ts`: `auditRecordUnavailable`; `actions/notes.ts`: `generateNoteAction`; `actions/patients.ts`: `loadNotePatient`; `app/dashboard/notes/new/page.tsx` |
+| `NOTE_GENERATED` | `actions/notes.ts`: `generateNoteAction`, on success and on failure |
+| `PATIENT_VIEWED` | `app/dashboard/patients/[id]/page.tsx`; `app/dashboard/notes/new/page.tsx`; `actions/patients.ts`: `searchNotePatients`, `loadNotePatient`; `actions/notes.ts`: `loadRecentWork` |
+| `NOTE_VIEWED` | `app/dashboard/notes/[id]/page.tsx`; `actions/notes.ts`: `loadRecentWork` |
+| `NOTE_HISTORY_VIEWED` | `app/dashboard/notes/[id]/page.tsx` |
+| `USER_PREFERENCES_UPDATED` | `actions/templates.ts`: `updateSectionStyleAction` |
+| `SUBSCRIPTION_*`, `PAYMENT_FAILED`, `WEBHOOK_PROCESSING_FAILED` | `server/services/billing.ts`: the Stripe webhook handlers |
+
+### Event details
+
+- **Refused logins.** Each one has a single `LOGIN_FAILED` row. `metadata.reason` is `account_locked` for any attempt during a lock, whether or not the password was right. The attempt that starts a lock has no reason, and an `ACCOUNT_LOCKED` row goes with it.
+- **Verification emails.** `EMAIL_VERIFICATION_SENT` (signup) and `EMAIL_VERIFICATION_RESENT` (resend) are `SUCCESS` or `FAILURE` and never hold the address.
+- **Refused invite codes.** A signup refused because of its code has one `INVITE_CODE_VALIDATION_FAILED` row with a reason and the invite's ID when the code exists, never the submitted code. A signup that sends no code, or that is refused because the clinic has no free seat, has no such row. The signup rate limit is checked first, so it also bounds these rows.
+- **Records that are not available.** Opening a patient or note page for a record that does not exist, is archived, or is not available to the user writes `ACCESS_DENIED` with the requested ID. A malformed ID writes nothing. Pages have no rate limit, so the `api` limiter bounds these rows at 100 per minute for each user; past that the page still answers, without another row. If the limit cannot be checked, the row is still written.
 
 ---
 
@@ -162,7 +206,7 @@ Not transactional (fire-and-forget `auditService.log`):
 **What's Implemented:**
 - Application code only writes (never updates/deletes)
 - Separate `audit_logs` table with no application-level modification
-- Database triggers prevent UPDATE, DELETE, and TRUNCATE (defined in `web/src/server/db/migrations/001_initial_schema.sql`; the migration directory currently holds 001 to 003 only)
+- Database triggers prevent UPDATE, DELETE, and TRUNCATE (defined in `web/src/server/db/migrations/001_initial_schema.sql`; no later migration changes them)
   - `audit_logs_no_update` — raises exception on UPDATE
   - `audit_logs_no_delete` — raises exception on DELETE
   - `audit_logs_no_truncate` — raises exception on TRUNCATE (statement-level trigger)
@@ -198,7 +242,7 @@ Not transactional (fire-and-forget `auditService.log`):
 
 | Requirement | Status | Evidence |
 |-------------|--------|----------|
-| **Event logging** | Partial | 49 audit action types defined; 12 are never emitted (see "Defined but not emitted") |
+| **Event logging** | Partial | Actions in the `AuditAction` enum, except those under "Reserved values" |
 | **Data elements** | ✅ Complete | user_id, action, status, ip_address, user_agent, metadata, created_at |
 | **Audit service tests** | ✅ Complete | `web/src/server/services/audit.test.ts` |
 | **Application-level immutability** | ✅ Complete | Code only performs INSERT operations |
@@ -247,6 +291,7 @@ Core audit logging is implemented (`web/src/server/services/audit.ts`, tests in 
 | 1.2 | 2026-02-01 | Updated OPERATIONS.md references to MONITORING_SETUP.md (moved to planning folder) |
 | 1.3 | 2026-02-22 | Log integrity protection complete — database triggers implemented via migration 012 |
 | 1.4 | 2026-11-07 | Updated to current code: enum catalog now matches `AuditAction` (49 values) with a defined-but-not-emitted list; PHI audit write pattern (Rule 9); Cloud Logging sink noted as not configured; removed Express endpoint wording, deleted-doc references, test counts and the nonexistent `db:verify:audit` script; triggers now live in `001_initial_schema.sql` |
+| 1.5 | 2026-12-27 | Citations name functions instead of line numbers; every write path listed; unused values marked reserved; added `EMAIL_VERIFICATION_SENT`, refused invite codes at signup, `ACCESS_DENIED` on the patient and note pages, and the lock reason on wrong passwords |
 
 ---
 

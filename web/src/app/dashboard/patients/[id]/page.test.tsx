@@ -59,6 +59,9 @@ vi.mock('@/server/services/audit', () => ({
   },
 }));
 
+const mockAuditRecordUnavailable = vi.hoisted(() => vi.fn());
+vi.mock('@/server/lib/record-unavailable', () => ({ auditRecordUnavailable: mockAuditRecordUnavailable }));
+
 vi.mock('@/server/lib/request-context', () => ({
   getRequestContext: () =>
     Promise.resolve({ ipAddress: '1.1.1.1', userAgent: 'ua' }),
@@ -143,6 +146,7 @@ describe('PatientDetailPage', () => {
       PatientDetailPage({ params: Promise.resolve({ id: 'not-a-uuid' }) }),
     ).rejects.toThrow('NEXT_NOT_FOUND');
     expect(mockFindPatientById).not.toHaveBeenCalled();
+    expect(mockAuditRecordUnavailable).not.toHaveBeenCalled();
   });
 
   it('notFound when DAL returns null (Rule 5: out-of-scope / archived)', async () => {
@@ -151,6 +155,9 @@ describe('PatientDetailPage', () => {
     await expect(
       PatientDetailPage({ params: Promise.resolve({ id: PATIENT_ID }) }),
     ).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(mockAuditRecordUnavailable).toHaveBeenCalledExactlyOnceWith('user-1', {
+      source: 'patient_page', patientId: PATIENT_ID,
+    });
     expect(mockAuditLog).not.toHaveBeenCalled();
     expect(mockFindClinicalNotesByScope).not.toHaveBeenCalled();
   });
@@ -177,6 +184,7 @@ describe('PatientDetailPage', () => {
         metadata: { patientId: PATIENT_ID },
       }),
     );
+    expect(mockAuditRecordUnavailable).not.toHaveBeenCalled();
   });
 
   it('audit metadata does NOT contain PHI field values', async () => {

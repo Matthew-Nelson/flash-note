@@ -15,13 +15,14 @@ const mockIsTokenValid = vi.hoisted(() => vi.fn());
 const mockFindUserByEmail = vi.hoisted(() => vi.fn());
 const mockFindByCode = vi.hoisted(() => vi.fn());
 const mockLoggerError = vi.hoisted(() => vi.fn());
+const mockAuditLog = vi.hoisted(() => vi.fn<(entry: unknown) => Promise<void>>(() => Promise.resolve()));
 const request = vi.hoisted(() => ({ ip: null as string | null }));
 
 vi.mock('@/server/lib/redis', async () => ({ redis: (await import('@/test/fake-redis')).fakeRedis }));
 vi.mock('@/server/lib/logger', () => ({ logger: { error: mockLoggerError } }));
 vi.mock('@/server/lib/get-session', () => ({ getSession: vi.fn() }));
 vi.mock('@/server/db/config', () => ({ config: { REGISTRATION_MODE: 'invite', PILOT_MODE: false, TRUSTED_PROXY_COUNT: 0 } }));
-vi.mock('@/server/services/audit', () => ({ auditService: { log: vi.fn(() => Promise.resolve()) } }));
+vi.mock('@/server/services/audit', () => ({ auditService: { log: mockAuditLog } }));
 vi.mock('@/server/services/email', () => ({ sendVerificationEmail: vi.fn(), sendPasswordResetEmail: vi.fn() }));
 vi.mock('@/server/services/auth', () => ({
   login: mockLogin,
@@ -157,6 +158,20 @@ describe('credential action rate limits', () => {
 
     request.ip = '2001:db8:0:2::1';
     expect(await act()).not.toEqual(LIMITED);
+  });
+
+  it('records refused invite codes only for the signups the rate limit lets through', async () => {
+    mockFindByCode.mockResolvedValue(null);
+    for (let i = 0; i < 10; i++) {
+      await registerAction(toFormData({
+        email: `user${i}@example.com`, password: 'Password1', confirmPassword: 'Password1',
+        acceptedLegalTerms: 'true', inviteCode: `ABCD-${1000 + i}`,
+      }));
+    }
+
+    const refusals = mockAuditLog.mock.calls.filter(([entry]) =>
+      (entry as { action: string }).action === 'INVITE_CODE_VALIDATION_FAILED');
+    expect(refusals).toHaveLength(3);
   });
 
   describe.each([

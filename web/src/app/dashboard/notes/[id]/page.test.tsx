@@ -30,6 +30,8 @@ vi.mock('@/server/dal', () => ({
 vi.mock('@/server/services/audit', () => ({
   auditService: { log: mockAuditLog, logWithClient: vi.fn() },
 }));
+const mockAuditRecordUnavailable = vi.hoisted(() => vi.fn());
+vi.mock('@/server/lib/record-unavailable', () => ({ auditRecordUnavailable: mockAuditRecordUnavailable }));
 vi.mock('@/server/lib/request-context', () => ({
   getRequestContext: mockGetRequestContext,
 }));
@@ -94,6 +96,7 @@ describe('NoteDetailPage', () => {
       NoteDetailPage({ params: Promise.resolve({ id: 'bad-id' }) }),
     ).rejects.toThrow('NEXT_NOT_FOUND');
     expect(mockFindClinicalNoteById).not.toHaveBeenCalled();
+    expect(mockAuditRecordUnavailable).not.toHaveBeenCalled();
   });
 
   it('calls notFound when findClinicalNoteById returns null', async () => {
@@ -102,6 +105,9 @@ describe('NoteDetailPage', () => {
     await expect(
       NoteDetailPage({ params: Promise.resolve({ id: NOTE_ID }) }),
     ).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(mockAuditRecordUnavailable).toHaveBeenCalledExactlyOnceWith('user-1', {
+      source: 'note_page', noteId: NOTE_ID,
+    });
     expect(mockFindVersionsByNoteId).not.toHaveBeenCalled();
     expect(mockAuditLog).not.toHaveBeenCalled();
   });

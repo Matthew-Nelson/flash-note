@@ -43,6 +43,28 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('account lockout with PostgreSQL
     return rows.length;
   };
 
+  /** The newest ACCOUNT_LOCKED row must describe the lock that is stored on the user. */
+  const expectAuditToMatchStoredLock = async () => {
+    const { rows: [row] } = await database.pool.query<{ metadata: unknown }>(
+      `SELECT metadata FROM audit_logs WHERE user_id = $1 AND action = 'ACCOUNT_LOCKED'
+       ORDER BY created_at DESC LIMIT 1`, [userId],
+    );
+    const stored = await state();
+    expect(row?.metadata).toEqual({
+      lockoutMinutes: stored.minutes,
+      failedAttempts: stored.attempts,
+      expiresAt: stored.locked_until?.toISOString(),
+    });
+  };
+
+  const failureReasons = async () => {
+    const { rows } = await database.pool.query<{ reason: string | null }>(
+      `SELECT metadata->>'reason' AS reason FROM audit_logs
+       WHERE user_id = $1 AND action = 'LOGIN_FAILED' ORDER BY created_at`, [userId],
+    );
+    return rows.map((row) => row.reason);
+  };
+
   beforeAll(async () => {
     database = await (await import('@/test/db-harness')).setupTestDb();
     auth = await import('@/server/services/auth');
@@ -77,6 +99,18 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('account lockout with PostgreSQL
     expect(await auditCount('ACCOUNT_LOCKED')).toBe(1);
   });
 
+  it('records account_locked for either password during a lock, but not for the guess that starts it', async () => {
+    await setAttempts(4);
+    await guess();
+    await guess();
+    await auth.login(email, password, {});
+    expect(await failureReasons()).toEqual([null, 'account_locked', 'account_locked']);
+
+    await expireLock();
+    await guess();
+    expect((await failureReasons()).at(-1)).toBeNull();
+  });
+
   it('rejects the correct password during a lock and accepts it after the lock expires', async () => {
     await setAttempts(4);
     await guess();
@@ -95,6 +129,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('account lockout with PostgreSQL
     await guess();
     expect(await state()).toMatchObject({ attempts: attempts + 1, minutes });
     expect(await auditCount('ACCOUNT_LOCKED')).toBe(minutes === null ? 0 : 1);
+    if (minutes !== null) await expectAuditToMatchStoredLock();
   });
 
   it('locks for 24 hours again, never longer, on each wrong guess after a 24-hour lock expires', async () => {
@@ -103,6 +138,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('account lockout with PostgreSQL
       await guess();
       expect(await state()).toMatchObject({ attempts: 14 + lock, minutes: 1440 });
       expect(await auditCount('ACCOUNT_LOCKED')).toBe(lock);
+      await expectAuditToMatchStoredLock();
       await expireLock();
     }
     expect(await auth.login(email, password, {})).toMatchObject({ success: true });
