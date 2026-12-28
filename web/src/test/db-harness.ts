@@ -16,6 +16,7 @@ import { parseTestDatabaseUrl } from './database-url';
 
 const { Pool } = pg;
 
+// Keeps test files of one run apart if they are started in parallel.
 // Not 1: the migration runner takes that one while this is held.
 const TEST_RUN_LOCK = 2;
 
@@ -62,7 +63,7 @@ export async function setupTestDb(): Promise<TestDbHandle> {
     );
     if (!rows[0]?.locked) {
       throw new Error(
-        'Another test run is using this database. Wait for it to finish, or point DATABASE_URL_TEST at another one.'
+        'Another test file is using this database. Database test files cannot run in parallel: use pnpm test:db.'
       );
     }
     await pool.query('DROP SCHEMA IF EXISTS public CASCADE');

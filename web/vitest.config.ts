@@ -23,6 +23,8 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/**/*.test.{ts,tsx}'],
           exclude: [...excluded, serverTests],
+          // Not at the root: every project would inherit it and lock itself out.
+          globalSetup: ['src/test/db-run-lock.ts'],
         },
       },
     ],

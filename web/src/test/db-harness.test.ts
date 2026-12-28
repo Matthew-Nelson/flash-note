@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { setupTestDb } from './db-harness';
+import lockTestDatabase from './db-run-lock';
 
 const openPool = vi.hoisted(() => vi.fn());
 vi.mock('pg', () => ({
@@ -21,6 +22,11 @@ describe('integration database guard', () => {
     vi.stubEnv('DATABASE_URL', url);
     await expect(setupTestDb()).rejects.toThrow(/local PostgreSQL database ending in _test/);
     expect(openPool).not.toHaveBeenCalled();
+  });
+
+  it('takes no run lock without a test database', async () => {
+    vi.stubEnv('DATABASE_URL_TEST', '');
+    await expect(lockTestDatabase()).resolves.toBeUndefined();
   });
 
   it('requires the application pool and harness to use the same database', async () => {
