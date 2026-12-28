@@ -349,7 +349,7 @@ The following rules address specific patterns that have caused issues in this co
 
 ### Rule 1: Multi-Step Security Operations MUST Use Database Transactions
 
-Any operation that performs multiple database writes that must succeed or fail together MUST use a dedicated `PoolClient` with `BEGIN`/`COMMIT`/`ROLLBACK`. Never rely on sequential `pool.query()` calls — they may go to different connections and provide zero transactional guarantees.
+Any operation that performs multiple database writes that must succeed or fail together MUST run in `withTransaction` (`web/src/server/db/transaction.ts`), which holds one `PoolClient` for `BEGIN`/`COMMIT`/`ROLLBACK`. Never rely on sequential `pool.query()` calls — they may go to different connections and provide zero transactional guarantees.
 
 **This applies to:**
 - Password reset (update password + invalidate sessions + reset lockout)
@@ -358,19 +358,12 @@ Any operation that performs multiple database writes that must succeed or fail t
 - Any multi-table write operation
 
 ```typescript
-// CORRECT: Dedicated client with transaction
-const client = await getPoolClient();
-try {
-  await client.query('BEGIN');
+// CORRECT: One client, one transaction. Any throw rolls back and is rethrown.
+// For an expected refusal, throw new TransactionAbort('error_code').
+await withTransaction(async (client) => {
   await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, userId]);
   await client.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
-  await client.query('COMMIT');
-} catch (err) {
-  await client.query('ROLLBACK');
-  throw err;
-} finally {
-  client.release();
-}
+});
 
 // WRONG: Sequential pool queries (no transaction isolation)
 await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, userId]);

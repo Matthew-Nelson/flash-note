@@ -258,7 +258,7 @@ describe('auth service integration', () => {
         .mockResolvedValueOnce({ rows: [] }) // markEmailVerified (UPDATE users)
         .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
-      const userId = await verifyEmail('valid-token-value');
+      const userId = await verifyEmail('valid-token-value', context);
 
       expect(userId).toBe('user-1');
       expect(mockClientQuery).toHaveBeenCalledWith(
@@ -278,7 +278,7 @@ describe('auth service integration', () => {
         .mockResolvedValueOnce({ rows: [] }) // consumeToken returns nothing → null
         .mockResolvedValueOnce({ rows: [] }); // ROLLBACK
 
-      const result = await verifyEmail('invalid-token');
+      const result = await verifyEmail('invalid-token', context);
 
       expect(result).toBeNull();
       expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
@@ -319,8 +319,8 @@ describe('auth service integration', () => {
         ['user-1']
       );
       expect(mockClientQuery).toHaveBeenCalledWith('COMMIT');
-      // Verify audit log fired after commit
-      expect(mockAuditLog).toHaveBeenCalledWith(
+      expect(mockAuditLogWithClient).toHaveBeenCalledWith(
+        mockClient,
         expect.objectContaining({ action: 'PASSWORD_RESET_SUCCESS', status: 'SUCCESS' })
       );
       expect(mockClient.release).toHaveBeenCalled();

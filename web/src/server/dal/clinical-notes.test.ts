@@ -163,6 +163,13 @@ describe('clinical-notes DAL', () => {
       expect(result?.patientFirstName).toBe('Jane');
     });
 
+    it('reads on the given client so the read joins its transaction', async () => {
+      mockClientQuery.mockResolvedValueOnce({ rows: [] });
+      await findClinicalNoteById(userScope, NOTE_1, mockClient());
+      expect(mockClientQuery).toHaveBeenCalledOnce();
+      expect(mockDbQuery).not.toHaveBeenCalled();
+    });
+
     it('Rule 5: returns null when note belongs to another user', async () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [] });
       const result = await findClinicalNoteById(
@@ -605,19 +612,19 @@ describe('clinical-notes DAL', () => {
 
   describe('archiveClinicalNote', () => {
     it('returns true on successful archive', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [{ id: NOTE_1 }] });
-      expect(await archiveClinicalNote(userScope, NOTE_1)).toBe(true);
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ id: NOTE_1 }] });
+      expect(await archiveClinicalNote(mockClient(), userScope, NOTE_1)).toBe(true);
     });
 
     it('returns false when no row affected', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-      expect(await archiveClinicalNote(userScope, NOTE_1)).toBe(false);
+      mockClientQuery.mockResolvedValueOnce({ rows: [] });
+      expect(await archiveClinicalNote(mockClient(), userScope, NOTE_1)).toBe(false);
     });
 
     it('sets archived_at = NOW() and scopes by user_id', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [{ id: NOTE_1 }] });
-      await archiveClinicalNote(userScope, NOTE_1);
-      const [sql, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ id: NOTE_1 }] });
+      await archiveClinicalNote(mockClient(), userScope, NOTE_1);
+      const [sql, params] = mockClientQuery.mock.calls[0] as [string, unknown[]];
       expect(sql).toContain('archived_at = NOW()');
       expect(sql).toContain('WHERE user_id = $1 AND id = $2');
       expect(sql).toContain('archived_at IS NULL');
@@ -625,20 +632,21 @@ describe('clinical-notes DAL', () => {
     });
 
     it('scopes by organization_id under org scope (Rule 5)', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [{ id: NOTE_1 }] });
-      await archiveClinicalNote(orgScope, NOTE_1);
-      const [sql, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
+      mockClientQuery.mockResolvedValueOnce({ rows: [{ id: NOTE_1 }] });
+      await archiveClinicalNote(mockClient(), orgScope, NOTE_1);
+      const [sql, params] = mockClientQuery.mock.calls[0] as [string, unknown[]];
       expect(sql).toContain('WHERE organization_id = $1 AND id = $2');
       expect(params).toEqual([ORG_A, NOTE_1]);
     });
 
     it('Rule 5: archive scoped to a different user matches no row', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
+      mockClientQuery.mockResolvedValueOnce({ rows: [] });
       const archived = await archiveClinicalNote(
+        mockClient(),
         { type: 'user', userId: USER_B },
         NOTE_1
       );
-      const [, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
+      const [, params] = mockClientQuery.mock.calls[0] as [string, unknown[]];
       expect(params).toEqual([USER_B, NOTE_1]);
       expect(archived).toBe(false);
     });

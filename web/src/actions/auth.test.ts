@@ -545,6 +545,19 @@ describe('auth actions', () => {
       );
     });
 
+    it('returns service_unavailable, not reset_failed, when the reset fails on our side', async () => {
+      mockCompletePasswordReset.mockRejectedValueOnce(new Error('db down'));
+
+      const result = await resetPasswordAction(toFormData({
+        token: 'valid-token',
+        password: 'NewPass123',
+        confirmPassword: 'NewPass123',
+      }));
+
+      expect(result).toEqual({ success: false, error: 'service_unavailable' });
+      expect(mockAuditLog).not.toHaveBeenCalled();
+    });
+
     it('completes password reset for valid token', async () => {
       mockCompletePasswordReset.mockResolvedValueOnce({ success: true, userId: 'user-1' });
 
@@ -565,7 +578,7 @@ describe('auth actions', () => {
       const result = await verifyEmailAction(toFormData({ token: 'valid' }));
 
       expect(result).toEqual({ success: true, data: {} });
-      expect(mockVerifyEmail).toHaveBeenCalledWith('valid');
+      expect(mockVerifyEmail).toHaveBeenCalledWith('valid', expect.objectContaining({ ipAddress: '127.0.0.1' }));
     });
 
     it('returns alreadyVerified for used token if user is verified', async () => {
@@ -587,18 +600,13 @@ describe('auth actions', () => {
       expect(result).toEqual({ success: false, error: 'invalid_token' });
     });
 
-    it('audits EMAIL_VERIFICATION_SUCCESS on success', async () => {
-      mockVerifyEmail.mockResolvedValueOnce('user-1');
+    it('returns service_unavailable, not invalid_token, when the verification fails on our side', async () => {
+      mockVerifyEmail.mockRejectedValueOnce(new Error('db down'));
 
-      await verifyEmailAction(toFormData({ token: 'valid' }));
+      const result = await verifyEmailAction(toFormData({ token: 'valid' }));
 
-      expect(mockAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'user-1',
-          action: 'EMAIL_VERIFICATION_SUCCESS',
-          status: 'SUCCESS',
-        })
-      );
+      expect(result).toEqual({ success: false, error: 'service_unavailable' });
+      expect(mockFindUserIdFromToken).not.toHaveBeenCalled();
     });
   });
 

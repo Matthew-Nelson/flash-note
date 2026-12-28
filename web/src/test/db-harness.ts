@@ -67,3 +67,21 @@ export async function setupTestDb(): Promise<TestDbHandle> {
     },
   };
 }
+
+/** Make inserts matching a condition fail for the duration of a callback. */
+export async function withFailingInsert(
+  pool: pg.Pool,
+  table: string,
+  condition: string,
+  run: () => Promise<void>,
+): Promise<void> {
+  await pool.query(
+    `CREATE FUNCTION reject_insert() RETURNS trigger AS $$
+     BEGIN RAISE EXCEPTION 'forced failure'; END; $$ LANGUAGE plpgsql;
+     CREATE TRIGGER reject_insert BEFORE INSERT ON ${table}
+     FOR EACH ROW WHEN (${condition}) EXECUTE FUNCTION reject_insert()`,
+  );
+  try { await run(); } finally {
+    await pool.query('DROP FUNCTION reject_insert() CASCADE');
+  }
+}

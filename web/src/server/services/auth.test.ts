@@ -956,7 +956,13 @@ describe('auth service', () => {
       expect(result).toEqual({ success: false, error: 'invalid_invite_code' });
       expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
       expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
-      expect(mockClient.release).toHaveBeenCalled();
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          action: 'INVITE_CODE_VALIDATION_FAILED',
+          metadata: { codeId: 'code-expired', reason: 'expired' },
+        })
+      );
+      expect(mockClient.release).toHaveBeenCalledBefore(mockAuditLog);
     });
 
     it('returns invalid_invite_code when clinic code has no organizationId', async () => {
@@ -1047,7 +1053,7 @@ describe('auth service', () => {
         .mockResolvedValueOnce({ rows: [] })  // markEmailVerified
         .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
-      const userId = await verifyEmail('valid-token');
+      const userId = await verifyEmail('valid-token', context);
 
       expect(userId).toBe('user-1');
       expect(mockClient.release).toHaveBeenCalled();
@@ -1056,6 +1062,10 @@ describe('auth service', () => {
       expect(mockClientQuery.mock.calls[0][0]).toBe('BEGIN');
       // markEmailVerified updates users table
       expect(mockClientQuery.mock.calls[1][0]).toContain('email_verified = TRUE');
+      expect(mockAuditLogWithClient).toHaveBeenCalledWith(
+        mockClient,
+        expect.objectContaining({ userId: 'user-1', action: 'EMAIL_VERIFICATION_SUCCESS', status: 'SUCCESS' })
+      );
       expect(mockClientQuery.mock.calls[2][0]).toBe('COMMIT');
     });
 
@@ -1066,7 +1076,7 @@ describe('auth service', () => {
         .mockResolvedValueOnce({ rows: [] })  // BEGIN
         .mockResolvedValueOnce({ rows: [] }); // ROLLBACK
 
-      const userId = await verifyEmail('bad-token');
+      const userId = await verifyEmail('bad-token', context);
 
       expect(userId).toBeNull();
       expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
@@ -1081,7 +1091,7 @@ describe('auth service', () => {
         .mockRejectedValueOnce(new Error('db error'))  // markEmailVerified fails
         .mockResolvedValueOnce({ rows: [] }); // ROLLBACK
 
-      await expect(verifyEmail('valid-token')).rejects.toThrow('db error');
+      await expect(verifyEmail('valid-token', context)).rejects.toThrow('db error');
       expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
       expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT');
       expect(mockClient.release).toHaveBeenCalled();
@@ -1095,7 +1105,7 @@ describe('auth service', () => {
         .mockResolvedValueOnce({ rows: [] })  // markEmailVerified
         .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
-      await verifyEmail('valid-token');
+      await verifyEmail('valid-token', context);
 
       // validateAndConsumeToken should receive the client as 3rd arg
       expect(mockValidateAndConsumeToken).toHaveBeenCalledWith(
@@ -1116,7 +1126,7 @@ describe('auth service', () => {
         .mockResolvedValueOnce({ rows: [] })  // BEGIN
         .mockResolvedValueOnce({ rows: [] }); // ROLLBACK
 
-      const result = await verifyEmail('password-reset-token-value');
+      const result = await verifyEmail('password-reset-token-value', context);
 
       expect(result).toBeNull();
       // Verify verifyEmail always passes 'email_verification' as the token type
@@ -1170,8 +1180,8 @@ describe('auth service', () => {
       expect(mockClient.release).toHaveBeenCalled();
     });
 
-    it('fires audit log after commit', async () => {
-      setupMockClient();
+    it('writes the audit row on the transaction client', async () => {
+      const mockClient = setupMockClient();
       mockValidateAndConsumeToken.mockResolvedValueOnce('user-1');
       mockClientQuery
         .mockResolvedValueOnce({ rows: [] })              // BEGIN
@@ -1182,7 +1192,8 @@ describe('auth service', () => {
 
       await completePasswordReset('valid-token', 'NewPass1', context);
 
-      expect(mockAuditLog).toHaveBeenCalledWith(
+      expect(mockAuditLogWithClient).toHaveBeenCalledWith(
+        mockClient,
         expect.objectContaining({
           action: 'PASSWORD_RESET_SUCCESS',
           metadata: { sessionsInvalidated: true },
