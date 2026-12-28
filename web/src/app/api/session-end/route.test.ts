@@ -61,6 +61,14 @@ describe('GET /api/session-end', () => {
     expect(mockClearSessionCookie).not.toHaveBeenCalled();
   });
 
+  it('clears a cookie that is empty', async () => {
+    mockGetSessionToken.mockResolvedValue('');
+    mockGetSession.mockResolvedValue(null);
+
+    await expect(visit('?reason=session_expired')).rejects.toThrow('NEXT_REDIRECT /login?reason=session_expired');
+    expect(mockClearSessionCookie).toHaveBeenCalledOnce();
+  });
+
   it('does not hide any other error', async () => {
     mockGetSession.mockRejectedValue(new Error('other'));
 
