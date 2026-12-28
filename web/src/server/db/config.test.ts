@@ -252,6 +252,60 @@ describe('Server Config', () => {
       expect(config.GEMINI_API_URL).toBe('https://us-central1-aiplatform.googleapis.com/v1');
     });
 
+    describe('GEMINI_API_URL in production', () => {
+      const path = '/v1/projects/example/locations/us/publishers/google';
+
+      beforeEach(() => {
+        Object.assign(env, {
+          DATABASE_URL: 'postgres://localhost:5432/flashnote',
+          NODE_ENV: 'production',
+          LLM_PROVIDER: 'gemini',
+          GEMINI_USE_ADC: 'true',
+          STRIPE_SECRET_KEY: 'sk_test_prod_key',
+          STRIPE_WEBHOOK_SECRET: 'whsec_prod_secret',
+          CLEANUP_SECRET: 'a'.repeat(32),
+        });
+      });
+
+      it.each([
+        `https://aiplatform.googleapis.com${path}`,
+        `https://us-central1-aiplatform.googleapis.com${path}`,
+        `https://northamerica-northeast1-aiplatform.googleapis.com${path}`,
+        `https://aiplatform.us.rep.googleapis.com${path}`,
+        `https://aiplatform.eu.rep.googleapis.com${path}`,
+        `http://localhost:4010${path}`,
+        `http://127.0.0.1:4010${path}`,
+        `http://[::1]:4010${path}`,
+      ])('accepts %s', async (url) => {
+        env.GEMINI_API_URL = url;
+
+        const { config } = await import('./config');
+        expect(config.GEMINI_API_URL).toBe(url);
+      });
+
+      it.each([
+        `https://generativelanguage.googleapis.com${path}`,
+        `https://example.com${path}`,
+        `https://aiplatform.googleapis.com.example.com${path}`,
+        `https://example.com/aiplatform.googleapis.com${path}`,
+        `https://aiplatform.googleapis.com@example.com${path}`,
+        `https://notaiplatform.googleapis.com${path}`,
+        `https://evil-aiplatform.googleapis.com${path}`,
+        `https://aiplatform.mars.rep.googleapis.com${path}`,
+        `http://us-central1-aiplatform.googleapis.com${path}`,
+        `http://localhost.example.com${path}`,
+        `http://192.168.0.10${path}`,
+        `https://localhost${path}`,
+      ])('refuses %s', async (url) => {
+        env.GEMINI_API_URL = url;
+        vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('process.exit called'); });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        await expect(import('./config')).rejects.toThrow('process.exit called');
+        expect(log).toHaveBeenCalledWith(expect.any(String), { GEMINI_API_URL: expect.any(Array) });
+      });
+    });
+
     it('should accept GEMINI_USE_ADC without GEMINI_API_KEY', async () => {
       env.DATABASE_URL = 'postgres://localhost:5432/flashnote';
       env.NODE_ENV = 'test';

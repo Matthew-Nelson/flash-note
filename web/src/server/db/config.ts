@@ -90,6 +90,18 @@ const baseSchema = z.object({
   CLEANUP_SECRET: z.string().min(32).optional(),
 });
 
+// The global, regional and US or EU multi-region Vertex AI hosts.
+const VERTEX_AI_HOST = /^(aiplatform|[a-z]+-[a-z]+\d+-aiplatform|aiplatform\.(us|eu)\.rep)\.googleapis\.com$/;
+// Plain http is for a stand-in model server on the same machine.
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+function isProductionGeminiUrl(value: string): boolean {
+  // Null rather than a throw: this can run on a value the url() check rejected.
+  const url = URL.parse(value);
+  if (url?.protocol === 'https:') return VERTEX_AI_HOST.test(url.hostname);
+  return url?.protocol === 'http:' && LOOPBACK_HOSTS.includes(url.hostname);
+}
+
 const envSchema = baseSchema.superRefine((data, ctx) => {
   if (data.PILOT_MODE && data.REGISTRATION_MODE !== 'invite') {
     ctx.addIssue({
@@ -106,13 +118,11 @@ const envSchema = baseSchema.superRefine((data, ctx) => {
       path: ['USE_MOCK_AI'],
     });
   }
-  // Block direct Gemini API in production — must use Vertex AI for BAA coverage.
-  // Vertex AI URLs follow the pattern: https://{region}-aiplatform.googleapis.com/...
-  if (data.NODE_ENV === 'production' &&
-      data.GEMINI_API_URL.includes('generativelanguage.googleapis.com')) {
+  // Production uses Vertex AI, which the BAA covers, and never the direct Gemini API.
+  if (data.NODE_ENV === 'production' && !isProductionGeminiUrl(data.GEMINI_API_URL)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: 'Direct Gemini API is not permitted in production. Use Vertex AI endpoint (GEMINI_API_URL must point to aiplatform.googleapis.com).',
+      message: 'GEMINI_API_URL must be an https Vertex AI endpoint (aiplatform.googleapis.com), or http on loopback.',
       path: ['GEMINI_API_URL'],
     });
   }
