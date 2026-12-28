@@ -2,7 +2,8 @@ import 'server-only';
 
 import type pg from 'pg';
 
-import { db, getPoolClient } from '@/server/db';
+import { db } from '@/server/db';
+import { withTransaction } from '@/server/db/transaction';
 import type { TokenType } from '@/server/types';
 
 /**
@@ -15,10 +16,7 @@ export async function createEmailToken(
   type: TokenType,
   expiresAt: Date
 ): Promise<void> {
-  const client = await getPoolClient();
-  try {
-    await client.query('BEGIN');
-
+  await withTransaction(async (client) => {
     // Invalidate existing unused tokens of the same type
     await client.query(
       `UPDATE email_tokens
@@ -32,14 +30,7 @@ export async function createEmailToken(
        VALUES ($1, $2, $3, $4)`,
       [userId, tokenHash, type, expiresAt]
     );
-
-    await client.query('COMMIT');
-  } catch (err) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
-    throw err;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 /**
