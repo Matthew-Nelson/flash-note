@@ -11,7 +11,7 @@ import { DraftSection } from './DraftSection';
 import { HallucinationFlag } from './HallucinationFlag';
 import { OriginalSessionNotes } from './OriginalSessionNotes';
 import { PatientContextPreview } from './PatientContextPreview';
-import { SuggestionCards } from './SuggestionCards';
+import { hasSuggestions, SuggestionCards } from './SuggestionCards';
 
 /** Gap between one section starting to fade in and the next. */
 const SECTION_FADE_STAGGER_MS = 75;
@@ -100,12 +100,7 @@ export function GeneratedNote({
     return found ? [{ ...issue, text: found.text }] : [];
   });
 
-  const hasSuggestions =
-    (note.alerts && note.alerts.length > 0) ||
-    (note.uncertainAreas && note.uncertainAreas.length > 0) ||
-    !!note.billing ||
-    !!note.goals;
-
+  const showSuggestions = hasSuggestions(note);
 
   // The review replaces the form, unmounting whatever had focus; move focus
   // to the review's heading so keyboard and screen-reader users land on it.
@@ -225,7 +220,7 @@ export function GeneratedNote({
         </div>
 
         {/* Right column: suggestions panel (xl+ only) */}
-        {hasSuggestions && (
+        {showSuggestions && (
           <aside
             className="hidden xl:block w-[300px] flex-shrink-0 space-y-4 animate-fn-fade-in"
             aria-label="AI suggestions"
@@ -236,7 +231,7 @@ export function GeneratedNote({
       </div>
 
       {/* On < xl: suggestions below SOAP sections */}
-      {hasSuggestions && (
+      {showSuggestions && (
         <div className="xl:hidden space-y-4 mt-4 animate-fn-fade-in">
           <SuggestionCards note={note} />
         </div>

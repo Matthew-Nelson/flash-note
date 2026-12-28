@@ -1,10 +1,24 @@
 import type { GenerateNoteResponse } from '@/actions/notes';
-import { BillingSection } from './BillingSection';
-import { GoalsSection } from './GoalsSection';
+import { BillingSection, hasBillingContent } from './BillingSection';
+import { GoalsSection, hasGoalsContent } from './GoalsSection';
+
+/** Whether any card would render: the model can return the objects empty. */
+export function hasSuggestions({ alerts, uncertainAreas, billing, goals }: GenerateNoteResponse): boolean {
+  return (
+    !!alerts?.length ||
+    !!uncertainAreas?.length ||
+    (!!billing && hasBillingContent(billing)) ||
+    (!!goals && hasGoalsContent(goals))
+  );
+}
 
 export function SuggestionCards({ note }: { note: GenerateNoteResponse }) {
   return (
     <>
+      <p className="text-fn-sm font-medium text-fn-text-secondary print:hidden">
+        Not saved with the note. Copy anything you need before saving.
+      </p>
+
       {note.alerts && note.alerts.length > 0 && (
         <div className="card p-4">
           <h3 className="text-fn-sm font-semibold text-fn-text-primary uppercase tracking-wide mb-2">
