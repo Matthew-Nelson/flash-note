@@ -2,7 +2,7 @@ import 'server-only';
 
 import bcrypt from 'bcryptjs';
 
-import { getPoolClient } from '@/server/db';
+import { TransactionAbort, withTransaction } from '@/server/db/transaction';
 import { logger } from '@/server/lib/logger';
 import { BCRYPT_ROUNDS, config, LEGAL_DOCUMENT_VERSIONS } from '@/server/db/config';
 import { findUserByEmail, createUserWithClient, lockUserWithPasswordHash, updatePassword, resetLockout, updateUserOrganization, markEmailVerified } from '@/server/dal/users';
@@ -50,6 +50,13 @@ type RegisterResult =
 type ResetResult =
   | { success: true; userId: string }
   | { success: false; error: string };
+
+/** A refused invite, with what its audit row records. */
+class InviteRefused extends TransactionAbort {
+  constructor(readonly codeId: string, readonly reason: string | null) {
+    super('invalid_invite_code');
+  }
+}
 
 interface RegisterContext extends SessionContext {
   inviteCode?: string;
@@ -126,27 +133,18 @@ export async function login(
 
   // Transaction: recheck the password + create session (Rule 1). A reset that finished
   // since the compare has already deleted the user's sessions and would miss this one.
-  const client = await getPoolClient();
   let token: string | undefined;
-  let accessDenied = false;
   try {
-    await client.query('BEGIN');
-    if (await lockUserWithPasswordHash(client, user.id, user.passwordHash)) {
-      ({ token } = await createSession(user.id, context, client));
-    }
-    await client.query('COMMIT');
+    token = await withTransaction(async (client) => {
+      if (!(await lockUserWithPasswordHash(client, user.id, user.passwordHash))) return undefined;
+      return (await createSession(user.id, context, client)).token;
+    });
   } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
     if (!(error instanceof SessionAccessDeniedError)) throw error;
-    accessDenied = true;
-  } finally {
-    client.release();
-  }
-
-  if (accessDenied) {
     await auditFailure('session_access_denied');
     return { success: false, error: 'pilot_access_ended' };
   }
+
   if (!token) {
     await auditFailure('credentials_changed');
     return { success: false, error: 'invalid_credentials' };
@@ -186,147 +184,138 @@ export async function register(
   const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
   // Transaction: create user + record legal consent + redeem invite code + session
-  const client = await getPoolClient();
-  let user: User;
-  let sessionToken: string;
-  let redeemedCodeId: string | undefined;
-  let pilotRole: 'pt' | 'recruiter' | undefined;
-  let joinedOrganizationId: string | undefined;
   // Pilot testers accept only the fictional-patients statement, so nothing else is recorded for them.
   const documentVersions = config.PILOT_MODE ? PILOT_DOCUMENT_VERSIONS : LEGAL_DOCUMENT_VERSIONS;
+  let registered: { user: User; sessionToken: string; pilotRole?: 'pt' | 'recruiter'; joinedOrganizationId?: string };
   try {
-    await client.query('BEGIN');
-
-    // If invite code provided, lock and validate inside transaction
-    let validatedCode: Awaited<ReturnType<typeof findByCodeForUpdate>> = null;
-    if (context.inviteCode) {
-      validatedCode = await findByCodeForUpdate(client, context.inviteCode);
-      if (!validatedCode) {
-        await client.query('ROLLBACK');
-        return { success: false, error: 'invalid_invite_code' };
+    registered = await withTransaction(async (client) => {
+      // If invite code provided, lock and validate inside transaction
+      let validatedCode: Awaited<ReturnType<typeof findByCodeForUpdate>> = null;
+      if (context.inviteCode) {
+        validatedCode = await findByCodeForUpdate(client, context.inviteCode);
+        if (!validatedCode) {
+          throw new TransactionAbort('invalid_invite_code');
+        }
+        const invalidReason = validateCodeRedeemable(validatedCode);
+        const pilotReason = validatedCode.invitedEmail
+          ? (validatedCode.invitedEmail !== email.trim().toLowerCase() ? 'invite_email_mismatch' : null)
+          : (config.PILOT_MODE ? 'pilot_invite_required' : null);
+        if (invalidReason || pilotReason) {
+          throw new InviteRefused(validatedCode.id, invalidReason ?? pilotReason);
+        }
+      } else if (config.PILOT_MODE) {
+        throw new TransactionAbort('invalid_invite_code');
       }
-      const invalidReason = validateCodeRedeemable(validatedCode);
-      const pilotReason = validatedCode.invitedEmail
-        ? (validatedCode.invitedEmail !== email.trim().toLowerCase() ? 'invite_email_mismatch' : null)
-        : (config.PILOT_MODE ? 'pilot_invite_required' : null);
-      if (invalidReason || pilotReason) {
-        await client.query('ROLLBACK');
-        await auditService.log({
-          userId: null,
-          action: AuditAction.INVITE_CODE_VALIDATION_FAILED,
-          status: 'FAILURE',
-          metadata: { codeId: validatedCode.id, reason: invalidReason ?? pilotReason },
+
+      let user = await createUserWithClient(client, email, passwordHash);
+
+      await recordLegalAcceptances(
+        client,
+        user.id,
+        context.ipAddress ?? null,
+        context.userAgent ?? null,
+        documentVersions
+      );
+
+      let joinedOrganizationId: string | undefined;
+      // Clinic invite code → auto-join organization
+      if (validatedCode?.type === 'clinic') {
+        if (!validatedCode.organizationId) {
+          throw new TransactionAbort('invalid_invite_code');
+        }
+
+        const orgRow = await findOrganizationByIdForUpdate(client, validatedCode.organizationId);
+        if (!orgRow) {
+          throw new TransactionAbort('invalid_invite_code');
+        }
+
+        const billableSeats = await countBillableSeats(client, validatedCode.organizationId);
+        if (billableSeats >= orgRow.maxSeats) {
+          throw new TransactionAbort('no_seats_available');
+        }
+
+        await addMember(client, validatedCode.organizationId, user.id, 'member', true);
+        await updateUserOrganization(client, user.id, validatedCode.organizationId);
+
+        joinedOrganizationId = validatedCode.organizationId;
+        user = { ...user, organizationId: validatedCode.organizationId };
+      }
+
+      let pilotRole: 'pt' | 'recruiter' | undefined;
+      // Mark invite code as used
+      if (validatedCode) {
+        await markCodeAsUsed(client, validatedCode.id, user.id);
+        if (validatedCode.invitedEmail) {
+          pilotRole = await redeemPilotAccess(client, validatedCode.id, user.id);
+          if (pilotRole === 'recruiter') await seedRecruiterCases(client, user);
+        }
+      }
+
+      // Create session within the same transaction
+      const session = await createSession(user.id, context, client);
+
+      // Audit logs INSIDE the transaction (Rule 9: atomic with the action they document)
+      await auditService.logWithClient(client, {
+        userId: user.id,
+        action: AuditAction.REGISTER,
+        status: 'SUCCESS',
+        ipAddress: context.ipAddress,
+        userAgent: context.userAgent,
+      });
+
+      await auditService.logWithClient(client, {
+        userId: user.id,
+        action: AuditAction.LEGAL_CONSENT_ACCEPTED,
+        status: 'SUCCESS',
+        metadata: { documentVersions },
+        ipAddress: context.ipAddress,
+        userAgent: context.userAgent,
+      });
+
+      if (validatedCode) {
+        await auditService.logWithClient(client, {
+          userId: user.id,
+          action: AuditAction.INVITE_CODE_REDEEMED,
+          status: 'SUCCESS',
+          metadata: { codeId: validatedCode.id },
           ipAddress: context.ipAddress,
           userAgent: context.userAgent,
         });
-        return { success: false, error: 'invalid_invite_code' };
-      }
-    } else if (config.PILOT_MODE) {
-      await client.query('ROLLBACK');
-      return { success: false, error: 'invalid_invite_code' };
-    }
-
-    user = await createUserWithClient(client, email, passwordHash);
-
-    await recordLegalAcceptances(
-      client,
-      user.id,
-      context.ipAddress ?? null,
-      context.userAgent ?? null,
-      documentVersions
-    );
-
-    // Clinic invite code → auto-join organization
-    if (validatedCode?.type === 'clinic') {
-      if (!validatedCode.organizationId) {
-        await client.query('ROLLBACK');
-        return { success: false, error: 'invalid_invite_code' };
       }
 
-      const orgRow = await findOrganizationByIdForUpdate(client, validatedCode.organizationId);
-      if (!orgRow) {
-        await client.query('ROLLBACK');
-        return { success: false, error: 'invalid_invite_code' };
+      if (joinedOrganizationId) {
+        await auditService.logWithClient(client, {
+          userId: user.id,
+          action: AuditAction.ORG_MEMBER_JOINED,
+          status: 'SUCCESS',
+          metadata: { organizationId: joinedOrganizationId, source: 'registration' },
+          ipAddress: context.ipAddress,
+          userAgent: context.userAgent,
+        });
       }
 
-      const billableSeats = await countBillableSeats(client, validatedCode.organizationId);
-      if (billableSeats >= orgRow.maxSeats) {
-        await client.query('ROLLBACK');
-        return { success: false, error: 'no_seats_available' };
-      }
-
-      await addMember(client, validatedCode.organizationId, user.id, 'member', true);
-      await updateUserOrganization(client, user.id, validatedCode.organizationId);
-
-      joinedOrganizationId = validatedCode.organizationId;
-      user = { ...user, organizationId: validatedCode.organizationId };
-    }
-
-    // Mark invite code as used
-    if (validatedCode) {
-      await markCodeAsUsed(client, validatedCode.id, user.id);
-      if (validatedCode.invitedEmail) {
-        pilotRole = await redeemPilotAccess(client, validatedCode.id, user.id);
-        if (pilotRole === 'recruiter') await seedRecruiterCases(client, user);
-      }
-      redeemedCodeId = validatedCode.id;
-    }
-
-    // Create session within the same transaction
-    const session = await createSession(user.id, context, client);
-    sessionToken = session.token;
-
-    // Audit logs INSIDE the transaction (Rule 9: atomic with the action they document)
-    await auditService.logWithClient(client, {
-      userId: user.id,
-      action: AuditAction.REGISTER,
-      status: 'SUCCESS',
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
+      return { user, sessionToken: session.token, pilotRole, joinedOrganizationId };
     });
-
-    await auditService.logWithClient(client, {
-      userId: user.id,
-      action: AuditAction.LEGAL_CONSENT_ACCEPTED,
-      status: 'SUCCESS',
-      metadata: { documentVersions },
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-    });
-
-    if (redeemedCodeId) {
-      await auditService.logWithClient(client, {
-        userId: user.id,
-        action: AuditAction.INVITE_CODE_REDEEMED,
-        status: 'SUCCESS',
-        metadata: { codeId: redeemedCodeId },
-        ipAddress: context.ipAddress,
-        userAgent: context.userAgent,
-      });
-    }
-
-    if (joinedOrganizationId) {
-      await auditService.logWithClient(client, {
-        userId: user.id,
-        action: AuditAction.ORG_MEMBER_JOINED,
-        status: 'SUCCESS',
-        metadata: { organizationId: joinedOrganizationId, source: 'registration' },
-        ipAddress: context.ipAddress,
-        userAgent: context.userAgent,
-      });
-    }
-
-    await client.query('COMMIT');
   } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
+    // Audited here because a row written inside the transaction would roll back with it.
+    if (error instanceof InviteRefused) {
+      await auditService.log({
+        userId: null,
+        action: AuditAction.INVITE_CODE_VALIDATION_FAILED,
+        status: 'FAILURE',
+        metadata: { codeId: error.codeId, reason: error.reason },
+        ipAddress: context.ipAddress,
+        userAgent: context.userAgent,
+      });
+    }
+    if (error instanceof TransactionAbort) return { success: false, error: error.code };
     // Handle unique constraint violation on email (TOCTOU race between findUserByEmail and INSERT)
     if (isUniqueViolation(error)) {
       return { success: false, error: 'email_exists' };
     }
     throw error;
-  } finally {
-    client.release();
   }
+  const { user, sessionToken, pilotRole, joinedOrganizationId } = registered;
 
   logger.info(
     { source: 'service_auth', userId: user.id, hasInviteCode: !!context.inviteCode, joinedOrg: !!joinedOrganizationId },
@@ -362,9 +351,7 @@ export async function register(
  * The acceptance and its audit row share one transaction (Rule 9).
  */
 export async function confirmFictionalOnly(userId: string, context: SessionContext): Promise<void> {
-  const client = await getPoolClient();
-  try {
-    await client.query('BEGIN');
+  await withTransaction(async (client) => {
     await recordLegalAcceptances(
       client,
       userId,
@@ -380,49 +367,43 @@ export async function confirmFictionalOnly(userId: string, context: SessionConte
       ipAddress: context.ipAddress,
       userAgent: context.userAgent,
     });
-    await client.query('COMMIT');
-  } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 /**
  * Verify a user's email address atomically.
  *
- * Transaction: consume token + mark email verified (Rule 1).
+ * Transaction: consume token + mark email verified + audit log (Rule 1 + Rule 9).
  * Returns userId on success, null if token is invalid/expired/consumed.
  */
-export async function verifyEmail(token: string): Promise<string | null> {
-  const client = await getPoolClient();
+export async function verifyEmail(token: string, context: SessionContext): Promise<string | null> {
   try {
-    await client.query('BEGIN');
+    return await withTransaction(async (client) => {
+      const userId = await validateAndConsumeToken(token, 'email_verification', client);
+      if (!userId) throw new TransactionAbort('invalid_token');
 
-    const userId = await validateAndConsumeToken(token, 'email_verification', client);
-    if (!userId) {
-      await client.query('ROLLBACK');
-      return null;
-    }
+      await markEmailVerified(userId, client);
 
-    await markEmailVerified(userId, client);
-
-    await client.query('COMMIT');
-    return userId;
+      await auditService.logWithClient(client, {
+        userId,
+        action: AuditAction.EMAIL_VERIFICATION_SUCCESS,
+        status: 'SUCCESS',
+        ipAddress: context.ipAddress,
+        userAgent: context.userAgent,
+      });
+      return userId;
+    });
   } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
+    if (error instanceof TransactionAbort) return null;
     throw error;
-  } finally {
-    client.release();
   }
 }
 
 /**
  * Complete a password reset flow.
  *
- * Transaction: consume token + update password + delete all sessions + reset lockout (Rule 1).
- * Audit log fires AFTER commit (try-catch, error-level on failure).
+ * Transaction: consume token + update password + delete all sessions + reset lockout +
+ * audit log (Rule 1 + Rule 9). If any of them fails, the reset link still works.
  */
 export async function completePasswordReset(
   token: string,
@@ -431,46 +412,31 @@ export async function completePasswordReset(
 ): Promise<ResetResult> {
   const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
-  const client = await getPoolClient();
-  let userId: string;
   try {
-    await client.query('BEGIN');
+    return await withTransaction(async (client) => {
+      const userId = await validateAndConsumeToken(token, 'password_reset', client);
+      if (!userId) throw new TransactionAbort('invalid_token');
 
-    const resolvedUserId = await validateAndConsumeToken(token, 'password_reset', client);
-    if (!resolvedUserId) {
-      await client.query('ROLLBACK');
-      return { success: false, error: 'invalid_token' };
-    }
-    userId = resolvedUserId;
+      const rowsUpdated = await updatePassword(userId, passwordHash, client);
+      if (rowsUpdated === 0) throw new TransactionAbort('not_found');
 
-    const rowsUpdated = await updatePassword(userId, passwordHash, client);
-    if (rowsUpdated === 0) {
-      await client.query('ROLLBACK');
-      return { success: false, error: 'not_found' };
-    }
+      await deleteSessionsByUserId(userId, client);
+      await resetLockout(userId, client);
 
-    await deleteSessionsByUserId(userId, client);
-    await resetLockout(userId, client);
-
-    await client.query('COMMIT');
+      await auditService.logWithClient(client, {
+        userId,
+        action: AuditAction.PASSWORD_RESET_SUCCESS,
+        status: 'SUCCESS',
+        metadata: { sessionsInvalidated: true },
+        ipAddress: context.ipAddress,
+        userAgent: context.userAgent,
+      });
+      return { success: true, userId };
+    });
   } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { /* connection may be unusable */ }
+    if (error instanceof TransactionAbort) return { success: false, error: error.code };
     throw error;
-  } finally {
-    client.release();
   }
-
-  // Audit outside transaction (fire-and-forget)
-  await auditService.log({
-    userId,
-    action: AuditAction.PASSWORD_RESET_SUCCESS,
-    status: 'SUCCESS',
-    metadata: { sessionsInvalidated: true },
-    ipAddress: context.ipAddress,
-    userAgent: context.userAgent,
-  });
-
-  return { success: true, userId };
 }
 
 /**

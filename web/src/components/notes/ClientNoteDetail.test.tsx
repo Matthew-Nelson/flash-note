@@ -135,14 +135,34 @@ describe('ClientNoteDetail', () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/dashboard/notes'));
   });
 
-  it('shows curated error message when archive fails (Rule 2 — mapNoteError)', async () => {
+  it('shows and announces a failed archive inside the open dialog (Rule 2 — mapNoteError)', async () => {
     mockArchive.mockResolvedValue({ success: false, error: 'archive_failed' });
     const user = userEvent.setup();
     render(<ClientNoteDetail note={createNote()} versions={[]} />);
     await user.click(screen.getByRole('button', { name: /Archive note/i }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Archive' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent("We couldn't archive this note. Please try again.");
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('clears the archive error on retry and when the dialog is cancelled', async () => {
+    mockArchive.mockResolvedValueOnce({ success: false, error: 'archive_failed' });
+    const user = userEvent.setup();
+    render(<ClientNoteDetail note={createNote()} versions={[]} />);
+    await user.click(screen.getByRole('button', { name: /Archive note/i }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archive' }));
-    await waitFor(() =>
-      expect(screen.getByText("We couldn't archive this note. Please try again.")).toBeInTheDocument(),
-    );
+    await screen.findByRole('alert');
+
+    let finishRetry = (_result: { success: false; error: string }): void => undefined;
+    mockArchive.mockReturnValueOnce(new Promise((resolve) => { finishRetry = resolve; }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archive' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    finishRetry({ success: false, error: 'internal_error' });
+    await screen.findByRole('alert');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: /Archive note/i }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

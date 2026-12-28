@@ -1105,7 +1105,7 @@ describe('updateNoteSectionsAction', () => {
       success: true,
       data: { note: expect.objectContaining({ id: NOTE_ID }) },
     });
-    expect(mockFindClinicalNoteById).toHaveBeenCalledWith({ type: 'user', userId: 'user-1' }, NOTE_ID);
+    expect(mockFindClinicalNoteById).toHaveBeenCalledWith({ type: 'user', userId: 'user-1' }, NOTE_ID, poolClient);
     expect(poolClient.query).toHaveBeenNthCalledWith(1, 'BEGIN');
     expect(mockCreateVersionForSection).toHaveBeenCalledWith(
       poolClient,
@@ -1142,12 +1142,16 @@ describe('updateNoteSectionsAction', () => {
 // ---------------------------------------------------------------------------
 
 describe('archiveNoteAction', () => {
+  let poolClient: ReturnType<typeof createMockPoolClient>;
+
   beforeEach(() => {
+    poolClient = createMockPoolClient();
+    mockGetPoolClient.mockResolvedValue(poolClient);
     mockGetSession.mockResolvedValue(createSession());
     mockGetRequestContext.mockResolvedValue({ ipAddress: '127.0.0.1', userAgent: 'TestAgent/1.0' });
     mockCheckRateLimit.mockResolvedValue({ success: true, limit: 100, remaining: 99, reset: 0 });
     mockArchiveClinicalNote.mockResolvedValue(true);
-    mockAuditLog.mockResolvedValue(undefined);
+    mockAuditLogWithClient.mockResolvedValue(undefined);
   });
 
   it('returns unauthenticated when no session', async () => {
@@ -1174,14 +1178,16 @@ describe('archiveNoteAction', () => {
     mockArchiveClinicalNote.mockResolvedValueOnce(false);
     const result = await archiveNoteAction(NOTE_ID);
     expect(result).toEqual({ success: false, error: 'archive_failed' });
-    expect(mockAuditLog).not.toHaveBeenCalled();
+    expect(mockAuditLogWithClient).not.toHaveBeenCalled();
+    expect(poolClient.query).toHaveBeenCalledWith('ROLLBACK');
   });
 
-  it('writes NOTE_ARCHIVED audit on success', async () => {
+  it('writes NOTE_ARCHIVED audit in the archive transaction', async () => {
     const result = await archiveNoteAction(NOTE_ID);
     expect(result).toEqual({ success: true });
-    expect(mockArchiveClinicalNote).toHaveBeenCalledWith({ type: 'user', userId: 'user-1' }, NOTE_ID);
-    expect(mockAuditLog).toHaveBeenCalledWith(
+    expect(mockArchiveClinicalNote).toHaveBeenCalledWith(poolClient, { type: 'user', userId: 'user-1' }, NOTE_ID);
+    expect(mockAuditLogWithClient).toHaveBeenCalledWith(
+      poolClient,
       expect.objectContaining({
         action: 'NOTE_ARCHIVED',
         status: 'SUCCESS',
@@ -1198,6 +1204,22 @@ describe('archiveNoteAction', () => {
     // audit metadata never logged — only noteId in error context
     expect(logPayload).not.toContain('content');
     expect(logPayload).not.toContain('quickNotes');
+  });
+});
+
+describe('when no database connection is available', () => {
+  it.each([
+    ['saveNoteAction', () => saveNoteAction(makeSaveFormData())],
+    ['updateNoteSectionsAction', () => updateNoteSectionsAction(makeUpdateFormData())],
+    ['archiveNoteAction', () => archiveNoteAction(NOTE_ID)],
+  ])('%s returns internal_error and logs it', async (_name, act) => {
+    mockGetSession.mockResolvedValue(createSession());
+    mockGetRequestContext.mockResolvedValue({ ipAddress: '127.0.0.1', userAgent: 'TestAgent/1.0' });
+    mockCheckRateLimit.mockResolvedValue({ success: true, limit: 100, remaining: 99, reset: 0 });
+    mockGetPoolClient.mockRejectedValue(new Error('connect timeout'));
+
+    expect(await act()).toEqual({ success: false, error: 'internal_error' });
+    expect(mockLogger.error).toHaveBeenCalledOnce();
   });
 });
 

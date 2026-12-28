@@ -51,6 +51,17 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/actions/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [{
+          name: '@/server/db',
+          message: 'Actions call a service or the DAL. Run transactions in a service with withTransaction.',
+        }],
+      }],
+    },
+  },
+  {
     files: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts', '**/*.spec.tsx', 'src/test/**/*.ts'],
     rules: {
       '@typescript-eslint/unbound-method': 'off',

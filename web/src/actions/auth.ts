@@ -274,7 +274,14 @@ export async function resetPasswordAction(formData: FormData): Promise<ActionRes
     return rateLimitRefusal(rl);
   }
 
-  const result = await completePasswordReset(token, password, context);
+  let result: Awaited<ReturnType<typeof completePasswordReset>>;
+  try {
+    result = await completePasswordReset(token, password, context);
+  } catch (error) {
+    // The reset rolled back, so the link still works and must not be reported as expired.
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_reset_password', errorType: 'password_reset_failed', audit: true }, 'Password reset failed');
+    return { success: false, error: 'service_unavailable' };
+  }
   if (!result.success) {
     // Audit with appropriate action based on error type (fire-and-forget)
     const isTokenError = result.error === 'invalid_token';
@@ -308,7 +315,14 @@ export async function verifyEmailAction(formData: FormData): Promise<ActionResul
     return rateLimitRefusal(rl);
   }
 
-  const userId = await verifyEmail(token);
+  let userId: string | null;
+  try {
+    userId = await verifyEmail(token, context);
+  } catch (error) {
+    // The verification rolled back, so the link still works and must not be reported as expired.
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_verify_email', errorType: 'email_verification_failed', audit: true }, 'Email verification failed');
+    return { success: false, error: 'service_unavailable' };
+  }
 
   if (!userId) {
     // Token invalid — check if user is already verified (idempotent handling)
@@ -333,15 +347,6 @@ export async function verifyEmailAction(formData: FormData): Promise<ActionResul
 
     return { success: false, error: 'invalid_token' };
   }
-
-  // Audit (fire-and-forget)
-  await auditService.log({
-    userId,
-    action: AuditAction.EMAIL_VERIFICATION_SUCCESS,
-    status: 'SUCCESS',
-    ipAddress: context.ipAddress,
-    userAgent: context.userAgent,
-  });
 
   return { success: true, data: {} };
 }

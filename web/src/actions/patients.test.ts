@@ -712,6 +712,21 @@ describe('M-6: transactional DAL + audit share the same PoolClient', () => {
 });
 
 
+describe('when no database connection is available', () => {
+  it.each([
+    ['createPatientAction', 'internal_error', () => createPatientAction(buildCreateFormData())],
+    ['updatePatientAction', 'internal_error', () => updatePatientAction(PATIENT_ID, buildCreateFormData())],
+    ['archivePatientAction', 'internal_error', () => archivePatientAction(PATIENT_ID)],
+    ['updatePatientContextAction', 'context_save_failed', () => updatePatientContextAction(PATIENT_ID, 'Fictional')],
+  ])('%s returns %s and logs it', async (_name, error, act) => {
+    h.getPoolClient.mockRejectedValue(new Error('connect timeout'));
+
+    expect(await act()).toEqual({ success: false, error });
+    expect(h.logger.error).toHaveBeenCalledOnce();
+    expect(h.redirect).not.toHaveBeenCalled();
+  });
+});
+
 describe('note patient lookup', () => {
   it('rejects invalid input before querying and requires verified access', async () => {
     expect(await searchNotePatients(toFormData({ query: ' ' }))).toEqual({ success: false, error: 'validation_error' });

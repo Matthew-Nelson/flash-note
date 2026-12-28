@@ -76,7 +76,7 @@ These enum values have no reference of the form `AuditAction.<NAME>` in non-test
 - `AUTH_FAILED`, `CSRF_FAILED`, `LOGIN_BLOCKED_LOCKED`, `EMAIL_VERIFICATION_SENT`
 - `ORG_CREATED`, `ORG_SUBSCRIPTION_CHANGED`, `ORG_MEMBER_REMOVED`, `ORG_MEMBER_LEFT`, `ORG_MEMBER_ROLE_CHANGED`, `ORG_OWNERSHIP_TRANSFERRED`
 
-Of the `ORG_*` actions only `ORG_MEMBER_JOINED` is emitted (`web/src/server/services/auth.ts:284`).
+Of the `ORG_*` actions only `ORG_MEMBER_JOINED` is emitted (`web/src/server/services/auth.ts:289`).
 
 ### Audit write paths
 
@@ -85,17 +85,18 @@ Of the `ORG_*` actions only `ORG_MEMBER_JOINED` is emitted (`web/src/server/serv
 - `log(entry)`: fire-and-forget. A failed insert is caught and logged at `error` level (`errorType: 'audit_write_failed'`) and does not fail the caller.
 - `logWithClient(client, entry)`: writes through a caller-supplied `PoolClient` and lets errors propagate, so the audit row commits or rolls back with the action it documents (Rule 9).
 
-**PHI write pattern.** The PHI-writing Server Actions call `auditService.logWithClient` inside the same transaction as the write:
+**PHI write pattern.** The services behind the PHI-writing Server Actions call `auditService.logWithClient` inside the same transaction as the write (`withTransaction` in `web/src/server/db/transaction.ts`):
 
-- `web/src/actions/patients.ts`: `PATIENT_CREATED` (line 118), `PATIENT_UPDATED` (lines 196 and 354), `PATIENT_ARCHIVED` (line 269)
-- `web/src/actions/notes.ts`: `NOTE_SAVED` (line 421), `NOTE_UPDATED` (line 552)
+- `web/src/server/services/patients.ts`: `PATIENT_CREATED`, `PATIENT_UPDATED`, `PATIENT_ARCHIVED`
+- `web/src/server/services/notes.ts`: `NOTE_SAVED`, `NOTE_UPDATED`, `NOTE_ARCHIVED`
+
+`web/src/server/services/auth.ts` does the same for `PASSWORD_RESET_SUCCESS` and `EMAIL_VERIFICATION_SUCCESS`: if the audit row cannot be written, the change rolls back and the emailed link still works.
 
 Signup with a recruiter pilot invite follows the same pattern. `seedRecruiterCases` (`web/src/server/services/recruiter-cases.ts`) writes one `PATIENT_CREATED` and two `NOTE_SAVED` rows inside the registration transaction. Nobody performed these actions, so `user_id` is null; `metadata` holds the account in `targetUserId` and `source: 'recruiter_demo_seed'`. A query for an account's PHI writes must check both `user_id` and `targetUserId`.
 
 Not transactional (fire-and-forget `auditService.log`):
 
-- `NOTE_GENERATED` success and failure (`web/src/actions/notes.ts:198`, `:249`)
-- `NOTE_ARCHIVED` (`web/src/actions/notes.ts:624`, a single UPDATE)
+- `NOTE_GENERATED` success and failure (`web/src/actions/notes.ts:183`, `:231`)
 - Read events: `PATIENT_VIEWED` (`web/src/app/dashboard/patients/[id]/page.tsx:40`), `NOTE_VIEWED` and `NOTE_HISTORY_VIEWED` (`web/src/app/dashboard/notes/[id]/page.tsx`)
 
 ---

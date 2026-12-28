@@ -20,7 +20,7 @@ Reference documentation for the Stripe payment integration — architecture, das
 - Raw body parsing for webhook signature verification (`web/src/app/api/webhooks/stripe/route.ts:5-7`)
 - Price validation (Zod schema in `web/src/actions/billing.ts:12-27` validates against `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_ANNUAL`)
 - Structured logging for webhook processing failures
-- Subscription gate for note generation: `checkSubscriptionAccess` (`web/src/server/services/subscription.ts`), called from `web/src/actions/notes.ts:99`. Allows an active subscription or an unexpired trial, falls back to the organization's subscription, and otherwise denies with `trial_expired`, `subscription_required`, or `clinic_subscription_expired`
+- Subscription gate for note generation: `checkSubscriptionAccess` (`web/src/server/services/subscription.ts`), called from `web/src/actions/notes.ts:92`. Allows an active subscription or an unexpired trial, falls back to the organization's subscription, and otherwise denies with `trial_expired`, `subscription_required`, or `clinic_subscription_expired`
 - `invoice.payment_failed` sets the user's subscription status to `past_due` and writes a `PAYMENT_FAILED` audit entry (`billing.ts:404-432`). It does not send an email
 
 ---
