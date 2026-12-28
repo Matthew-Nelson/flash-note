@@ -58,7 +58,7 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
 
   internal_error: 'Something went wrong. Please try again.',
   request_failed:
-    'The request didn’t go through. Check your connection and try again. If it keeps failing, copy anything you’ve typed and refresh the page.',
+    'We couldn’t confirm that the change was saved. Copy anything you’ve typed, then refresh and check before trying again.',
 
   // The server may have saved the note before the response was lost
   save_unconfirmed:

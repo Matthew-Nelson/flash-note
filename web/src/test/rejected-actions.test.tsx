@@ -38,7 +38,7 @@ vi.mock('@/actions/billing', () => ({ createPortalAction: action, createCheckout
 
 const lost = new TypeError('Failed to fetch');
 
-const NOT_SENT = /request didn’t go through/i;
+const UNCONFIRMED = /couldn’t confirm that the change was saved.*refresh and check/i;
 
 beforeEach(() => {
   action.mockRejectedValue(lost);
@@ -80,7 +80,7 @@ describe('a rejected Server Action call', () => {
     await user.type(screen.getByRole('textbox'), ' Typed text.');
     await user.click(screen.getByRole('button', { name: 'Save section' }));
 
-    expect(await screen.findByText(NOT_SENT)).toBeInTheDocument();
+    expect(await screen.findByText(UNCONFIRMED)).toBeInTheDocument();
     expect(screen.getByRole('textbox')).toHaveValue('Before. Typed text.');
     expect(report).toHaveBeenCalledWith(lost);
     await user.click(screen.getByRole('button', { name: 'Save section' }));
@@ -94,7 +94,7 @@ describe('a rejected Server Action call', () => {
     await user.type(screen.getByLabelText('First name *'), 't');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText(NOT_SENT)).toBeInTheDocument();
+    expect(await screen.findByText(UNCONFIRMED)).toBeInTheDocument();
     expect(screen.getByLabelText('First name *')).toHaveValue('Janet');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(action).toHaveBeenCalledTimes(2);
@@ -107,7 +107,7 @@ describe('a rejected Server Action call', () => {
     await user.type(screen.getByRole('textbox'), 'Typed context.');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText(NOT_SENT)).toBeInTheDocument();
+    expect(await screen.findByText(UNCONFIRMED)).toBeInTheDocument();
     expect(screen.getByRole('textbox')).toHaveValue('Typed context.');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(action).toHaveBeenCalledTimes(2);
@@ -149,7 +149,7 @@ describe('a rejected Server Action call', () => {
     await user.click(confirm[confirm.length - 1]);
 
     // ConfirmDialog shows the message and also announces it from a hidden region.
-    expect(await within(screen.getByRole('dialog')).findAllByText(NOT_SENT)).not.toHaveLength(0);
+    expect(await within(screen.getByRole('dialog')).findAllByText(UNCONFIRMED)).not.toHaveLength(0);
   });
 
   it('leaves a redirect from a successful archive to the router', async () => {
@@ -168,7 +168,7 @@ describe('a rejected Server Action call', () => {
 
     await waitFor(() => expect(action).toHaveBeenCalled());
     expect(report).not.toHaveBeenCalled();
-    expect(screen.queryByText(NOT_SENT)).not.toBeInTheDocument();
+    expect(screen.queryByText(UNCONFIRMED)).not.toBeInTheDocument();
     window.removeEventListener('error', reported);
   });
 
@@ -194,7 +194,7 @@ describe('a rejected Server Action call', () => {
     );
     await user.click(screen.getByLabelText('detailed'));
 
-    expect(await screen.findByText(NOT_SENT)).toBeInTheDocument();
+    expect(await screen.findByText(UNCONFIRMED)).toBeInTheDocument();
     expect(screen.getByLabelText('concise')).toBeChecked();
     expect(screen.getByLabelText('detailed')).toBeEnabled();
   });
