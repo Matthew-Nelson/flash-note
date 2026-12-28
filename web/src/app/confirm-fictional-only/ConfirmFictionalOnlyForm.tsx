@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { confirmFictionalOnlyAction } from '@/actions/auth';
 import { FictionalOnlyCheckbox } from '@/components/auth';
 import { Alert, Button } from '@/components/ui';
+import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
 
 export function ConfirmFictionalOnlyForm() {
   const router = useRouter();
@@ -42,6 +43,7 @@ export function ConfirmFictionalOnlyForm() {
     case 'validation_error': message = 'Please tick the box to continue.'; break;
     case 'unauthenticated': message = 'Your session has ended. Refresh the page to sign in again.'; break;
     case 'rate_limit_exceeded': message = 'Too many attempts. Please try again later.'; break;
+    case 'service_unavailable': message = SERVICE_UNAVAILABLE_MESSAGE; break;
     default: message = 'Something went wrong. Please try again.';
   }
 

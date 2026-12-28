@@ -160,3 +160,21 @@ export async function createNote(
     client.release();
   }
 }
+
+/** Sign a user out from the server side, as a revoked or expired session would. */
+export async function deleteSessions(userId: string): Promise<void> {
+  await pool.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+}
+
+/**
+ * Make every session lookup fail, as it would with the database down, until
+ * `restoreSessionLookups`. This affects every signed-in page on the server, so
+ * only specs in the `outage` project may use it.
+ */
+export async function breakSessionLookups(): Promise<void> {
+  await pool.query('ALTER TABLE IF EXISTS sessions RENAME TO sessions_offline');
+}
+
+export async function restoreSessionLookups(): Promise<void> {
+  await pool.query('ALTER TABLE IF EXISTS sessions_offline RENAME TO sessions');
+}

@@ -16,6 +16,7 @@ describe('patient error-messages', () => {
       'archive_failed',
       'context_save_failed',
       'rate_limit_exceeded',
+      'service_unavailable',
       'internal_error',
     ];
     for (const code of required) {

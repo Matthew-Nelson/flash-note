@@ -336,6 +336,18 @@ describe('generateNoteAction', () => {
 
   // --- Rate limiting ---
 
+  it.each([false, true])('refuses with service_unavailable when the rate limit check fails (pilot=%s)', async (pilotMode) => {
+    mockConfig.PILOT_MODE = pilotMode;
+    mockCheckRateLimit.mockRejectedValue(new Error('Rate limit check failed'));
+
+    try {
+      expect(await generateNoteAction(makeFormData())).toEqual({ success: false, error: 'service_unavailable' });
+      expect(mockGenerateNote).not.toHaveBeenCalled();
+    } finally {
+      mockConfig.PILOT_MODE = false;
+    }
+  });
+
   it('returns rate_limit_exceeded when rate limited', async () => {
     mockCheckRateLimit.mockResolvedValue({ success: false, limit: 30, remaining: 0, reset: 0 });
     const result = await generateNoteAction(makeFormData());

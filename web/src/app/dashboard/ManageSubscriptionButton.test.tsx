@@ -60,6 +60,18 @@ describe('ManageSubscriptionButton', () => {
     expect(button).toBeDisabled();
   });
 
+  it('says the outage is temporary on service_unavailable', async () => {
+    const user = userEvent.setup();
+    mockCreatePortalAction.mockResolvedValue({ success: false, error: 'service_unavailable' });
+
+    render(<ManageSubscriptionButton />);
+    await user.click(screen.getByRole('button', { name: /manage subscription/i }));
+
+    expect(
+      await screen.findByText("FlashNote is temporarily unavailable. You're still signed in. Please try again in a few minutes.")
+    ).toBeInTheDocument();
+  });
+
   it('shows error message when action returns error', async () => {
     const user = userEvent.setup();
     mockCreatePortalAction.mockResolvedValue({ success: false, error: 'billing_error' });

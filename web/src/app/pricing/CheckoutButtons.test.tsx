@@ -192,6 +192,18 @@ describe('CheckoutButtons', () => {
     expect(window.location.href).toBe('');
   });
 
+  it('says the outage is temporary on service_unavailable', async () => {
+    const user = userEvent.setup();
+    mockCreateCheckoutAction.mockResolvedValue({ success: false, error: 'service_unavailable' });
+
+    renderButtons();
+    await user.click(screen.getAllByRole('button', { name: /subscribe now/i })[0]);
+
+    expect(
+      await screen.findByText("FlashNote is temporarily unavailable. You're still signed in. Please try again in a few minutes.")
+    ).toBeInTheDocument();
+  });
+
   it('shows error for email_not_verified (Rule 2: curated message)', async () => {
     const user = userEvent.setup();
     mockCreateCheckoutAction.mockResolvedValue({

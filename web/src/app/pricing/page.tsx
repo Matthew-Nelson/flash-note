@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/server/lib/get-session';
+import { SessionUnavailableError } from '@/server/lib/session-unavailable-error';
 import { config } from '@/server/db/config';
 import type { SessionData } from '@/server/types';
 import { MarketingNav } from '@/components/MarketingNav';
@@ -124,8 +125,18 @@ function PricingContent({
   );
 }
 
+/** This page is public, so a failed session lookup shows it as signed out instead of an error. */
+async function getOptionalSession(): Promise<SessionData | null> {
+  try {
+    return await getSession();
+  } catch (error) {
+    if (error instanceof SessionUnavailableError) return null;
+    throw error;
+  }
+}
+
 export default async function PricingPage() {
-  const session = await getSession();
+  const session = await getOptionalSession();
   if (config.PILOT_MODE) redirect(session ? '/dashboard' : '/');
 
   return (

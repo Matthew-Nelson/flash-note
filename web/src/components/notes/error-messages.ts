@@ -1,3 +1,5 @@
+import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
+
 /**
  * Curated client-facing strings for note Server Action error codes.
  *
@@ -25,6 +27,7 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
   clinic_subscription_expired:
     "Your clinic's subscription has expired. Please contact your administrator.",
   rate_limit_exceeded: 'Too many requests. Please wait a moment and try again.',
+  service_unavailable: SERVICE_UNAVAILABLE_MESSAGE,
 
   // Plan 04-03 additions
   note_not_found:

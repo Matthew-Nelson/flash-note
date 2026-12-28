@@ -27,11 +27,10 @@ import {
 import { config } from '@/server/db/config';
 import { TransactionAbort } from '@/server/db/transaction';
 import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
-import { guardAction } from '@/server/lib/action-guard';
+import { guardAction, refuseOverLimit } from '@/server/lib/action-guard';
 import { logger } from '@/server/lib/logger';
 import { getRequestContext } from '@/server/lib/request-context';
 import {
-  checkRateLimit,
   rateLimitKey,
   generateRateLimit,
 } from '@/server/lib/rate-limit';
@@ -104,13 +103,11 @@ export async function generateNoteAction(
   }
 
   // 5. Rate limit (context already obtained above)
-  const rl = await checkRateLimit(
+  const refusal = await refuseOverLimit(
     generateRateLimit,
     rateLimitKey(context.ipAddress ?? 'unknown', session.userId)
   );
-  if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
-  }
+  if (refusal) return refusal;
 
   // 6. Load template with per-user style overrides (Plan 04-03 / PROMPT-03).
   //    The DAL returns null unless the template is built-in or the user's own.

@@ -114,6 +114,7 @@ web/src/
       webhooks/stripe/    # Stripe webhook Route Handler
       health/             # Health check (probes the DB)
       telemetry/          # Client error reports -> server logger
+      session-end/        # Clears the cookie of a session that has ended, then /login
       cleanup/webhook-events/  # Webhook event cleanup (not yet scheduled)
     layout.tsx, error.tsx, not-found.tsx, global-error.tsx
   components/             # React components
@@ -270,7 +271,7 @@ Standard error codes:
 - `trial_expired` - Free trial ended
 - `subscription_required` - Payment needed
 - `rate_limit_exceeded` - Too many requests
-- `service_unavailable` - A credential route could not check its rate limit, so it refused the request
+- `service_unavailable` - The database could not look up the session, or a rate limit could not be checked, so the request was refused
 
 ## File Naming Conventions
 
@@ -499,7 +500,7 @@ Every protected resource must be enforced on the server. Client-side auth checks
 3. **DAL functions**: Enforce resource-level authorization (e.g., user can only access their own data, org members can only access their org's data).
 
 **Specifically:**
-- Protected pages must call `getSession()` and redirect if null — don't rely solely on the proxy
+- Protected pages must call `getSession()` and redirect if null — don't rely solely on the proxy. It throws when the lookup fails; let that reach `error.tsx`, and never redirect to `/login` for it
 - Server Actions must validate the session before performing any operation
 - Subscription-gated features must check subscription status server-side via the DAL
 - Client-side `useAuth()` or similar hooks are for UI state only — never for security decisions
@@ -597,7 +598,7 @@ The proxy (`proxy.ts`) runs on every matched request on the Node.js runtime. Kee
 **Proxy DOES:**
 - Generate CSP nonces and set `Content-Security-Policy` headers
 - Read the session cookie and redirect unauthenticated users away from `/dashboard/*` (optimistic check — cookie exists)
-- Redirect users with a session cookie away from `/login` and `/signup` to `/dashboard`, unless the URL carries a known session-end `?reason=`, in which case the stale cookie is cleared
+- Redirect users with a session cookie away from `/login` and `/signup` to `/dashboard`. `/login` with a known session-end `?reason=` goes to `/api/session-end` instead, which looks the session up and clears the cookie only if it has ended
 - Redirect old `/dashboard/patients` and `/dashboard/notes` links to drop a `?q=` search term (search terms are PHI and are only sent in a request body)
 - Pass every other route through untouched (there is no public-route allowlist; only `/dashboard/*` is gated)
 - Skip `/api/*` entirely (excluded by the matcher), so Route Handlers get no proxy-set CSP header

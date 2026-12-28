@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-import { SHARED_USER_STATE } from './fixtures/web';
+import { SHARED_USER_STATE, fill, signInNewUser } from './fixtures/web';
+import { deleteSessions } from './helpers/db';
 
 /**
  * Navigation and routing E2E tests: protected-route redirects and auth-aware
@@ -48,9 +49,47 @@ test.describe('Authenticated Route Behavior', () => {
     await expect(page).toHaveURL('/dashboard');
   });
 
+  test('a signed-in user who opens a login link with a reason goes to the dashboard', async ({ page }) => {
+    await page.goto('/login?reason=session_expired');
+    await expect(page).toHaveURL('/dashboard');
+
+    await page.goto('/dashboard/settings');
+    await expect(page.getByRole('heading', { name: 'Account Settings', level: 1 })).toBeVisible();
+  });
+
   test('settings is accessible when authenticated', async ({ page }) => {
     await page.goto('/dashboard/settings');
     await expect(page.getByRole('heading', { name: 'Account Settings', level: 1 })).toBeVisible();
+  });
+});
+
+test.describe('A session that has ended', () => {
+  const EXPIRED = 'Your session has expired. Please sign in again.';
+
+  test('reaches the login page from a page load, and signup works afterwards', async ({ context, page }) => {
+    const user = await signInNewUser(page, { label: 'ended-load' });
+    await deleteSessions(user.id);
+
+    await page.goto('/dashboard/notes');
+    await expect(page.getByText(EXPIRED)).toBeVisible();
+    await expect(page).toHaveURL('/login');
+    expect((await context.cookies()).map((c) => c.name)).not.toContain('session_id');
+
+    await page.getByRole('link', { name: 'Sign up' }).click();
+    await expect(page).toHaveURL('/signup');
+  });
+
+  test('reaches the login page from a link inside the dashboard, and can sign in again', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'ended-link' });
+    await deleteSessions(user.id);
+
+    await page.getByRole('link', { name: 'Templates' }).click();
+    await expect(page.getByText(EXPIRED)).toBeVisible();
+
+    await fill(page.getByLabel('Email address'), user.email);
+    await fill(page.getByLabel('Password'), user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL('/dashboard');
   });
 });
 

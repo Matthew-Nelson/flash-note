@@ -1,0 +1,30 @@
+import { redirect } from 'next/navigation';
+import type { NextRequest } from 'next/server';
+
+import { isSessionEndReason } from '@/lib/session-end';
+import { getSession } from '@/server/lib/get-session';
+import { clearSessionCookie, getSessionToken } from '@/server/lib/session-cookie';
+import { SessionUnavailableError } from '@/server/lib/session-unavailable-error';
+
+/**
+ * The proxy sends a cookie holder here from `/login?reason=…`. The proxy can't
+ * look the session up and a page can't clear a cookie; this does both, and
+ * clears the cookie only when the session really has ended.
+ *
+ * It can't loop: `/login` shows the form once the cookie is gone, and in every
+ * other case the dashboard renders or shows that FlashNote is unavailable.
+ */
+export async function GET(request: NextRequest): Promise<never> {
+  let ended: boolean;
+  try {
+    ended = (await getSession()) === null;
+  } catch (error) {
+    if (!(error instanceof SessionUnavailableError)) throw error;
+    ended = false;
+  }
+  if (!ended) redirect('/dashboard');
+
+  if ((await getSessionToken()) !== null) await clearSessionCookie();
+  const reason = request.nextUrl.searchParams.get('reason');
+  redirect(isSessionEndReason(reason) ? `/login?reason=${reason}` : '/login');
+}
