@@ -23,7 +23,7 @@ FlashNote helps physical therapists turn shorthand into SOAP notes. The app is i
 ## Code Discipline
 
 - **Read the code before changing it.** Never assume: don't trust comments, names, plans, summaries, or memory. Re-read the files you'll modify at the start of each session.
-- **Fix bugs when you find them** in code you're working on. Don't defer them or call them out of scope, unless the fix needs genuinely unrelated infrastructure changes.
+- **Fix bugs when you find them** in code you're working on, and raise every known issue. Don't defer them or call them out of scope, unless the fix needs genuinely unrelated infrastructure changes.
 - **Take the correct approach, not the easy one.** "Acceptable for now" is not acceptable.
 - **Only change what's needed.** Don't refactor adjacent code or add docstrings to functions you didn't touch.
 - **Don't over-engineer.** No premature abstractions, single-use feature flags, or one-off helpers.
@@ -46,7 +46,7 @@ These are deliberate. Don't re-litigate them without new information. Reasons ar
 
 ## Code Conventions
 
-- `server/` is server-only. Its modules import the `server-only` package, so importing one from a Client Component fails the build.
+- `server/` is server-only. Modules there import the `server-only` package, so importing one from a Client Component fails the build. Add it to every new one.
 - `lib/` is shared by client and server: no database imports, no Node-only APIs.
 - `actions/` holds thin Server Actions, one file per domain. They handle cookies, call `server/`, and return results. ESLint rejects importing the database pool or `withTransaction` there.
 - Default to Server Components. Add `'use client'` only for browser APIs, event handlers, or client state. Never fetch client-side what the server can fetch.
@@ -58,7 +58,7 @@ These are deliberate. Don't re-litigate them without new information. Reasons ar
 All mutations from the UI use Server Actions.
 
 - Note, patient, and style-preference actions must call `guardAction` (`web/src/server/lib/action-guard.ts`) before any data access and return its refusal unchanged. Other signed-in actions use `requireSession` from the same file.
-- Validate input with Zod before using it in a query.
+- Validate input with Zod before any database access that uses it.
 - Return `{ success: true, data }` or `{ success: false, error }`, where `error` is a code and never a raw message (Rule 2).
 - Never `throw` for an expected error such as failed validation or auth. Throw only for unexpected ones, which reach `error.tsx`.
 - Next.js protects Server Actions against CSRF, so they need no extra handling.
@@ -68,7 +68,7 @@ All mutations from the UI use Server Actions.
 Use `app/api/.../route.ts` only for what can't be a Server Action, such as webhooks. Server Action CSRF protection does not apply to them:
 
 - A handler that changes data must verify a signature or secret, or implement CSRF protection.
-- One that must stay open, such as `/api/telemetry`, must be rate limited, validate its input with Zod, and return no user data.
+- A new one that must stay open and accepts input must be rate limited, validate that input with Zod, and return no user data. `/api/telemetry` is the example to follow.
 
 ### ID schemas
 
@@ -76,7 +76,7 @@ ID fields use `z.guid()`, never `z.uuid()`. The seeded SOAP template and section
 
 ### Error codes
 
-Reuse an existing code before adding one. User-facing text for them is in `web/src/components/notes/error-messages.ts` and `web/src/components/patients/error-messages.ts`.
+Reuse an existing code before adding one. Note and patient codes get their user-facing text in `web/src/components/notes/error-messages.ts` and `web/src/components/patients/error-messages.ts`. Auth and billing pages map their own.
 
 Common ones: `unauthenticated`, `email_not_verified`, `invalid_credentials`, `trial_expired`, `subscription_required`, `rate_limit_exceeded`, and `service_unavailable` (the session or a rate limit could not be checked, so the request was refused). `session_expired` is the `?reason=` a page sends to `/login`, not a code that actions return.
 
@@ -121,7 +121,7 @@ These are requirements, not guidelines. Code and docs cite them by number, so ne
 
 Writes that must succeed or fail together MUST run in `withTransaction` (`web/src/server/db/transaction.ts`), using the `client` it passes in. Sequential `pool.query()` calls guarantee nothing. Any throw rolls back and is rethrown; for an expected refusal, throw `new TransactionAbort('error_code')`.
 
-This covers password reset, sign-in, registration, and any other multi-table write. Two paths keep their own transaction on one client: `withBillingTransaction` (`web/src/server/dal/users.ts`) and the pilot generation reservation (`web/src/server/dal/pilot-generation.ts`).
+This covers any multi-table write, including sign-in, registration, and password reset, which must update the password, delete every session, and reset the lockout together. Two paths keep their own transaction on one client: `withBillingTransaction` (`web/src/server/dal/users.ts`) and the pilot generation reservation (`web/src/server/dal/pilot-generation.ts`).
 
 ### Rule 2: Never Display Server Error Messages to Users
 
@@ -137,14 +137,14 @@ On logout, ALL of these must happen:
 - **Server**: delete the session row and clear the session cookie.
 - **Client**: clear generated notes and input fields (quick notes, patient context), clear the clipboard, and abort in-flight requests.
 
-Set state to empty explicitly. Components that hold PHI use `usePhiCleanup` (`web/src/hooks/use-phi-cleanup.ts`).
+Set state to empty explicitly. Components that hold PHI must use `usePhiCleanup` (`web/src/hooks/use-phi-cleanup.ts`).
 
 ### Rule 5: All Data Access MUST Go Through the DAL
 
 `web/src/server/dal/` is the single point of authorization enforcement: may this user see this record, not just is someone signed in.
 
 - Pages, components, actions, and Route Handlers must never import the pool or contain SQL. All SQL lives in the DAL.
-- Every DAL function that returns a user's data must take a `userId` or a `QueryScope` and filter on it. No "trust the caller". Only lookups that establish who the user is, by email or token hash, come before that.
+- Every DAL function that returns a user's data must take a `userId` or a `QueryScope` and filter on it. No "trust the caller". Only lookups that come before there is a user, by email, token hash, or invite code, are exempt.
 
 ### Rule 6: Tests Must Exercise Real Security Mechanisms
 
@@ -158,7 +158,7 @@ Security-critical paths (auth, authorization, data handling) must have tests. Se
 
 ### Rule 7: Error Messages MUST Be Generic in All Environments
 
-Never return a raw `err.message` from the server, even in development or staging, where test data may be realistic. Details belong in server logs.
+Never return a raw `err.message` or a stack trace from the server, even in development or staging, where test data may be realistic. Details belong in server logs.
 
 ### Rule 8: Server-Side Authorization Is Mandatory (Never Client-Only)
 
@@ -199,7 +199,7 @@ Silent failures are unacceptable. Use `logger` (`web/src/server/lib/logger.ts`) 
 
 - If you catch an error and don't rethrow it, log it at `error` level with context. Failures in billing, audit logging, auth, note generation, security controls, and external services are always `error`.
 - Use `warn` or lower for expected refusals (invalid input, missing auth, a user reaching a rate limit) and for background work that retries itself.
-- Every entry has a `source` and, for errors, an `errorType`, both in `snake_case`: `{ err: error, source: 'action_save_note', errorType: 'save_note_failed', userId }`. The source names the module, such as `dal_usage`.
+- Every entry has a `source` and, for errors, an `errorType`, both in `snake_case`: `{ err: error, source: 'action_save_note', errorType: 'save_note_failed', userId }`. The source names the module, in new code with its kind first: `dal_`, `service_`, `action_`, `route_`, or `client_`, such as `dal_usage`.
 - Safe to log: UUIDs (`userId`, `sessionId`, resource IDs), status codes, durations, counts.
 - **NEVER log:** patient names, note content, diagnosis or treatment; email addresses (use `userId`); request or response bodies; search terms; URLs with their query string; error text built from user input.
 
@@ -213,7 +213,7 @@ pnpm build          # Production build
 pnpm test:db        # Integration tests; needs DATABASE_URL_TEST, a local database ending in _test
 pnpm test:e2e       # Playwright: recreates flashnote_e2e, starts its own server on :3100
 pnpm db:migrate     # Run migrations
-pnpm check:ai       # Sends a fictional case to the real model (billed); run before deploying prompt or model changes
+pnpm check:ai <gcp-project>  # Sends a fictional case to the real model (billed); run before deploying prompt or model changes
 ```
 
 The pilot deploys by hand. See [how each part deploys](docs/LAUNCH_CHECKLIST.md#how-each-part-deploys).

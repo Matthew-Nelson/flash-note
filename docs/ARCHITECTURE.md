@@ -81,7 +81,7 @@ PHI and notes:
 - `note_templates`, `note_template_sections`: the built-in SOAP template is seeded with fixed IDs that are not RFC 9562 UUIDs
 - `user_style_preferences`: each user's style per section
 
-Queries on patients, notes, and versions take a `QueryScope` (`web/src/server/dal/scope.ts`). It can be a user or an organization, but every page and action passes a user scope today, so clinic members do not see each other's records.
+Queries on patients, notes, and versions take a `userId` or a `QueryScope` (`web/src/server/dal/scope.ts`). A scope can be a user or an organization, but every page and action passes a user scope today, so clinic members do not see each other's records.
 
 ## Requests
 
