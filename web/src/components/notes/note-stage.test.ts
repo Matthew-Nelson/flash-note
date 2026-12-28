@@ -11,6 +11,7 @@ const note: GenerateNoteResponse = {
   templateId: 't1',
   content: [{ sectionId: 's1', title: 'Subjective', content: 'Drafted.' }],
   draft: { generationId: 'g1', salt: 's1' },
+  patientContext: null,
   hallucinationIssues: [],
   metadata: { generationTimeMs: 1000 },
 };

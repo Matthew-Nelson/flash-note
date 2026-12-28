@@ -53,7 +53,7 @@ For a sizing example, assume 4,000 input and 2,000 billed output tokens includin
 - **Follow-up retrieval.** Validate whether one clinician-selected prior visit improves a draft before introducing ranked retrieval or embeddings.
 - **Previous visits panel.** A linked patient's earlier notes, shown for reference while writing a new one. Tabled for now.
 
-- **Draft and note management.** Explore section-level fill-in prompts, focused regeneration with review and quota accounting, and billing-code explanations with a licensing check before using official wording. Other candidates include patient and date filters, generated titles, PDF export, and time-saved reporting. The [Additional Context decision](https://github.com/Matthew-Nelson/flash-note/issues/162) is open.
+- **Draft and note management.** Explore section-level fill-in prompts, focused regeneration with review and quota accounting, and billing-code explanations with a licensing check before using official wording. Other candidates include patient and date filters, generated titles, PDF export, and time-saved reporting.
 - **Quality.** Candidate investments include automated accessibility checks, browser coverage for copy and rate-limit behavior, and CI secret scanning.
 - **Retention and teams.** Consider per-user shorthand macros, edits that create a new saved version, and clinic workflows for usage, membership, shared templates, and seat billing if the pilot supports pursuing them. Earlier design context is in the [historical gating strategy](https://github.com/Matthew-Nelson/flash-note/blob/bac14f6460a91f9ad03698ff66ab9ce0460ca7c3/docs/planning/APP_GATING_STRATEGY.md).
 

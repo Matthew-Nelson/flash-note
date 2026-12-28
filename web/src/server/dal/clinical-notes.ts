@@ -32,7 +32,7 @@ import type {
 
 const CLINICAL_NOTE_COLUMNS = `id, user_id, organization_id, patient_id, template_id,
                                note_type, content, quick_notes, patient_context,
-                               modality, duration_minutes, generation_time_ms,
+                               modality, duration_minutes, generation_time_ms, generation_id,
                                archived_at, created_at, updated_at,
                                to_char(visit_date, 'YYYY-MM-DD') AS visit_date`;
 
@@ -68,6 +68,7 @@ function rowToClinicalNote(row: ClinicalNoteRow): ClinicalNote {
       row.modality === null ? null : modalitySchema.parse(row.modality),
     durationMinutes: row.duration_minutes,
     generationTimeMs: row.generation_time_ms,
+    generationId: row.generation_id,
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -161,7 +162,7 @@ export async function findClinicalNoteById(
   const result = await (client ?? db).query<ClinicalNoteWithPatientRow>(
     `SELECT cn.id, cn.user_id, cn.organization_id, cn.patient_id, cn.template_id,
             cn.note_type, cn.content, cn.quick_notes, cn.patient_context,
-            cn.modality, cn.duration_minutes, cn.generation_time_ms,
+            cn.modality, cn.duration_minutes, cn.generation_time_ms, cn.generation_id,
             cn.archived_at, cn.created_at, cn.updated_at,
             to_char(cn.visit_date, 'YYYY-MM-DD') AS visit_date,
             p.first_name AS patient_first_name, p.last_name AS patient_last_name
@@ -298,7 +299,7 @@ export async function findClinicalNotesByScope(
   const listResult = await db.query<ClinicalNoteWithPatientRow>(
     `SELECT cn.id, cn.user_id, cn.organization_id, cn.patient_id, cn.template_id,
             cn.note_type, cn.content, cn.quick_notes, cn.patient_context,
-            cn.modality, cn.duration_minutes, cn.generation_time_ms,
+            cn.modality, cn.duration_minutes, cn.generation_time_ms, cn.generation_id,
             cn.archived_at, cn.created_at, cn.updated_at,
             to_char(cn.visit_date, 'YYYY-MM-DD') AS visit_date,
             p.first_name AS patient_first_name, p.last_name AS patient_last_name

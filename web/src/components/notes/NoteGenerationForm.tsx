@@ -283,7 +283,8 @@ function NoteDraftForm({
       formData.set('noteType', noteType);
       formData.set('content', JSON.stringify(content));
       formData.set('attempt', String(attempt));
-      formData.set('draft', JSON.stringify({ ...note.draft, content: note.content }));
+      // As JSON: a plain form field would turn a line break into \r\n and no longer match.
+      formData.set('draft', JSON.stringify({ ...note.draft, content: note.content, patientContext: note.patientContext }));
       formData.set('quickNotes', shorthand);
       formData.set('modality', modality);
       if (duration.trim()) formData.set('durationMinutes', duration);

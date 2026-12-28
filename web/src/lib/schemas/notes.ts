@@ -64,15 +64,11 @@ const generatedDraftSchema = z.object({
   content: z.array(noteSectionSchema.extend({
     content: z.string().max(GENERATED_SECTION_MAX_LENGTH),
   })).min(1).max(20),
+  /** What the AI was given: a linked patient's saved context, or what was typed. */
+  patientContext: z.string().max(2000).nullable(),
 });
 
-/**
- * saveNoteSchema — accepted by saveNoteAction (Plan 04-03).
- *
- * B-3: `patientContextSnapshot` is explicitly declared. Without this field
- * Zod strict-mode strips the key on parse and saveNoteAction can't persist
- * the context snapshot captured at generation time.
- */
+/** saveNoteSchema — accepted by saveNoteAction (Plan 04-03). */
 export const saveNoteSchema = z.object({
   visitDate: z.iso.date()
     .refine(value => !value.startsWith('0000-'))
@@ -87,7 +83,6 @@ export const saveNoteSchema = z.object({
   /** Goes up each time the browser saves, so a late save can't undo a newer one. */
   attempt: z.coerce.number().int().min(1).max(1000),
   quickNotes: z.string().overwrite(toStorableText).trim().min(10).max(5000),
-  patientContextSnapshot: z.string().max(2000).nullable().optional(),
   modality: z.enum(['in_person', 'telehealth']).nullable().optional(),
   durationMinutes: z.coerce.number().int().min(1).max(480).nullable().optional(),
   generationTimeMs: z.coerce.number().int().min(0).nullable().optional(),

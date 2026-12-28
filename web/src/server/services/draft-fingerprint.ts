@@ -10,6 +10,7 @@ export interface GeneratedDraft {
   templateId: string;
   patientId: string | null;
   quickNotes: string;
+  patientContext: string | null;
   sections: NoteSection[];
 }
 
@@ -21,6 +22,7 @@ export function fingerprintDraft(salt: string, draft: GeneratedDraft): Buffer {
     draft.templateId,
     draft.patientId,
     draft.quickNotes,
+    draft.patientContext,
     draft.sections.map((section) => [section.sectionId, section.title, section.content]),
   ]);
   return createHash('sha256').update(serialised).digest();

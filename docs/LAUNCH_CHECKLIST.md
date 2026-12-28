@@ -211,7 +211,7 @@ The pilot is not approved for real patient information. Signup and the in-app re
 
 | Place | What it could hold |
 |-------|--------------------|
-| Neon tables | `patients` (name, date of birth, phone, email, context), `clinical_notes` (note text, original shorthand, patient context), and `note_versions` (the text of every saved section, including AI text the clinician replaced before saving). `note_generations` has a row for every generated draft, saved or not, with a fingerprint instead of its text. Archiving a note or patient only hides it. |
+| Neon tables | `patients` (name, date of birth, phone, email, context), `clinical_notes` (note text, original shorthand, and the patient or additional context given to the AI), and `note_versions` (the text of every saved section, including AI text the clinician replaced before saving). `note_generations` has a row for every generated draft, saved or not, with a fingerprint instead of its text. Archiving a note or patient only hides it. |
 | Neon history, branches, and snapshots | Earlier states of those tables. The repo does not record the history window or whether other branches or snapshots exist, so check the Neon project. |
 | Vertex AI | Each generation sends the shorthand and patient context to Google, and automatic retries send them again, even if the note was never saved. The app does not control what Google keeps. Check Google's current data governance terms for Vertex AI, including caching and abuse monitoring. |
 | Cloudflare | Traffic to `pilot.flashnote.co` passes through the Worker in `edge/`. It is set not to cache or log requests. Check Cloudflare's own terms for what it keeps. |

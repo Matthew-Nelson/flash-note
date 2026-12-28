@@ -136,6 +136,8 @@ export interface ClinicalNote {
   modality: 'in_person' | 'telehealth' | null;
   durationMinutes: number | null;
   generationTimeMs: number | null;
+  /** Null for a note no model wrote, or one saved before drafts were fingerprinted. */
+  generationId: string | null;
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

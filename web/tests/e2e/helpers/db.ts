@@ -101,15 +101,19 @@ export async function findUserByEmail(
 
 export async function createPatient(
   userId: string,
-  patient: { firstName: string; lastName: string; dateOfBirth?: string },
+  patient: { firstName: string; lastName: string; dateOfBirth?: string; context?: string },
 ): Promise<{ id: string }> {
   const result = await pool.query<{ id: string }>(
-    'INSERT INTO patients (user_id, first_name, last_name, date_of_birth) VALUES ($1, $2, $3, $4) RETURNING id',
-    [userId, patient.firstName, patient.lastName, patient.dateOfBirth ?? null],
+    'INSERT INTO patients (user_id, first_name, last_name, date_of_birth, context) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+    [userId, patient.firstName, patient.lastName, patient.dateOfBirth ?? null, patient.context ?? null],
   );
   const row = result.rows[0];
   if (!row) throw new Error('createPatient: INSERT returned no row');
   return { id: row.id };
+}
+
+export async function setPatientContext(patientId: string, context: string): Promise<void> {
+  await pool.query('UPDATE patients SET context = $2 WHERE id = $1', [patientId, context]);
 }
 
 // Builtin SOAP template and its sections, seeded by migration 002

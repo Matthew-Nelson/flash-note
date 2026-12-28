@@ -64,6 +64,7 @@ async function reviewWithOpenEdit(props: NoteGenerationFormProps = {}) {
       templateId: 't1',
       content: CONTENT,
       draft: { generationId: 'g1', salt: 's1' },
+      patientContext: 'Given\nto the AI',
       hallucinationIssues: [],
       metadata: { generationTimeMs: 1000 },
     },
@@ -108,7 +109,7 @@ it('keeps an unsaved section edit when the save fails, and sends it on the retry
   // The server ignores a save that arrives after a later one
   expect(mockSaveNoteAction.mock.calls.map(([form]) => form.get('attempt'))).toEqual(['1', '2']);
   // The AI's own text goes along unedited, with what proves it
-  expect(JSON.parse(retried.get('draft') as string)).toEqual({ generationId: 'g1', salt: 's1', content: CONTENT });
+  expect(JSON.parse(retried.get('draft') as string)).toEqual({ generationId: 'g1', salt: 's1', content: CONTENT, patientContext: 'Given\nto the AI' });
 
   // React ties transitions together, so one left pending would keep a later
   // test's save pending too.

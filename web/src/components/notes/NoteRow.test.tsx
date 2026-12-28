@@ -24,6 +24,7 @@ function note(overrides: Partial<ClinicalNoteWithPatient> = {}): NoteListItem {
     modality: 'in_person',
     durationMinutes: 45,
     generationTimeMs: 1000,
+    generationId: null,
     archivedAt: null,
     visitDate: null,
     createdAt: new Date('2026-04-18T00:00:00.000Z'),

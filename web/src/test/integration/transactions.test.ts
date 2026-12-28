@@ -71,7 +71,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('action transactions with Postgr
   async function saveNote(): Promise<string> {
     const generated = await notes.generateNoteAction(toFormData({ noteType: 'daily_note', quickNotes: SHORTHAND }));
     if (!generated.success) throw new Error(`Expected a draft, got ${generated.error}`);
-    const { content, draft } = generated.data;
+    const { content, draft, patientContext } = generated.data;
     const saved = await notes.saveNoteAction(toFormData({
       templateId: TEMPLATE_ID,
       noteType: 'daily_note',
@@ -79,7 +79,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('action transactions with Postgr
       quickNotes: SHORTHAND,
       content: JSON.stringify(content),
       attempt: '1',
-      draft: JSON.stringify({ ...draft, content }),
+      draft: JSON.stringify({ ...draft, content, patientContext }),
     }));
     if (!saved.success) throw new Error(`Expected the note to save, got ${saved.error}`);
     return saved.data.id;

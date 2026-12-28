@@ -219,7 +219,7 @@ describe('noteIdSchema', () => {
 });
 
 // ============================================================================
-// Phase 4 — saveNoteSchema (B-3 patientContextSnapshot explicit field)
+// Phase 4 — saveNoteSchema
 // ============================================================================
 
 describe('saveNoteSchema', () => {
@@ -238,6 +238,7 @@ describe('saveNoteSchema', () => {
     draft: {
       generationId: '00000000-0000-4000-8000-0000000000a1',
       salt: 's1',
+      patientContext: null,
       content: [
         {
           sectionId: '00000000-0000-0000-0000-000000000011',
@@ -268,33 +269,11 @@ describe('saveNoteSchema', () => {
     expect(saveNoteSchema.safeParse(validSave).success).toBe(true);
   });
 
-  it('B-3: preserves patientContextSnapshot when explicitly provided', () => {
-    const result = saveNoteSchema.safeParse({
-      ...validSave,
-      patientContextSnapshot: 'hx TKA 2024',
-    });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.patientContextSnapshot).toBe('hx TKA 2024');
-    }
-  });
-
-  it('accepts null patientContextSnapshot', () => {
-    const result = saveNoteSchema.safeParse({
-      ...validSave,
-      patientContextSnapshot: null,
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects patientContextSnapshot over 2000 chars', () => {
-    const result = saveNoteSchema.safeParse({
-      ...validSave,
-      patientContextSnapshot: 'a'.repeat(2001),
-    });
-    expect(issues(result)).toMatchObject([
-      { path: 'patientContextSnapshot', code: 'too_big' },
-    ]);
+  it('requires the context the AI was given, up to the length a patient record allows', () => {
+    const save = (patientContext: unknown) => saveNoteSchema.safeParse({ ...validSave, draft: { ...validSave.draft, patientContext } });
+    expect(save('a'.repeat(2000)).success).toBe(true);
+    expect(issues(save('a'.repeat(2001)))).toMatchObject([{ path: 'draft.patientContext', code: 'too_big' }]);
+    expect(issues(save(undefined))).toMatchObject([{ path: 'draft.patientContext', code: 'invalid_type' }]);
   });
 
   it('rejects empty content array', () => {
@@ -508,7 +487,7 @@ describe('seeded default template IDs', () => {
       noteType: 'daily_note',
       attempt: 1,
       content,
-      draft: { generationId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', salt: 's1', content },
+      draft: { generationId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', salt: 's1', patientContext: null, content },
       quickNotes: 'pt c/o knee pain, ROM improving',
     });
     expect(result.success).toBe(true);

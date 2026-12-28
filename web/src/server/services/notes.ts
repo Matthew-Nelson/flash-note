@@ -60,9 +60,8 @@ export async function recordGeneration(
  * Locks the generation, then the note. Edits and archiving lock only the note,
  * so they can't deadlock with this.
  *
- * The patient context stored with the note is read from the patient inside the
- * transaction. `input.patientContextSnapshot` comes from the client, which could
- * misstate what context was in play, so it is never persisted.
+ * The patient context stored with the note is the text the AI was given, not the
+ * patient's current one. It comes from the browser, but the fingerprint covers it.
  */
 export async function saveNote(
   session: SessionData,
@@ -79,6 +78,7 @@ export async function saveNote(
       templateId: input.templateId,
       patientId: input.patientId ?? null,
       quickNotes: input.quickNotes,
+      patientContext: draft.patientContext,
       sections: draft.content,
     });
     if (
@@ -98,11 +98,8 @@ export async function saveNote(
       throw new TransactionAbort('template_unavailable');
     }
 
-    let patientContext: string | null = null;
-    if (input.patientId) {
-      const patient = await findPatientById(scope, input.patientId, client);
-      if (!patient) throw new TransactionAbort('patient_not_found');
-      patientContext = patient.context;
+    if (input.patientId && !(await findPatientById(scope, input.patientId, client))) {
+      throw new TransactionAbort('patient_not_found');
     }
 
     const note = await createClinicalNote(
@@ -115,7 +112,7 @@ export async function saveNote(
         noteType: input.noteType,
         content,
         quickNotes: input.quickNotes,
-        patientContext,
+        patientContext: draft.patientContext,
         modality: input.modality ?? null,
         durationMinutes: input.durationMinutes ?? null,
         generationTimeMs: input.generationTimeMs ?? null,

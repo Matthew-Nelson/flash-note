@@ -434,6 +434,7 @@ describe('generateNoteAction', () => {
         templateId: SOAP_TEMPLATE_ID,
         patientId: null,
         quickNotes: 'pt reports pain 5/10, ROM improving, strength getting better',
+        patientContext: null,
         sections: result.data.content,
       }),
       model: 'gemini-2.5-flash',
@@ -737,7 +738,9 @@ describe('generateNoteAction', () => {
     });
 
     // userId in the form is client-supplied; the patient lookup must use the session user.
-    await generateNoteAction(makeFormData({ patientId: PATIENT_ID, userId: 'user-2' }));
+    const result = await generateNoteAction(makeFormData({ patientId: PATIENT_ID, userId: 'user-2' }));
+
+    expect(result).toMatchObject({ success: true, data: { patientContext: 'SERVER_DB_PATIENT_CONTEXT' } });
 
     expect(mockFindPatientById).toHaveBeenCalledWith(
       { type: 'user', userId: 'user-1' },
@@ -818,6 +821,8 @@ const DRAFT_CONTENT = [
   { sectionId: PLA_ID, title: 'Plan', content: 'P content' },
 ];
 
+const AI_CONTEXT = 'PHI_CONTEXT_GIVEN_TO_THE_AI';
+
 /** A save of an unedited draft, with its fingerprint stored for the server to find. */
 function makeSaveFormData(overrides: Record<string, string> = {}): FormData {
   const fields = {
@@ -825,7 +830,7 @@ function makeSaveFormData(overrides: Record<string, string> = {}): FormData {
     visitDate: '2024-02-29',
     noteType: 'daily_note',
     content: JSON.stringify(DRAFT_CONTENT),
-    draft: JSON.stringify({ generationId: GENERATION_ID, salt: 'salt', content: DRAFT_CONTENT }),
+    draft: JSON.stringify({ generationId: GENERATION_ID, salt: 'salt', content: DRAFT_CONTENT, patientContext: AI_CONTEXT }),
     attempt: '2',
     quickNotes: 'pt reports pain 5/10, ROM improving, strength gaining',
     ...overrides,
@@ -837,6 +842,7 @@ function makeSaveFormData(overrides: Record<string, string> = {}): FormData {
       templateId: fields.templateId,
       patientId: overrides.patientId ?? null,
       quickNotes: fields.quickNotes,
+      patientContext: AI_CONTEXT,
       sections: DRAFT_CONTENT,
     }),
     model: 'gemini-2.5-flash',
@@ -891,7 +897,7 @@ describe('saveNoteAction', () => {
   it('refuses text that does not match its draft, and logs only identifiers', async () => {
     const forged = DRAFT_CONTENT.map((s) => ({ ...s, content: 'Not what the AI wrote' }));
     expect(await saveNoteAction(makeSaveFormData({
-      draft: JSON.stringify({ generationId: GENERATION_ID, salt: 'salt', content: forged }),
+      draft: JSON.stringify({ generationId: GENERATION_ID, salt: 'salt', content: forged, patientContext: AI_CONTEXT }),
     }))).toEqual({ success: false, error: 'draft_unverified' });
 
     expect(mockCreateClinicalNote).not.toHaveBeenCalled();
@@ -1066,38 +1072,18 @@ describe('saveNoteAction', () => {
     expect(result).toEqual({ success: true, data: { id: NOTE_ID } });
   });
 
-  // --- M-5: Server-authoritative patientContext snapshot ---
+  // --- The context saved is the context the AI was given ---
 
-  it('M-5: re-loads patient inside the transaction and overrides client-supplied snapshot', async () => {
-    mockFindPatientById.mockResolvedValueOnce({
-      id: PATIENT_ID,
-      firstName: 'Pat',
-      lastName: 'Zero',
-      context: 'SERVER_DB_VALUE',
-    });
+  it('checks the patient inside the transaction, and saves the context from the draft rather than its current one', async () => {
+    mockFindPatientById.mockResolvedValueOnce({ id: PATIENT_ID, firstName: 'Pat', lastName: 'Zero', context: 'CHANGED_SINCE' });
 
-    const fd = makeSaveFormData({
-      patientId: PATIENT_ID,
-      patientContextSnapshot: 'CLIENT_SUPPLIED_VALUE',
-    });
-    await saveNoteAction(fd);
+    expect(await saveNoteAction(makeSaveFormData({ patientId: PATIENT_ID }))).toMatchObject({ success: true });
 
-    // findPatientById MUST be called with the client arg (proves inside-tx)
-    expect(mockFindPatientById).toHaveBeenCalledWith(
-      { type: 'user', userId: 'user-1' },
-      PATIENT_ID,
-      poolClient,
-    );
-    // createClinicalNote MUST receive the server value, not the client value
+    expect(mockFindPatientById).toHaveBeenCalledWith({ type: 'user', userId: 'user-1' }, PATIENT_ID, poolClient);
     expect(mockCreateClinicalNote).toHaveBeenCalledWith(
       poolClient,
       expect.anything(),
-      expect.objectContaining({ patientContext: 'SERVER_DB_VALUE' }),
-    );
-    expect(mockCreateClinicalNote).not.toHaveBeenCalledWith(
-      poolClient,
-      expect.anything(),
-      expect.objectContaining({ patientContext: 'CLIENT_SUPPLIED_VALUE' }),
+      expect.objectContaining({ patientContext: AI_CONTEXT }),
     );
   });
 
@@ -1140,10 +1126,7 @@ describe('saveNoteAction', () => {
       context: 'PHI_CTX_VALUE',
     });
 
-    await saveNoteAction(makeSaveFormData({
-      patientId: PHI_PATIENT_ID,
-      patientContextSnapshot: 'PHI_CLIENT_SNAPSHOT',
-    }));
+    await saveNoteAction(makeSaveFormData({ patientId: PHI_PATIENT_ID }));
 
     expect(mockLogger.error).toHaveBeenCalled();
     const logPayload = JSON.stringify(mockLogger.error.mock.calls[0][0]);
@@ -1151,7 +1134,7 @@ describe('saveNoteAction', () => {
       'PHI_FIRST_NAME',
       'PHI_LAST_NAME',
       'PHI_CTX_VALUE',
-      'PHI_CLIENT_SNAPSHOT',
+      AI_CONTEXT,
       'pt reports pain',
       'S content',
     ]) {
