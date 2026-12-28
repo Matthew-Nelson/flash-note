@@ -144,17 +144,45 @@ import {
 
 import { checkRateLimit } from '@/server/lib/rate-limit';
 
+/** The whole refusal for a form in which exactly these fields are invalid. */
+const invalidFields = (...fields: string[]) => ({
+  success: false,
+  error: 'validation_error',
+  fieldErrors: Object.fromEntries(fields.map((field) => [field, ['Validation failed']])),
+});
+
 describe('auth actions', () => {
   beforeEach(() => {
     mockConfig.REGISTRATION_MODE = 'open';
     mockConfig.PILOT_MODE = false;
   });
 
+  describe('validation errors name the invalid fields with a generic message', () => {
+    const passwords = { password: 'Password1', confirmPassword: 'Password1' };
+    const signup = { ...passwords, email: 'a@b.com', acceptedLegalTerms: 'true' };
+
+    it.each([
+      ['loginAction', ['email'], loginAction, { email: 'bad', password: 'x' }],
+      ['loginAction', ['password'], loginAction, { email: 'a@b.com', password: '' }],
+      ['registerAction', ['confirmPassword'], registerAction, { ...signup, confirmPassword: 'Password2' }],
+      ['registerAction', ['inviteCode'], registerAction, { ...signup, inviteCode: 'A'.repeat(21) }],
+      ['requestPasswordResetAction', ['email'], requestPasswordResetAction, { email: 'bad' }],
+      ['resetPasswordAction', ['token', 'password', 'confirmPassword'], resetPasswordAction, {}],
+      ['resetPasswordAction', ['confirmPassword'], resetPasswordAction, { ...passwords, token: 't', confirmPassword: 'Password2' }],
+      ['verifyEmailAction', ['token'], verifyEmailAction, { token: '' }],
+      ['resendVerificationAction', ['email'], resendVerificationAction, { email: 'bad' }],
+      ['validateInviteCodeAction', ['code'], validateInviteCodeAction, { code: '' }],
+    ])('%s: %j', async (_name, invalid, action, fields) => {
+      expect(await action(toFormData(fields))).toEqual(invalidFields(...invalid));
+      expect(checkRateLimit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('loginAction', () => {
     it('rejects invalid input', async () => {
       const result = await loginAction(toFormData({ email: 'not-an-email', password: '' }));
 
-      expect(result).toMatchObject({ success: false, error: 'validation_error', fieldErrors: expect.any(Object) });
+      expect(result).toEqual(invalidFields('email', 'password'));
       expect(mockLogin).not.toHaveBeenCalled();
     });
 
@@ -215,7 +243,7 @@ describe('auth actions', () => {
     it('rejects invalid input', async () => {
       const result = await registerAction(toFormData({ email: 'bad', password: 'x' }));
 
-      expect(result).toMatchObject({ success: false, error: 'validation_error' });
+      expect(result).toEqual(invalidFields('email', 'password', 'confirmPassword', 'acceptedLegalTerms'));
       expect(mockRegister).not.toHaveBeenCalled();
     });
 
@@ -312,7 +340,7 @@ describe('auth actions', () => {
     ])('refuses a signup that sends %s', async (_label, fields) => {
       const result = await registerAction(toFormData({ ...signup, ...fields }));
 
-      expect(result).toMatchObject({ success: false, error: 'validation_error', fieldErrors: { fictionalOnly: [expect.any(String)] } });
+      expect(result).toEqual(invalidFields('fictionalOnly'));
       expect(mockRegister).not.toHaveBeenCalled();
       expect(mockSetSessionCookie).not.toHaveBeenCalled();
     });
@@ -373,7 +401,7 @@ describe('auth actions', () => {
       email: 'a@b.com', password: 'Password1', confirmPassword: 'Password1', fictionalOnly: 'true',
     }));
 
-    expect(result).toMatchObject({ success: false, error: 'validation_error', fieldErrors: { acceptedLegalTerms: [expect.any(String)] } });
+    expect(result).toEqual(invalidFields('acceptedLegalTerms'));
     expect(mockRegister).not.toHaveBeenCalled();
   });
 
