@@ -89,7 +89,7 @@ export function CheckoutButtons({
           break;
         case 'subscription_exists':
           setError(
-            'You already have an active subscription. Manage your subscription from the dashboard.'
+            'You already have a subscription. Manage it from the dashboard.'
           );
           break;
         case 'invalid_price_id':
