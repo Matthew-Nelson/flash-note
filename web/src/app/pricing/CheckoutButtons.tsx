@@ -159,10 +159,6 @@ export function CheckoutButtons({
             </li>
             <li className="flex items-center gap-3 text-fn-text-secondary">
               <CheckIcon />
-              HIPAA-compliant
-            </li>
-            <li className="flex items-center gap-3 text-fn-text-secondary">
-              <CheckIcon />
               Email support
             </li>
           </ul>

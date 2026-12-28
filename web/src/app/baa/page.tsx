@@ -6,7 +6,7 @@ import { config } from '@/server/db/config';
 
 export const metadata: Metadata = {
   title: 'Business Associate Agreement | FlashNote',
-  description: 'FlashNote Business Associate Agreement (BAA) - HIPAA-compliant terms for covered entities using our service.',
+  description: 'FlashNote Business Associate Agreement. Draft, not yet available.',
 };
 
 export default function BaaPage() {

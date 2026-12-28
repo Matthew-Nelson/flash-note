@@ -100,6 +100,14 @@ describe('PricingPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('makes no compliance, BAA or note storage claim', async () => {
+    mockGetSession.mockResolvedValue(null);
+
+    render(await PricingPage());
+
+    expect(screen.getByRole('main')).not.toHaveTextContent(/HIPAA|BAA|store patient notes/i);
+  });
+
   it('passes the configured Stripe price IDs to CheckoutButtons', async () => {
     // Price IDs are read from env at module load, so reload the page module after stubbing
     vi.stubEnv('NEXT_PUBLIC_STRIPE_PRICE_MONTHLY', 'price_monthly_test');

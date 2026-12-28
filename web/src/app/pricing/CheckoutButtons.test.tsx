@@ -77,6 +77,12 @@ describe('CheckoutButtons', () => {
     expect(buttons).toHaveLength(2); // monthly + annual
   });
 
+  it('lists no compliance claim among the plan features', () => {
+    const { container } = renderButtons();
+
+    expect(container).not.toHaveTextContent(/HIPAA/i);
+  });
+
   it('renders Start Free Trial buttons when not authenticated', () => {
     renderButtons({ isAuthenticated: false });
 
