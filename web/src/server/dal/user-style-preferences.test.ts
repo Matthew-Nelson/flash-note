@@ -3,7 +3,6 @@ import { mockDbQuery } from '@/test/dal-helpers';
 import { createMockUserStylePreferenceRow } from '@/test/factories/user-style-preference-factory';
 import {
   upsertUserSectionStyle,
-  findUserStylePreferences,
 } from './user-style-preferences';
 
 const USER_A = '00000000-0000-0000-0000-0000000000a1';
@@ -107,43 +106,6 @@ describe('user-style-preferences DAL', () => {
       expect(sql).toContain('WHERE nts.id = $2');
       expect(sql).toContain('COALESCE($3::text, nts.verbosity)');
       expect(sql).toContain('COALESCE($4::text, nts.styling)');
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // findUserStylePreferences
-  // ---------------------------------------------------------------------------
-
-  describe('findUserStylePreferences', () => {
-    it('returns all preferences for a user', async () => {
-      mockDbQuery.mockResolvedValueOnce({
-        rows: [
-          createMockUserStylePreferenceRow({ section_id: SECTION_1 }),
-          createMockUserStylePreferenceRow({
-            section_id: '00000000-0000-0000-0000-000000000012',
-            verbosity: 'detailed',
-          }),
-        ],
-      });
-
-      const result = await findUserStylePreferences(USER_A);
-      expect(result).toHaveLength(2);
-      expect(result[0].sectionId).toBe(SECTION_1);
-      expect(result[1].verbosity).toBe('detailed');
-    });
-
-    it('filters by user_id', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-      await findUserStylePreferences(USER_A);
-      const [sql, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(sql).toContain('WHERE user_id = $1');
-      expect(params).toEqual([USER_A]);
-    });
-
-    it('returns empty array when user has no preferences', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-      const result = await findUserStylePreferences(USER_A);
-      expect(result).toEqual([]);
     });
   });
 });

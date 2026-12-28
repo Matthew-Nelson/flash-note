@@ -5,7 +5,6 @@ import { mockDbQuery, mockClientQuery, setupMockClient, createMockUserRow } from
 import {
   findUserByEmail,
   findUserById,
-  createUser,
   createUserWithClient,
   findSubscription,
   changeVersionUnlessStored,
@@ -16,7 +15,6 @@ import {
   updatePassword,
   resetLockout,
   updateUserOrganization,
-  clearUserOrganization,
   recordFailedLoginAttempt,
 } from './users';
 
@@ -153,66 +151,6 @@ describe('User Queries', () => {
         expect.stringContaining('AND NOT is_deleted'),
         ['deleted-user-id']
       );
-    });
-  });
-
-  describe('createUser', () => {
-    it('should create user and return with all fields', async () => {
-      const mockRow = createMockUserRow({
-        id: 'new-user-id',
-        email: 'new@example.com',
-      });
-      mockDbQuery.mockResolvedValueOnce({ rows: [mockRow] });
-
-      const result = await createUser('new@example.com', 'hashed-password');
-
-      expect(result).not.toBeNull();
-      expect(result.email).toBe('new@example.com');
-      expect(mockDbQuery).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO users'),
-        ['new@example.com', 'hashed-password']
-      );
-    });
-
-    it('should use RETURNING clause to get created user', async () => {
-      const mockRow = createMockUserRow();
-      mockDbQuery.mockResolvedValueOnce({ rows: [mockRow] });
-
-      await createUser('test@example.com', 'hash');
-
-      expect(mockDbQuery).toHaveBeenCalledWith(
-        expect.stringContaining('RETURNING'),
-        expect.any(Array)
-      );
-    });
-
-    // H-12 fix: Verify that empty rows throw instead of crashing with undefined access
-    it('should throw when INSERT RETURNING returns no rows', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-
-      await expect(createUser('test@example.com', 'hash')).rejects.toThrow(
-        'createUser: INSERT RETURNING returned no rows'
-      );
-    });
-
-    it('should normalize email to lowercase', async () => {
-      const mockRow = createMockUserRow({ email: 'user@example.com' });
-      mockDbQuery.mockResolvedValueOnce({ rows: [mockRow] });
-
-      await createUser('User@Example.COM', 'hash');
-
-      const [, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(params[0]).toBe('user@example.com');
-    });
-
-    it('should trim whitespace from email', async () => {
-      const mockRow = createMockUserRow();
-      mockDbQuery.mockResolvedValueOnce({ rows: [mockRow] });
-
-      await createUser('  test@example.com  ', 'hash');
-
-      const [, params] = mockDbQuery.mock.calls[0] as [string, unknown[]];
-      expect(params[0]).toBe('test@example.com');
     });
   });
 
@@ -556,32 +494,6 @@ describe('User Queries', () => {
       expect(mockClientQuery).toHaveBeenCalledWith(
         expect.stringContaining('organization_id = $1'),
         ['org-456', 'user-123']
-      );
-    });
-  });
-
-  describe('clearUserOrganization', () => {
-    it('should filter out soft-deleted users', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] });
-
-      const mockClient = { query: mockClientQuery } as never;
-      await clearUserOrganization(mockClient, 'user-123');
-
-      expect(mockClientQuery).toHaveBeenCalledWith(
-        expect.stringContaining('WHERE id = $1 AND NOT is_deleted'),
-        ['user-123']
-      );
-    });
-
-    it('should set organization_id to NULL using transaction client', async () => {
-      mockClientQuery.mockResolvedValueOnce({ rows: [] });
-
-      const mockClient = { query: mockClientQuery } as never;
-      await clearUserOrganization(mockClient, 'user-123');
-
-      expect(mockClientQuery).toHaveBeenCalledWith(
-        expect.stringContaining('organization_id = NULL'),
-        ['user-123']
       );
     });
   });

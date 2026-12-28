@@ -48,25 +48,6 @@ function rowToOrganization(row: OrganizationRow): Organization {
   };
 }
 
-// H-12 fix: Check rows.length before accessing result.rows[0]
-export async function createOrganization(
-  client: pg.PoolClient,
-  name: string,
-  maxSeats: number
-): Promise<Organization> {
-  const result = await client.query<OrganizationRow>(
-    `INSERT INTO organizations (name, max_seats)
-     VALUES ($1, $2)
-     RETURNING ${ORG_COLUMNS}`,
-    [name, maxSeats]
-  );
-
-  if (result.rows.length === 0) {
-    throw new Error('createOrganization: INSERT RETURNING returned no rows');
-  }
-  return rowToOrganization(result.rows[0]);
-}
-
 export async function findOrganizationById(id: string): Promise<Organization | null> {
   const result = await db.query<OrganizationRow>(
     `SELECT ${ORG_COLUMNS} FROM organizations WHERE id = $1`,

@@ -3,11 +3,9 @@ import { mockDbQuery, mockClientQuery } from '@/test/dal-helpers';
 import {
   generateCodeString,
   generateUniqueCode,
-  createInviteCode,
   findByCode,
   findByCodeForUpdate,
   markCodeAsUsed,
-  revokeCode,
   validateCodeRedeemable,
   type InviteCode,
 } from './invite-codes';
@@ -95,56 +93,6 @@ describe('Invite Code Queries', () => {
     });
   });
 
-  describe('createInviteCode', () => {
-    it('should insert a beta invite code', async () => {
-      const mockRow = createMockInviteCodeRow();
-      mockDbQuery.mockResolvedValueOnce({ rows: [mockRow] });
-
-      const result = await createInviteCode(
-        'AB3K-M7RN',
-        'beta',
-        'admin-uuid',
-        new Date('2026-03-11')
-      );
-
-      expect(result.code).toBe('AB3K-M7RN');
-      expect(result.type).toBe('beta');
-      expect(result.organizationId).toBeNull();
-      expect(mockDbQuery).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO invite_codes'),
-        ['AB3K-M7RN', 'beta', 'admin-uuid', new Date('2026-03-11'), null]
-      );
-    });
-
-    it('should insert a clinic invite code with organization_id', async () => {
-      const mockRow = createMockInviteCodeRow({
-        type: 'clinic',
-        organization_id: 'org-uuid',
-      });
-      mockDbQuery.mockResolvedValueOnce({ rows: [mockRow] });
-
-      const result = await createInviteCode(
-        'XY4P-Q8HN',
-        'clinic',
-        'admin-uuid',
-        new Date('2026-03-11'),
-        'org-uuid'
-      );
-
-      expect(result.type).toBe('clinic');
-      expect(result.organizationId).toBe('org-uuid');
-    });
-
-    // H-12 fix
-    it('should throw when INSERT RETURNING returns no rows', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-
-      await expect(
-        createInviteCode('AB3K-M7RN', 'beta', 'admin-uuid', new Date())
-      ).rejects.toThrow('createInviteCode: INSERT RETURNING returned no rows');
-    });
-  });
-
   describe('findByCode', () => {
     it('should return invite code when found', async () => {
       const mockRow = createMockInviteCodeRow();
@@ -214,28 +162,7 @@ describe('Invite Code Queries', () => {
     });
   });
 
-  describe('revokeCode', () => {
-    it('should set is_active to false', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-
-      await revokeCode('code-uuid-1');
-
-      expect(mockDbQuery).toHaveBeenCalledWith(
-        expect.stringContaining('is_active = FALSE'),
-        ['code-uuid-1']
-      );
-    });
-  });
-
   describe('DB error propagation', () => {
-    it('createInviteCode should propagate database errors', async () => {
-      mockDbQuery.mockRejectedValueOnce(new Error('connection refused'));
-
-      await expect(
-        createInviteCode('AB3K-M7RN', 'beta', 'admin-uuid', new Date())
-      ).rejects.toThrow('connection refused');
-    });
-
     it('findByCode should propagate database errors', async () => {
       mockDbQuery.mockRejectedValueOnce(new Error('connection refused'));
 

@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   assembleUserPrompt,
-  buildResponseSchema,
   NOTE_TYPE_INSTRUCTIONS,
 } from './assemble';
 import { getSystemPrompt } from './system';
@@ -236,50 +235,6 @@ describe('assembleUserPrompt', () => {
     });
     expect(prompt).toContain(NOTE_TYPE_INSTRUCTIONS.daily_note);
     expect(prompt).toContain('<clinician_notes>\nnotes\n</clinician_notes>');
-  });
-});
-
-describe('buildResponseSchema', () => {
-  it('produces an object schema with dynamic section UUID keys', () => {
-    const schema = buildResponseSchema(soapSections);
-    expect(schema.type).toBe('object');
-    const sections = (schema.properties as Record<string, { properties: Record<string, unknown>; required: string[] }>)
-      .sections;
-    expect(sections).toBeDefined();
-    expect(Object.keys(sections.properties)).toEqual(soapSections.map((s) => s.id));
-  });
-
-  it('marks every section as required', () => {
-    const schema = buildResponseSchema(soapSections);
-    const sections = (schema.properties as Record<string, { required: string[] }>).sections;
-    expect(sections.required).toEqual(soapSections.map((s) => s.id));
-  });
-
-  it('declares optional top-level billing / goals / alerts / uncertainAreas fields', () => {
-    const schema = buildResponseSchema(soapSections);
-    const props = schema.properties as Record<string, unknown>;
-    expect(props.billing).toBeDefined();
-    expect(props.goals).toBeDefined();
-    expect(props.alerts).toBeDefined();
-    expect(props.uncertainAreas).toBeDefined();
-    expect(schema.required).toEqual(['sections']); // only sections required at top level
-  });
-
-  it('requires sections but not billing/goals/alerts at the top level', () => {
-    const schema = buildResponseSchema(soapSections);
-    expect(schema.required).toContain('sections');
-    expect(schema.required).not.toContain('billing');
-    expect(schema.required).not.toContain('goals');
-  });
-
-  it('produces a schema describing each section title in its property description', () => {
-    const schema = buildResponseSchema(soapSections);
-    const sections = (schema.properties as Record<string, { properties: Record<string, { description?: string }> }>)
-      .sections;
-    for (const section of soapSections) {
-      const prop = sections.properties[section.id];
-      expect(prop.description).toContain(section.title);
-    }
   });
 });
 

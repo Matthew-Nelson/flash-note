@@ -75,15 +75,15 @@ Nothing in the app writes these values today. They stay in the enum because its 
 
 No code refers to them:
 
+- `ACCOUNT_UNLOCKED`
 - `AUTH_FAILED`
 - `CSRF_FAILED`
 - `LOGIN_BLOCKED_LOCKED`: an attempt during a lock is a `LOGIN_FAILED` row with reason `account_locked`, so each refused login has exactly one row
 - `ORG_CREATED`, `ORG_SUBSCRIPTION_CHANGED`, `ORG_MEMBER_REMOVED`, `ORG_MEMBER_LEFT`, `ORG_MEMBER_ROLE_CHANGED`, `ORG_OWNERSHIP_TRANSFERRED`
+- `SESSION_DEVICE_CHANGE`
 
 A function writes them, but nothing calls it:
 
-- `ACCOUNT_UNLOCKED`: `unlockAccount` in `web/src/server/services/lockout.ts`
-- `SESSION_DEVICE_CHANGE`: `checkDeviceBinding` in `web/src/server/dal/sessions.ts`
 - `INVITE_CODE_VALIDATED`: `validateInviteCodeAction` in `web/src/actions/auth.ts`
 
 ### Audit write paths

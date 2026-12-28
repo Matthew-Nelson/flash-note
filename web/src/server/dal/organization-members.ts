@@ -63,64 +63,6 @@ export async function findActiveMembership(
 }
 
 /**
- * Check if a user has any active membership, within a transaction.
- * Uses FOR UPDATE to serialize concurrent join attempts for the same user.
- */
-export async function hasActiveMembership(
-  client: pg.PoolClient,
-  userId: string
-): Promise<boolean> {
-  const result = await client.query<{ id: string }>(
-    `SELECT id FROM organization_members
-     WHERE user_id = $1 AND removed_at IS NULL
-     FOR UPDATE`,
-    [userId]
-  );
-
-  return result.rows.length > 0;
-}
-
-/**
- * Find membership by org and user (including removed members, for re-join checks).
- *
- * M-22 fix: Renamed from findMemberByOrgAndUser to clarify that this intentionally
- * returns removed members. Use findActiveMemberByOrgAndUser for active-only lookups.
- */
-export async function findMembershipRecord(
-  orgId: string,
-  userId: string
-): Promise<OrganizationMemberRow | null> {
-  const result = await db.query<OrganizationMemberRow>(
-    `SELECT id, organization_id, user_id, role, is_billable, joined_at, removed_at
-     FROM organization_members
-     WHERE organization_id = $1 AND user_id = $2`,
-    [orgId, userId]
-  );
-
-  if (result.rows.length === 0) return null;
-  return result.rows[0];
-}
-
-/**
- * M-22 fix: Find active member by org and user (removed_at IS NULL only).
- * Use findMembershipRecord when you need to check for re-join scenarios.
- */
-export async function findActiveMemberByOrgAndUser(
-  orgId: string,
-  userId: string
-): Promise<OrganizationMemberRow | null> {
-  const result = await db.query<OrganizationMemberRow>(
-    `SELECT id, organization_id, user_id, role, is_billable, joined_at, removed_at
-     FROM organization_members
-     WHERE organization_id = $1 AND user_id = $2 AND removed_at IS NULL`,
-    [orgId, userId]
-  );
-
-  if (result.rows.length === 0) return null;
-  return result.rows[0];
-}
-
-/**
  * Count billable seats for an organization within a transaction.
  * Caller must lock the org row first via FOR UPDATE to serialize seat allocation.
  */
@@ -137,25 +79,4 @@ export async function countBillableSeats(
 
   if (result.rows.length === 0) return 0;
   return parseInt(result.rows[0].count, 10);
-}
-
-/**
- * Remove a member from an organization (soft delete via removed_at).
- * Must be called within a transaction (uses PoolClient).
- *
- * M-25 fix: Returns boolean indicating whether a row was actually updated.
- */
-export async function removeMember(
-  client: pg.PoolClient,
-  orgId: string,
-  userId: string
-): Promise<boolean> {
-  const result = await client.query(
-    `UPDATE organization_members
-     SET removed_at = NOW()
-     WHERE organization_id = $1 AND user_id = $2 AND removed_at IS NULL`,
-    [orgId, userId]
-  );
-
-  return (result.rowCount ?? 0) > 0;
 }

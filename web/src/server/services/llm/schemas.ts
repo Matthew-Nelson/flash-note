@@ -230,12 +230,6 @@ export type ClinicalSetting =
  * Convert PTNoteOutputSchema to JSON Schema for LLM APIs.
  *
  * @returns JSON Schema object for Gemini's generationConfig.responseJsonSchema
- *
- * @deprecated Use `buildPTNoteOutputSchema(sectionIds)` from the assemble module
- *   to support template-driven dynamic section IDs (Plan 04-03). This function
- *   remains for the legacy fixed-SOAP schema used by existing tests and by the
- *   LLM provider constructor during transitional calls. The template-driven
- *   path (generateNote) passes an explicit schema at request time.
  */
 export function getPTNoteJsonSchema(): Record<string, unknown> {
   // draft-07 matches what zod-to-json-schema emitted before the Zod 4
@@ -248,43 +242,6 @@ export function getPTNoteJsonSchema(): Record<string, unknown> {
 }
 
 /**
- * Build a Zod schema for template-driven LLM responses keyed by dynamic
- * section UUIDs (Plan 04-03 / PROMPT-03).
- *
- * The returned schema validates a response shape:
- *   {
- *     sections: { "<sectionId1>": "content…", "<sectionId2>": "content…", … },
- *     billing?: {...}, goals?: {...}, alerts?: [...], uncertainAreas?: [...],
- *   }
- *
- * This replaces the hardcoded subjective/objective/assessment/plan keys used by
- * PTNoteOutputSchema. Callers pass the section IDs from the currently loaded
- * template; every ID must be present in the response.
- */
-export function buildPTNoteOutputSchema(sectionIds: string[]): z.ZodType<{
-  sections: Record<string, string>;
-  billing?: BillingSummary;
-  goals?: GoalsTracking;
-  alerts?: string[];
-  uncertainAreas?: string[];
-}> {
-  const sectionsShape = z
-    .record(z.string(), z.string())
-    .refine(
-      (value) => sectionIds.every((id) => typeof value[id] === 'string'),
-      'sections missing one or more required section IDs',
-    );
-
-  return z.object({
-    sections: sectionsShape,
-    billing: BillingSummarySchema.optional(),
-    goals: GoalsTrackingSchema.optional(),
-    alerts: z.array(z.string()).optional(),
-    uncertainAreas: z.array(z.string()).optional(),
-  });
-}
-
-/**
  * Validate a parsed response against the PTNoteOutputSchema.
  *
  * @param data - Parsed JSON from LLM response
@@ -293,15 +250,4 @@ export function buildPTNoteOutputSchema(sectionIds: string[]): z.ZodType<{
  */
 export function validatePTNoteOutput(data: unknown): PTNoteOutput {
   return PTNoteOutputSchema.parse(data);
-}
-
-/**
- * Safely validate a parsed response, returning null on failure.
- *
- * @param data - Parsed JSON from LLM response
- * @returns Validated PTNoteOutput or null if invalid
- */
-export function safeParsePTNoteOutput(data: unknown): PTNoteOutput | null {
-  const result = PTNoteOutputSchema.safeParse(data);
-  return result.success ? result.data : null;
 }

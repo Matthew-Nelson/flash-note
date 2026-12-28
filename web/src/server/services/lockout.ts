@@ -104,31 +104,6 @@ export async function resetFailedAttempts(userId: string): Promise<void> {
 }
 
 /**
- * Admin function to manually unlock an account.
- */
-export async function unlockAccount(
-  userId: string,
-  context: SessionContext
-): Promise<void> {
-  const statusBefore = await getAccountLockoutStatus(userId);
-
-  await resetLockout(userId);
-
-  // Fire-and-forget — auditService.log swallows errors
-  await auditService.log({
-    userId,
-    action: AuditAction.ACCOUNT_UNLOCKED,
-    status: 'SUCCESS',
-    metadata: {
-      previousFailedAttempts: statusBefore.failedAttempts,
-      unlockedBy: 'admin',
-    },
-    ipAddress: context.ipAddress,
-    userAgent: context.userAgent,
-  });
-}
-
-/**
  * Determine which lockout threshold applies based on attempt count.
  */
 function determineLockout(

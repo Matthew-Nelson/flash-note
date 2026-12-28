@@ -71,30 +71,6 @@ export async function generateUniqueCode(): Promise<string> {
 }
 
 /**
- * Create a new invite code in the database.
- */
-// H-12 fix: Check rows.length before accessing result.rows[0]
-export async function createInviteCode(
-  code: string,
-  type: 'beta' | 'clinic',
-  createdBy: string,
-  expiresAt: Date,
-  organizationId?: string | null
-): Promise<InviteCode> {
-  const result = await db.query<InviteCodeRow>(
-    `INSERT INTO invite_codes (code, type, created_by, expires_at, organization_id)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING ${INVITE_CODE_COLUMNS}`,
-    [code, type, createdBy, expiresAt, organizationId ?? null]
-  );
-
-  if (result.rows.length === 0) {
-    throw new Error('createInviteCode: INSERT RETURNING returned no rows');
-  }
-  return rowToInviteCode(result.rows[0]);
-}
-
-/**
  * Find an invite code by its code string (case-sensitive — caller must uppercase).
  */
 export async function findByCode(code: string): Promise<InviteCode | null> {
@@ -139,16 +115,6 @@ export async function markCodeAsUsed(
   await client.query(
     `UPDATE invite_codes SET used_by = $1, used_at = NOW(), is_active = FALSE WHERE id = $2`,
     [userId, codeId]
-  );
-}
-
-/**
- * Revoke an invite code (set is_active = false).
- */
-export async function revokeCode(codeId: string): Promise<void> {
-  await db.query(
-    'UPDATE invite_codes SET is_active = FALSE WHERE id = $1',
-    [codeId]
   );
 }
 

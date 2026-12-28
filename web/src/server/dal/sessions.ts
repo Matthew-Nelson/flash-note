@@ -177,42 +177,6 @@ export async function enforceSessionLimit(
 }
 
 /**
- * Check device binding — logs IP/UA mismatches for security monitoring.
- * Lenient: logs but doesn't block (PT staff frequently change networks).
- */
-export async function checkDeviceBinding(
-  userId: string,
-  sessionId: string,
-  session: { ip_address: string | null; user_agent: string | null },
-  context: SessionContext
-): Promise<void> {
-  const ipChanged = session.ip_address !== null &&
-                    context.ipAddress !== undefined &&
-                    session.ip_address !== context.ipAddress;
-  const uaChanged = session.user_agent !== null &&
-                    context.userAgent !== undefined &&
-                    session.user_agent !== context.userAgent;
-
-  if (ipChanged || uaChanged) {
-    await auditService.log({
-      userId,
-      action: AuditAction.SESSION_DEVICE_CHANGE,
-      status: 'WARNING',
-      metadata: {
-        sessionId,
-        ipChanged,
-        uaChanged,
-        originalIp: session.ip_address,
-        newIp: ipChanged ? context.ipAddress : undefined,
-        userAgentChanged: uaChanged,
-      },
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-    });
-  }
-}
-
-/**
  * Delete all expired sessions. Returns count deleted.
  * Called by a scheduled cleanup job (Cloud Scheduler → Route Handler).
  */

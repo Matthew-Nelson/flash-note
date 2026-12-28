@@ -22,7 +22,6 @@ import {
   deleteSession,
   deleteSessionsByUserId,
   enforceSessionLimit,
-  checkDeviceBinding,
   cleanupExpiredSessions,
 } from './sessions';
 
@@ -391,95 +390,6 @@ describe('Session DAL', () => {
           userAgent: 'TestBrowser',
         }
       );
-    });
-  });
-
-  // --- checkDeviceBinding ---
-
-  describe('checkDeviceBinding', () => {
-    it('should not log when IP and UA match', async () => {
-      await checkDeviceBinding(
-        'user-123',
-        'session-123',
-        { ip_address: '1.2.3.4', user_agent: 'Chrome' },
-        { ipAddress: '1.2.3.4', userAgent: 'Chrome' }
-      );
-
-      expect(auditService.log).not.toHaveBeenCalled();
-    });
-
-    it('should log when IP changes', async () => {
-      await checkDeviceBinding(
-        'user-123',
-        'session-123',
-        { ip_address: '1.2.3.4', user_agent: 'Chrome' },
-        { ipAddress: '5.6.7.8', userAgent: 'Chrome' }
-      );
-
-      expect(auditService.log).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'SESSION_DEVICE_CHANGE',
-          status: 'WARNING',
-          metadata: expect.objectContaining({
-            ipChanged: true,
-            uaChanged: false,
-            originalIp: '1.2.3.4',
-            newIp: '5.6.7.8',
-          }),
-        })
-      );
-    });
-
-    it('should log when user agent changes', async () => {
-      await checkDeviceBinding(
-        'user-123',
-        'session-123',
-        { ip_address: '1.2.3.4', user_agent: 'Chrome' },
-        { ipAddress: '1.2.3.4', userAgent: 'Firefox' }
-      );
-
-      expect(auditService.log).toHaveBeenCalledWith(
-        expect.objectContaining({
-          metadata: expect.objectContaining({
-            ipChanged: false,
-            uaChanged: true,
-            userAgentChanged: true,
-          }),
-        })
-      );
-    });
-
-    it('should not log when original IP is null', async () => {
-      await checkDeviceBinding(
-        'user-123',
-        'session-123',
-        { ip_address: null, user_agent: 'Chrome' },
-        { ipAddress: '5.6.7.8', userAgent: 'Chrome' }
-      );
-
-      expect(auditService.log).not.toHaveBeenCalled();
-    });
-
-    it('should not log when original UA is null', async () => {
-      await checkDeviceBinding(
-        'user-123',
-        'session-123',
-        { ip_address: '1.2.3.4', user_agent: null },
-        { ipAddress: '1.2.3.4', userAgent: 'Firefox' }
-      );
-
-      expect(auditService.log).not.toHaveBeenCalled();
-    });
-
-    it('should not log when context IP is undefined', async () => {
-      await checkDeviceBinding(
-        'user-123',
-        'session-123',
-        { ip_address: '1.2.3.4', user_agent: 'Chrome' },
-        { userAgent: 'Chrome' } // no ipAddress
-      );
-
-      expect(auditService.log).not.toHaveBeenCalled();
     });
   });
 

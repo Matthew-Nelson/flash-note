@@ -28,6 +28,7 @@ import {
 import { config } from '@/server/db/config';
 import { TransactionAbort } from '@/server/db/transaction';
 import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
+import { UnsupportedTemplateError } from '@/server/services/note-generation/unsupported-template-error';
 import { guardAction, refuseOverLimit } from '@/server/lib/action-guard';
 import { logger } from '@/server/lib/logger';
 import { getRequestContext } from '@/server/lib/request-context';
@@ -243,6 +244,7 @@ export async function generateNoteAction(
  */
 function mapLLMErrorCode(error: unknown): string {
   if (error instanceof PilotGenerationDenied) return error.code;
+  if (error instanceof UnsupportedTemplateError) return 'template_unsupported';
   if (error instanceof RateLimitError) return 'ai_rate_limited';
   if (error instanceof ContentBlockedError) return 'ai_content_blocked';
   if (error instanceof TimeoutError) return 'ai_timeout';

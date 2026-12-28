@@ -12,6 +12,7 @@ import { getSystemPrompt } from '@/server/prompts/system';
 import { assembleUserPrompt } from '@/server/prompts/assemble';
 import { detectSuspiciousPatterns } from '@/server/lib/prompt-sanitization';
 import { countBillingUnits } from './note-generation/billing-units';
+import { UnsupportedTemplateError } from './note-generation/unsupported-template-error';
 import { detectHallucinations } from './note-generation/hallucination-detector';
 import {
   getConfiguredProvider,
@@ -76,43 +77,30 @@ function getRequestConfig(): LLMRequestConfig {
   };
 }
 
-/**
- * Map the LLM's response (currently legacy SOAP keys subjective/objective/
- * assessment/plan — see "Response schema fallback" note below) back to an
- * ordered `NoteSection[]` aligned with the template's section order.
- *
- * Matching is case-insensitive on `section.title`. Unknown titles (future
- * non-SOAP templates) fall through to an empty-string placeholder so the
- * per-section mapping is always complete — the hallucination detector and
- * UI can still render the section even if the LLM didn't populate it.
- *
- * Response schema fallback: Vertex AI's `responseSchema` doesn't handle
- * dynamic UUID-keyed object properties reliably across model revisions, so
- * the provider still requests the stable SOAP-keyed schema and this function
- * bridges that to the template's section IDs. Documented in Plan 04-03 SUMMARY.
- */
+/** The response keys are fixed, so only sections with these titles can be filled. */
+const SOAP_KEYS = ['subjective', 'objective', 'assessment', 'plan'] as const;
+
+type SoapResponse = Record<(typeof SOAP_KEYS)[number], string>;
+
+/** The response key for a section, matched case-insensitively on its title. */
+function soapKey(title: string): keyof SoapResponse {
+  const lower = title.toLowerCase();
+  const key = SOAP_KEYS.find((candidate) => candidate === lower);
+  if (!key) throw new UnsupportedTemplateError();
+  return key;
+}
+
 function mapResponseToSections(
   template: NoteTemplateWithSections,
-  response: {
-    subjective: string;
-    objective: string;
-    assessment: string;
-    plan: string;
-  },
+  response: SoapResponse,
 ): NoteSection[] {
-  const byTitle = new Map<string, string>();
-  byTitle.set('subjective', response.subjective);
-  byTitle.set('objective', response.objective);
-  byTitle.set('assessment', response.assessment);
-  byTitle.set('plan', response.plan);
-
   return template.sections
     .slice()
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((section) => ({
       sectionId: section.id,
       title: section.title,
-      content: byTitle.get(section.title.toLowerCase()) ?? '',
+      content: response[soapKey(section.title)],
     }));
 }
 
@@ -132,26 +120,16 @@ function findUnsupportedNumbers(
  * Returns a realistic fixture response without calling any LLM API.
  */
 function generateMockNote(input: GenerateNoteInput): GeneratedNoteResult {
-  const { template } = input;
   const quickNotesLength = input.quickNotes.length;
-  const mockSections: Record<string, string> = {
-    Subjective:
+  const content = mapResponseToSections(input.template, {
+    subjective:
       'Patient reports pain level of 4/10 at rest, increasing to 6/10 with prolonged standing. States compliance with home exercise program at 80%.',
-    Objective:
+    objective:
       'Lumbar AROM: Flexion 60°, Extension 15°. Hip strength: R hip abductors 4/5. Gait: Decreased lateral trunk sway. Manual therapy to lumbar spine 15 min, therapeutic exercises 20 min.',
-    Assessment:
+    assessment:
       'Patient demonstrates continued progress toward functional goals. Improved lumbar ROM and hip strength correlate with reported functional improvements.',
-    Plan: 'Continue PT 2x/week for 3 weeks. Progress hip strengthening. Update HEP.',
-  };
-
-  const content: NoteSection[] = template.sections
-    .slice()
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((section) => ({
-      sectionId: section.id,
-      title: section.title,
-      content: mockSections[section.title] ?? '',
-    }));
+    plan: 'Continue PT 2x/week for 3 weeks. Progress hip strengthening. Update HEP.',
+  });
 
   const outputChars = content.reduce((acc, s) => acc + s.content.length, 0);
 
@@ -192,12 +170,17 @@ export interface GenerateNoteInput {
  * rate limiting, usage tracking, persistence, or audit — those are the
  * Server Action's responsibility.
  *
+ * @throws {UnsupportedTemplateError} before the model is called
  * @throws {LLMError} on LLM failures (rate limit, content blocked, timeout, etc.)
  */
 export async function generateNote(
   input: GenerateNoteInput,
   userId?: string,
 ): Promise<GeneratedNoteResult> {
+  // Checked before the model call so a template that cannot be filled spends
+  // no pilot attempt and no tokens.
+  input.template.sections.forEach((section) => soapKey(section.title));
+
   let beforeAttempt: LLMRequestConfig['beforeAttempt'];
   if (config.PILOT_MODE) {
     if (!userId) throw new PilotGenerationDenied('pilot_access_required');
@@ -261,12 +244,7 @@ export async function generateNote(
   const result = await provider.generatePTNote(systemPrompt, userPrompt, requestConfig);
   const generationTimeMs = Date.now() - startTime;
 
-  const sections = mapResponseToSections(input.template, {
-    subjective: result.note.subjective,
-    objective: result.note.objective,
-    assessment: result.note.assessment,
-    plan: result.note.plan,
-  });
+  const sections = mapResponseToSections(input.template, result.note);
 
   const hallucinationIssues = findUnsupportedNumbers(input, sections);
 
