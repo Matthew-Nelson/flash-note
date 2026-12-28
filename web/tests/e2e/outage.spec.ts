@@ -101,7 +101,7 @@ test('signing out from the error page says when the clipboard could not be clear
   await signInNewUser(page, { label: 'outage-clipboard' });
   await breakSessionLookups();
 
-  await page.getByRole('link', { name: 'Templates' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Return to sign in' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'clipboard' })).toBeVisible();
   await expect(page).toHaveURL('/login');
@@ -111,7 +111,7 @@ test('signing out from the error page says when the clipboard could not be clear
 test('the error page stays and offers another try when the sign-out response is lost', async ({ context, page }) => {
   await signInNewUser(page, { label: 'outage-lost-sign-out' });
   await breakSessionLookups();
-  await page.getByRole('link', { name: 'Templates' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByText(UNAVAILABLE)).toBeVisible();
 
   let lost = false;
