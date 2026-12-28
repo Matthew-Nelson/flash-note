@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { SessionData } from '@/server/types';
 import { toFormData } from '@/test/form-data';
+import { SessionUnavailableError } from '@/server/lib/session-unavailable-error';
 import { createMockSession } from '@/test/factories/session-factory';
 
 // --- vi.hoisted mocks ---
@@ -41,6 +42,7 @@ const mockConfig = vi.hoisted(() => ({
 }));
 
 vi.mock('@/server/db/config', () => ({ config: mockConfig }));
+vi.mock('@/server/services/audit', () => ({ auditService: { log: vi.fn() } }));
 
 vi.mock('@/server/lib/rate-limit', () => ({
   checkRateLimit: mockCheckRateLimit,
@@ -329,5 +331,26 @@ describe('H-1: price ID allowlist', () => {
     const result = await createCheckoutAction(makeFormData({ priceId: 'price_unknown' }));
 
     expect(result).toEqual({ success: false, error: 'invalid_price_id' });
+  });
+});
+
+describe.each([
+  ['createCheckoutAction', () => createCheckoutAction(makeFormData()), mockCreateCheckoutSession],
+  ['createPortalAction', () => createPortalAction(), mockCreatePortalSession],
+])('%s during an outage', (_name, act, stripeCall) => {
+  it('returns service_unavailable without calling Stripe when the session lookup fails', async () => {
+    mockGetSession.mockRejectedValue(new SessionUnavailableError());
+
+    expect(await act()).toEqual({ success: false, error: 'service_unavailable' });
+    expect(mockCheckRateLimit).not.toHaveBeenCalled();
+    expect(stripeCall).not.toHaveBeenCalled();
+  });
+
+  it('returns service_unavailable without calling Stripe when the rate limit check fails', async () => {
+    mockGetSession.mockResolvedValue(createSession());
+    mockCheckRateLimit.mockRejectedValue(new Error('Rate limit check failed'));
+
+    expect(await act()).toEqual({ success: false, error: 'service_unavailable' });
+    expect(stripeCall).not.toHaveBeenCalled();
   });
 });

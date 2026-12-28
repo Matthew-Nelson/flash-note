@@ -52,6 +52,7 @@ describe('ConfirmFictionalOnlyPage', () => {
   it.each([
     ['unauthenticated', 'Your session has ended. Refresh the page to sign in again.'],
     ['rate_limit_exceeded', 'Too many attempts. Please try again later.'],
+    ['service_unavailable', "FlashNote is temporarily unavailable. You're still signed in. Please try again in a few minutes."],
     ['raw server text', 'Something went wrong. Please try again.'],
   ])('shows a curated message for %s', async (error, message) => {
     mockConfirm.mockResolvedValue({ success: false, error });

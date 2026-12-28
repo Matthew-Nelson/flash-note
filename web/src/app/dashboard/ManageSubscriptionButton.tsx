@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui';
 import { createPortalAction } from '@/actions/billing';
+import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
 import { isAllowedRedirectUrl } from '@/lib/utils/redirect-validation';
 
 interface ManageSubscriptionButtonProps {
@@ -21,7 +22,11 @@ export function ManageSubscriptionButton({
     const result = await createPortalAction();
     if (!result.success) {
       // Rule 2: Map error codes to user messages
-      setError('Failed to open billing portal. Please try again or contact support.');
+      setError(
+        result.error === 'service_unavailable'
+          ? SERVICE_UNAVAILABLE_MESSAGE
+          : 'Failed to open billing portal. Please try again or contact support.'
+      );
       setLoading(false);
       return;
     }

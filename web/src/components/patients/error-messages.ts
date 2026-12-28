@@ -1,3 +1,5 @@
+import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
+
 /**
  * Curated client-facing strings for patient Server Action error codes.
  *
@@ -21,6 +23,7 @@ export const PATIENT_ERROR_MESSAGES: Record<string, string> = {
   archive_failed: "We couldn't archive this patient. Please try again.",
   context_save_failed: "We couldn't save the patient context. Please try again.",
   rate_limit_exceeded: 'Too many requests. Please wait a moment and try again.',
+  service_unavailable: SERVICE_UNAVAILABLE_MESSAGE,
   internal_error: 'Something went wrong. Please try again.',
 };
 

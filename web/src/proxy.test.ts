@@ -173,20 +173,34 @@ describe('Proxy', () => {
       'session_invalidated',
       'session_limit',
       'session_revoked',
-    ] as const)('clears stale cookie and allows /login when ?reason=%s with cookie', (reason) => {
+    ] as const)('has the session checked before the login page when ?reason=%s with cookie', (reason) => {
       vi.stubEnv('NODE_ENV', 'production');
       const response = proxy(
         createRequest(`https://flashnote.co/login?reason=${reason}`, { cookies: { session_id: 'stale-token' } })
       );
-      // Should NOT redirect — allows the login page to render
-      expect(response.status).toBe(200);
-      // Should delete the stale cookie
-      const setCookie = response.headers.get('set-cookie');
-      expect(setCookie).toContain('session_id');
-      expect(setCookie).toContain('Expires=Thu, 01 Jan 1970');
+      expect(response.status).toBe(307);
+      expect(response.headers.get('Location')).toBe(`https://flashnote.co/api/session-end?reason=${reason}`);
+      // Only the session check may clear the cookie
+      expect(response.headers.has('set-cookie')).toBe(false);
     });
 
-    it('sets CSP headers when clearing stale cookie on /login with reason', () => {
+    it('allows /login?reason= through once the cookie is gone', () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      const response = proxy(createRequest('https://flashnote.co/login?reason=session_expired'));
+      expect(response.status).toBe(200);
+    });
+
+    it('sends /signup with a reason and a cookie to /dashboard', () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      const response = proxy(
+        createRequest('https://flashnote.co/signup?reason=session_expired', { cookies: { session_id: 'abc123' } })
+      );
+      expect(response.status).toBe(307);
+      expect(response.headers.get('Location')).toBe('https://flashnote.co/dashboard');
+      expect(response.headers.has('set-cookie')).toBe(false);
+    });
+
+    it('sets CSP headers when /login has a reason and a cookie', () => {
       vi.stubEnv('NODE_ENV', 'production');
       const response = proxy(
         createRequest('https://flashnote.co/login?reason=session_expired', { cookies: { session_id: 'stale-token' } })

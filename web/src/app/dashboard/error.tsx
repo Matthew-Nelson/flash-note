@@ -2,17 +2,20 @@
 
 import { useEffect, useTransition } from 'react';
 import { logoutAction } from '@/actions/auth';
+import { SERVICE_UNAVAILABLE_MESSAGE, SESSION_UNAVAILABLE_DIGEST } from '@/lib/service-unavailable';
 import { reportErrorBoundary } from '@/lib/telemetry';
 import { Button } from '@/components/ui';
 
 export default function DashboardError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   const [isPending, startTransition] = useTransition();
+
+  const unavailable = error.digest === SESSION_UNAVAILABLE_DIGEST;
 
   useEffect(() => {
     reportErrorBoundary(error, error.digest);
@@ -39,14 +42,15 @@ export default function DashboardError({
     <main id="main-content" tabIndex={-1} className="flex items-center justify-center py-32">
       <div className="text-center max-w-md px-6">
         <h1 className="text-2xl font-bold text-fn-text-primary mb-4">
-          Something went wrong
+          {unavailable ? 'Temporarily unavailable' : 'Something went wrong'}
         </h1>
         <p className="text-fn-text-secondary mb-6">
-          We encountered an unexpected error. Please try again or contact support
-          if the problem persists.
+          {unavailable
+            ? SERVICE_UNAVAILABLE_MESSAGE
+            : 'We encountered an unexpected error. Please try again or contact support if the problem persists.'}
         </p>
         <div className="flex flex-col items-center gap-3">
-          <Button onClick={reset}>
+          <Button onClick={retry}>
             Try Again
           </Button>
           <div aria-live="polite" aria-atomic="true">

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { toFormData } from '@/test/form-data';
+import { SessionUnavailableError } from '@/server/lib/session-unavailable-error';
 import { createMockSession } from '@/test/factories/session-factory';
 
 // --- Mocks (vi.hoisted ensures declarations are available when vi.mock factories run) ---
@@ -123,6 +124,9 @@ vi.mock('@/server/services/audit', () => ({
 vi.mock('@/server/db/config', () => ({
   config: mockConfig,
 }));
+
+const mockLogger = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
+vi.mock('@/server/lib/logger', () => ({ logger: mockLogger }));
 
 import {
   loginAction,
@@ -345,6 +349,15 @@ describe('auth actions', () => {
       expect(mockConfirmFictionalOnly).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['the session lookup', () => mockGetSession.mockRejectedValue(new SessionUnavailableError())],
+      ['the rate limit check', () => vi.mocked(checkRateLimit).mockRejectedValueOnce(new Error('Rate limit check failed'))],
+    ])('records nothing and returns service_unavailable when %s fails', async (_name, arrange) => {
+      arrange();
+      expect(await confirmFictionalOnlyAction(confirmed())).toEqual({ success: false, error: 'service_unavailable' });
+      expect(mockConfirmFictionalOnly).not.toHaveBeenCalled();
+    });
+
     it('refuses an unticked box', async () => {
       expect(await confirmFictionalOnlyAction(new FormData())).toEqual({ success: false, error: 'validation_error' });
       expect(mockConfirmFictionalOnly).not.toHaveBeenCalled();
@@ -410,6 +423,19 @@ describe('auth actions', () => {
           status: 'FAILURE',
           metadata: { reason: 'session_deletion_failed' },
         })
+      );
+    });
+
+    it('clears the cookie and logs that the session row remains when the session lookup fails', async () => {
+      mockGetSession.mockRejectedValueOnce(new SessionUnavailableError());
+
+      await expect(logoutAction()).rejects.toThrow('NEXT_REDIRECT');
+
+      expect(mockClearSessionCookie).toHaveBeenCalled();
+      expect(mockRedirect).toHaveBeenCalledWith('/login');
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        { source: 'action_logout', errorType: 'session_lookup_failed', audit: true },
+        'Signed out without deleting the session: its lookup failed'
       );
     });
 

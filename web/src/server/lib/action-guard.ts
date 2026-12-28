@@ -4,6 +4,7 @@ import type { ActionResult } from '@/lib/types/actions';
 import { isFictionalOnlyUnconfirmed } from '@/server/lib/fictional-only';
 import { getSession } from '@/server/lib/get-session';
 import { apiRateLimit, checkRateLimit } from '@/server/lib/rate-limit';
+import { SessionUnavailableError } from '@/server/lib/session-unavailable-error';
 import type { SessionData } from '@/server/types';
 
 interface ActionGuardOptions {
@@ -17,6 +18,34 @@ interface ActionGuardOptions {
   rateLimitBucket: string | null;
 }
 
+/** The session, or the refusal an action returns to the client in place of a redirect or error page. */
+export async function requireSession(): Promise<ActionResult<SessionData>> {
+  try {
+    const session = await getSession();
+    return session ? { success: true, data: session } : { success: false, error: 'unauthenticated' };
+  } catch (error) {
+    // getSession has already logged the cause
+    if (error instanceof SessionUnavailableError) return { success: false, error: 'service_unavailable' };
+    throw error;
+  }
+}
+
+/**
+ * The refusal for a signed-in user's rate limit, or null to go ahead. These limits allow a request
+ * when Redis is slow, but a Redis error refuses it, so that an action never runs unlimited then.
+ */
+export async function refuseOverLimit(
+  ...args: Parameters<typeof checkRateLimit>
+): Promise<{ success: false; error: string } | null> {
+  try {
+    const rate = await checkRateLimit(...args);
+    return rate.success ? null : { success: false, error: 'rate_limit_exceeded' };
+  } catch {
+    // checkRateLimit has already logged the cause
+    return { success: false, error: 'service_unavailable' };
+  }
+}
+
 /**
  * The checks every note, patient and style action needs before it touches data.
  * Return a refusal to the client as it is; on success `data` is the session.
@@ -25,16 +54,17 @@ export async function guardAction({
   resource,
   rateLimitBucket,
 }: ActionGuardOptions): Promise<ActionResult<SessionData>> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
+  const result = await requireSession();
+  if (!result.success) return result;
+  const session = result.data;
   if (!session.emailVerified) return { success: false, error: 'email_not_verified' };
   if (await isFictionalOnlyUnconfirmed(session, resource)) {
     return { success: false, error: 'fictional_only_unconfirmed' };
   }
 
   if (rateLimitBucket !== null) {
-    const rate = await checkRateLimit(apiRateLimit, `${rateLimitBucket}:${session.userId}`);
-    if (!rate.success) return { success: false, error: 'rate_limit_exceeded' };
+    const refusal = await refuseOverLimit(apiRateLimit, `${rateLimitBucket}:${session.userId}`);
+    if (refusal) return refusal;
   }
 
   return { success: true, data: session };

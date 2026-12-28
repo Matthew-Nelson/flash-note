@@ -2,10 +2,10 @@
 
 import { z } from 'zod';
 
-import { getSession } from '@/server/lib/get-session';
+import { refuseOverLimit, requireSession } from '@/server/lib/action-guard';
 import { logger } from '@/server/lib/logger';
 import { getBillingService, SubscriptionExistsError } from '@/server/services/billing';
-import { checkRateLimit, checkoutRateLimit, portalRateLimit } from '@/server/lib/rate-limit';
+import { checkoutRateLimit, portalRateLimit } from '@/server/lib/rate-limit';
 import { config } from '@/server/db/config';
 import type { ActionResult } from '@/lib/types/actions';
 
@@ -39,8 +39,9 @@ export async function createCheckoutAction(
   formData: FormData
 ): Promise<ActionResult<{ checkoutUrl: string }>> {
   if (config.PILOT_MODE) return { success: false, error: 'billing_disabled' };
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
+  const auth = await requireSession();
+  if (!auth.success) return auth;
+  const session = auth.data;
   if (!session.emailVerified) return { success: false, error: 'email_not_verified' };
 
   const raw = Object.fromEntries(formData);
@@ -48,10 +49,8 @@ export async function createCheckoutAction(
   if (!parsed.success) return { success: false, error: 'invalid_price_id' };
 
   // Rate limit by userId (authenticated endpoint)
-  const rl = await checkRateLimit(checkoutRateLimit, session.userId);
-  if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
-  }
+  const refusal = await refuseOverLimit(checkoutRateLimit, session.userId);
+  if (refusal) return refusal;
 
   try {
     const checkoutUrl = await getBillingService().createCheckoutSession(
@@ -75,14 +74,13 @@ export async function createCheckoutAction(
  */
 export async function createPortalAction(): Promise<ActionResult<{ portalUrl: string }>> {
   if (config.PILOT_MODE) return { success: false, error: 'billing_disabled' };
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
+  const auth = await requireSession();
+  if (!auth.success) return auth;
+  const session = auth.data;
   if (!session.emailVerified) return { success: false, error: 'email_not_verified' };
 
-  const rl = await checkRateLimit(portalRateLimit, session.userId);
-  if (!rl.success) {
-    return { success: false, error: 'rate_limit_exceeded' };
-  }
+  const refusal = await refuseOverLimit(portalRateLimit, session.userId);
+  if (refusal) return refusal;
 
   try {
     const portalUrl = await getBillingService().createPortalSession(session.userId);

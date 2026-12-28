@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 import { E2E_BASE_URL, E2E_DATABASE_URL, E2E_PORT } from './tests/e2e/setup/env';
 
+const OUTAGE_SPEC = /outage\.spec\.ts/;
+
 /**
  * Playwright configuration for FlashNote web E2E tests.
  *
@@ -48,8 +50,17 @@ export default defineConfig({
     {
       // Single browser: Chrome covers 95%+ of PT users
       name: 'chromium',
+      testIgnore: OUTAGE_SPEC,
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['setup'],
+    },
+    {
+      // Breaks session lookups for the whole server, so nothing else may be
+      // running. Alone: `playwright test --project=outage --no-deps`.
+      name: 'outage',
+      testMatch: OUTAGE_SPEC,
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['chromium'],
     },
   ],
 

@@ -36,6 +36,7 @@ vi.mock('@/server/db/config', () => ({
 vi.mock('@/server/lib/logger', () => ({ logger: mockLogger }));
 
 const { getSession } = await import('./get-session');
+const { SessionUnavailableError } = await import('./session-unavailable-error');
 
 const SESSION_IDLE_TTL_MS = 24 * 60 * 60 * 1000;
 const SESSION_ABSOLUTE_MAX_MS = 7 * 24 * 60 * 60 * 1000;
@@ -221,26 +222,29 @@ describe('getSession', () => {
     );
   });
 
-  it('should return null on DB error (fail-closed)', async () => {
+  it('throws SessionUnavailableError, not the original, when the lookup fails', async () => {
     mockGetSessionToken.mockResolvedValueOnce('raw-token');
     mockHashSessionToken.mockReturnValueOnce('hashed-token');
     mockFindSessionByTokenHash.mockRejectedValueOnce(new Error('connection lost'));
 
-    const result = await getSession();
+    const error: unknown = await getSession().catch((e: unknown) => e);
 
-    expect(result).toBeNull();
+    expect(error).toBeInstanceOf(SessionUnavailableError);
+    expect(error).toMatchObject({ digest: 'SESSION_UNAVAILABLE', message: 'Session lookup failed' });
     expect(mockLogger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'session', errorType: 'session_error', err: expect.any(Error) }),
-      'getSession error'
+      expect.objectContaining({ source: 'session', errorType: 'session_lookup_failed', err: expect.any(Error) }),
+      'Session lookup failed'
     );
   });
 
-  it('should return null when getSessionToken throws', async () => {
-    mockGetSessionToken.mockRejectedValueOnce(new Error('cookies() failed'));
+  // Next signals dynamic rendering by throwing from cookies(), which has to reach it unchanged
+  it('passes an error from reading the cookie through without logging it', async () => {
+    const signal = new Error('cookies() failed');
+    mockGetSessionToken.mockRejectedValueOnce(signal);
 
-    const result = await getSession();
+    await expect(getSession()).rejects.toBe(signal);
 
-    expect(result).toBeNull();
+    expect(mockLogger.error).not.toHaveBeenCalled();
   });
 
   it('logs debug when no token in cookie', async () => {

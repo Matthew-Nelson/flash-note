@@ -1,0 +1,57 @@
+import { redirect } from 'next/navigation';
+import { NextRequest } from 'next/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { SessionUnavailableError } from '@/server/lib/session-unavailable-error';
+import { createMockSession } from '@/test/factories/session-factory';
+
+const mockGetSession = vi.hoisted(() => vi.fn());
+const mockClearSessionCookie = vi.hoisted(() => vi.fn());
+vi.mock('@/server/lib/get-session', () => ({ getSession: mockGetSession }));
+vi.mock('@/server/lib/session-cookie', () => ({ clearSessionCookie: mockClearSessionCookie }));
+
+const { GET } = await import('./route');
+
+const visit = (query: string) => GET(new NextRequest(`https://flashnote.co/api/session-end${query}`));
+
+describe('GET /api/session-end', () => {
+  beforeEach(() => {
+    vi.mocked(redirect).mockImplementation((url): never => {
+      throw new Error(`NEXT_REDIRECT ${url}`);
+    });
+  });
+
+  it('keeps a valid session and goes to the dashboard', async () => {
+    mockGetSession.mockResolvedValue(createMockSession());
+
+    await expect(visit('?reason=session_expired')).rejects.toThrow('NEXT_REDIRECT /dashboard');
+    expect(mockClearSessionCookie).not.toHaveBeenCalled();
+  });
+
+  it('keeps the cookie when the session lookup fails', async () => {
+    mockGetSession.mockRejectedValue(new SessionUnavailableError());
+
+    await expect(visit('?reason=session_expired')).rejects.toThrow('NEXT_REDIRECT /dashboard');
+    expect(mockClearSessionCookie).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['?reason=session_revoked', '/login?reason=session_revoked'],
+    ['?reason=https://example.com', '/login'],
+    ['', '/login'],
+  ])('clears the cookie of an ended session (%s) and goes to %s', async (query, target) => {
+    mockGetSession.mockResolvedValue(null);
+
+    const error: unknown = await visit(query).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ message: `NEXT_REDIRECT ${target}` });
+    expect(mockClearSessionCookie).toHaveBeenCalledOnce();
+  });
+
+  it('does not hide any other error', async () => {
+    mockGetSession.mockRejectedValue(new Error('other'));
+
+    await expect(visit('?reason=session_expired')).rejects.toThrow('other');
+    expect(mockClearSessionCookie).not.toHaveBeenCalled();
+  });
+});

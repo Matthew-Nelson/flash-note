@@ -45,9 +45,9 @@ beforeEach(() => {
 describe('DashboardError', () => {
   it('renders a curated error message (not error.message)', () => {
     const error = new Error('Internal DB connection pool exhausted');
-    const reset = vi.fn();
+    const retry = vi.fn();
 
-    render(<DashboardError error={error} reset={reset} />);
+    render(<DashboardError error={error} retry={retry} />);
 
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
     expect(screen.getByText(/We encountered an unexpected error/)).toBeInTheDocument();
@@ -55,21 +55,21 @@ describe('DashboardError', () => {
     expect(screen.queryByText('Internal DB connection pool exhausted')).not.toBeInTheDocument();
   });
 
-  it('calls reset when Try Again button is clicked', async () => {
+  it('calls retry when Try Again button is clicked', async () => {
     const error = new Error('test error');
-    const reset = vi.fn();
+    const retry = vi.fn();
 
-    render(<DashboardError error={error} reset={reset} />);
+    render(<DashboardError error={error} retry={retry} />);
 
     await user.click(screen.getByText('Try Again'));
-    expect(reset).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
   });
 
   it('does not link to /login?reason=session_expired', () => {
     const error = new Error('test error');
-    const reset = vi.fn();
+    const retry = vi.fn();
 
-    render(<DashboardError error={error} reset={reset} />);
+    render(<DashboardError error={error} retry={retry} />);
 
     const signInElement = screen.getByText('Return to sign in');
     // Must be a button, not a link
@@ -80,7 +80,7 @@ describe('DashboardError', () => {
   it('calls logoutAction when Return to sign in is clicked', async () => {
     mockLogoutAction.mockResolvedValue(undefined);
 
-    render(<DashboardError error={new Error('test')} reset={vi.fn()} />);
+    render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
     await user.click(screen.getByText('Return to sign in'));
 
     await vi.waitFor(() => {
@@ -93,7 +93,7 @@ describe('DashboardError', () => {
     const logoutListener = vi.fn();
     window.addEventListener('flashnote:logout', logoutListener);
 
-    render(<DashboardError error={new Error('test')} reset={vi.fn()} />);
+    render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
     await user.click(screen.getByText('Return to sign in'));
 
     await vi.waitFor(() => {
@@ -112,7 +112,7 @@ describe('DashboardError', () => {
   it('clears clipboard before calling logoutAction (Rule 4)', async () => {
     mockLogoutAction.mockResolvedValue(undefined);
 
-    render(<DashboardError error={new Error('test')} reset={vi.fn()} />);
+    render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
     await user.click(screen.getByText('Return to sign in'));
 
     await vi.waitFor(() => {
@@ -134,7 +134,7 @@ describe('DashboardError', () => {
       })
     );
 
-    render(<DashboardError error={new Error('test')} reset={vi.fn()} />);
+    render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
     await user.click(screen.getByText('Return to sign in'));
 
     await vi.waitFor(() => {
@@ -150,7 +150,7 @@ describe('DashboardError', () => {
     const logoutListener = vi.fn();
     window.addEventListener('flashnote:logout', logoutListener);
 
-    render(<DashboardError error={new Error('test')} reset={vi.fn()} />);
+    render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
     await user.click(screen.getByText('Return to sign in'));
 
     await vi.waitFor(() => {
@@ -168,7 +168,7 @@ describe('DashboardError', () => {
     mockClipboardWriteText.mockRejectedValueOnce(new Error('Clipboard permission denied'));
     mockLogoutAction.mockResolvedValue(undefined);
 
-    render(<DashboardError error={new Error('test')} reset={vi.fn()} />);
+    render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
     await user.click(screen.getByText('Return to sign in'));
 
     await vi.waitFor(() => {
@@ -177,7 +177,7 @@ describe('DashboardError', () => {
   });
 
   it('has an aria-live region for the sign-out button (Rule 13)', () => {
-    render(<DashboardError error={new Error('test')} reset={vi.fn()} />);
+    render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
 
     const button = screen.getByText('Return to sign in');
     const liveRegion = button.closest('[aria-live]');
@@ -187,10 +187,22 @@ describe('DashboardError', () => {
 
   it('reports error via telemetry', () => {
     const error = Object.assign(new Error('secret details'), { digest: 'abc123' });
-    const reset = vi.fn();
+    const retry = vi.fn();
 
-    render(<DashboardError error={error} reset={reset} />);
+    render(<DashboardError error={error} retry={retry} />);
 
     expect(mockReportErrorBoundary).toHaveBeenCalledWith(error, 'abc123');
+  });
+
+  it('says the outage is temporary when the session lookup failed', () => {
+    const error = Object.assign(new Error('secret details'), { digest: 'SESSION_UNAVAILABLE' });
+
+    render(<DashboardError error={error} retry={vi.fn()} />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Temporarily unavailable' })).toBeInTheDocument();
+    expect(
+      screen.getByText("FlashNote is temporarily unavailable. You're still signed in. Please try again in a few minutes.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/secret details/)).not.toBeInTheDocument();
   });
 });

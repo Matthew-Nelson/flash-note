@@ -14,7 +14,7 @@ import {
   validateResetTokenSchema,
   validateInviteCodeSchema,
 } from '@/lib/schemas/auth';
-import { getSession } from '@/server/lib/get-session';
+import { refuseOverLimit, requireSession } from '@/server/lib/action-guard';
 import { getRequestContext } from '@/server/lib/request-context';
 import { ipNetwork } from '@/server/lib/request-utils';
 import { setSessionCookie, clearSessionCookie } from '@/server/lib/session-cookie';
@@ -164,11 +164,12 @@ export async function registerAction(formData: FormData): Promise<ActionResult<{
 
 /** For pilot accounts created before signup asked for this confirmation. */
 export async function confirmFictionalOnlyAction(formData: FormData): Promise<ActionResult> {
-  const session = await getSession();
-  if (!session) return { success: false, error: 'unauthenticated' };
+  const auth = await requireSession();
+  if (!auth.success) return auth;
+  const session = auth.data;
 
-  const rl = await checkRateLimit(apiRateLimit, `confirm-fictional-only:${session.userId}`);
-  if (!rl.success) return { success: false, error: 'rate_limit_exceeded' };
+  const refusal = await refuseOverLimit(apiRateLimit, `confirm-fictional-only:${session.userId}`);
+  if (refusal) return refusal;
 
   const parsed = confirmFictionalOnlySchema.safeParse({ fictionalOnly: formData.get('fictionalOnly') === 'true' });
   if (!parsed.success) return { success: false, error: 'validation_error' };
@@ -185,10 +186,11 @@ export async function confirmFictionalOnlyAction(formData: FormData): Promise<Ac
 }
 
 export async function logoutAction(): Promise<void> {
-  const session = await getSession();
+  const auth = await requireSession();
   const context = await getRequestContext();
 
-  if (session) {
+  if (auth.success) {
+    const session = auth.data;
     // Delete current session only (not all sessions)
     let sessionDeleted = false;
     try {
@@ -207,6 +209,9 @@ export async function logoutAction(): Promise<void> {
       ipAddress: context.ipAddress,
       userAgent: context.userAgent,
     });
+  } else if (auth.error === 'service_unavailable') {
+    // No user ID to put in an audit row, so this log is the only record that the session row remains
+    logger.error({ source: 'action_logout', errorType: 'session_lookup_failed', audit: true }, 'Signed out without deleting the session: its lookup failed');
   }
 
   await clearSessionCookie();

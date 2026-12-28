@@ -1,0 +1,87 @@
+import { test, expect, type BrowserContext } from '@playwright/test';
+
+import { fill, signInNewUser } from './fixtures/web';
+import { breakSessionLookups, restoreSessionLookups, uniqueWord } from './helpers/db';
+
+/**
+ * The database is down and then comes back. The breakage is shared by the whole
+ * server, so these run in order, after every other spec (playwright.config.ts).
+ */
+test.describe.configure({ mode: 'default' });
+
+const UNAVAILABLE =
+  "FlashNote is temporarily unavailable. You're still signed in. Please try again in a few minutes.";
+
+async function hasSessionCookie(context: BrowserContext): Promise<boolean> {
+  return (await context.cookies()).some((c) => c.name === 'session_id' && c.value !== '');
+}
+
+test.afterEach(async () => {
+  await restoreSessionLookups();
+});
+
+test('a page load says the outage is temporary, and Try Again recovers it', async ({ context, page }) => {
+  await signInNewUser(page, { label: 'outage-load' });
+  await breakSessionLookups();
+
+  await page.goto('/dashboard/settings');
+  await expect(page.getByText(UNAVAILABLE)).toBeVisible();
+  await expect(page).toHaveURL('/dashboard/settings');
+  await expect(page.getByRole('heading', { name: 'Account Settings' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Try Again' }).click();
+  await expect(page.getByText(UNAVAILABLE)).toBeVisible();
+  expect(await hasSessionCookie(context)).toBe(true);
+
+  await restoreSessionLookups();
+  await page.getByRole('button', { name: 'Try Again' }).click();
+  await expect(page.getByRole('heading', { name: 'Account Settings', level: 1 })).toBeVisible();
+});
+
+test('a link inside the dashboard fails in place, and Try Again recovers it', async ({ page }) => {
+  await signInNewUser(page, { label: 'outage-link' });
+  await breakSessionLookups();
+
+  await page.getByRole('link', { name: 'Templates' }).click();
+  await expect(page.getByText(UNAVAILABLE)).toBeVisible();
+
+  await restoreSessionLookups();
+  await page.getByRole('button', { name: 'Try Again' }).click();
+  await expect(page.getByRole('heading', { name: 'Templates', level: 1 })).toBeVisible();
+});
+
+test('a login link with a reason keeps the session', async ({ context, page }) => {
+  await signInNewUser(page, { label: 'outage-login-link' });
+  await breakSessionLookups();
+
+  await page.goto('/login?reason=session_expired');
+  await expect(page.getByText(UNAVAILABLE)).toBeVisible();
+  expect(await hasSessionCookie(context)).toBe(true);
+});
+
+test('a form keeps what was typed and can be submitted once the outage ends', async ({ page }) => {
+  await signInNewUser(page, { label: 'outage-form' });
+  await page.goto('/dashboard/patients/new');
+  const lastName = uniqueWord('Outage');
+  await fill(page.getByLabel(/First name/), 'Test');
+  await fill(page.getByLabel(/Last name/), lastName);
+  await breakSessionLookups();
+
+  await page.getByRole('button', { name: 'Save patient' }).click();
+  await expect(page.getByText(UNAVAILABLE)).toBeVisible();
+  await expect(page.getByLabel(/Last name/)).toHaveValue(lastName);
+
+  await restoreSessionLookups();
+  await page.getByRole('button', { name: 'Save patient' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(lastName);
+});
+
+test('signing out still clears the cookie', async ({ context, page }) => {
+  await signInNewUser(page, { label: 'outage-sign-out' });
+  await breakSessionLookups();
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL('/login');
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  expect(await hasSessionCookie(context)).toBe(false);
+});
