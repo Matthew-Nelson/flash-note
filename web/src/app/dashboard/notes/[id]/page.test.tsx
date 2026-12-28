@@ -130,6 +130,12 @@ describe('NoteDetailPage', () => {
     expect(container.querySelector('details > p')?.textContent).toBe(quickNotes);
   });
 
+  it('centers the content column', async () => {
+    mockGetSession.mockResolvedValue(createMockSession({ userId: 'user-1' }));
+    render(await NoteDetailPage({ params: Promise.resolve({ id: NOTE_ID }) }));
+    expect(screen.getByRole('main')).toHaveClass('w-full', 'mx-auto', 'max-w-fn-content');
+  });
+
   it('calls findVersionsByNoteId (Rule 5)', async () => {
     mockGetSession.mockResolvedValue(createMockSession({ userId: 'user-1' }));
     await NoteDetailPage({ params: Promise.resolve({ id: NOTE_ID }) });

@@ -162,7 +162,7 @@ test.describe('Patients', () => {
       await expect(notes).toHaveValue('Session shorthand before linking');
       await page.getByRole('button', { name: 'Generate Professional Note' }).click();
       await page.getByRole('button', { name: 'Save note' }).click();
-      await expect(page.getByRole('heading', { name: `Note — Test ${lastName}` })).toBeVisible();
+      await expect(page.getByRole('heading', { name: `Daily Note — Test ${lastName}` })).toBeVisible();
     });
 
   });
@@ -207,7 +207,7 @@ test.describe('Patients', () => {
     await page.getByRole('button', { name: 'Save note' }).click();
 
     await expect(page).toHaveURL(/\/dashboard\/notes\/[0-9a-f-]{36}$/);
-    await expect(page.getByRole('heading', { name: `Note — Grace ${lastName}` })).toBeVisible();
+    await expect(page.getByRole('heading', { name: `Daily Note — Grace ${lastName}` })).toBeVisible();
     await expect(page.getByText('Edited during review.')).toBeVisible();
 
     await page.goto(`/dashboard/patients/${patient.id}`);
@@ -226,7 +226,7 @@ test.describe('Patients', () => {
     await page.getByRole('table', { name: 'Notes for this patient' }).getByRole('link').click();
 
     await expect(page).toHaveURL(`/dashboard/notes/${note.id}`);
-    await expect(page.getByRole('heading', { name: `Note — Marie ${lastName}` })).toBeVisible();
+    await expect(page.getByRole('heading', { name: `Daily Note — Marie ${lastName}` })).toBeVisible();
   });
 
   test('archiving a patient removes them from the active list', async ({ page }) => {

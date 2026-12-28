@@ -1,10 +1,17 @@
 'use client';
 
 import { DraftContext } from '@/hooks/use-draft-guard';
-import { createContext, useContext, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Sidebar } from './Sidebar';
 
-const SidebarContext = createContext<{ openSidebar: () => void }>({
+// Tailwind's `lg`, where the drawer gives way to the static sidebar
+const DESKTOP_QUERY = '(min-width: 1024px)';
+
+/** Where focus goes once the drawer has closed. A null path means the current page. */
+type FocusTarget = 'opener' | { mainOf: string | null };
+
+const SidebarContext = createContext<{ openSidebar: (opener: HTMLElement) => void }>({
   openSidebar: () => {},
 });
 
@@ -20,17 +27,77 @@ interface DashboardShellProps {
 export function DashboardShell({ user, children }: DashboardShellProps) {
   const [drafts] = useState(() => new Set<symbol>());
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const pathname = usePathname();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const focusTarget = useRef<FocusTarget | null>(null);
+
+  function openSidebar(opener: HTMLElement) {
+    openerRef.current = opener;
+    focusTarget.current = null;
+    setSidebarOpen(true);
+  }
+
+  function closeSidebar(target: FocusTarget) {
+    focusTarget.current = target;
+    setSidebarOpen(false);
+  }
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const desktop = window.matchMedia(DESKTOP_QUERY);
+    function closeOnDesktop() {
+      // The menu button is hidden at this width, so focus cannot go back to it
+      if (desktop.matches) closeSidebar({ mainOf: null });
+    }
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => {
+      desktop.removeEventListener('change', closeOnDesktop);
+      document.body.style.overflow = overflow;
+    };
+  }, [sidebarOpen]);
+
+  // Runs after the commit that lifts `inert`, so the target can take focus
+  useEffect(() => {
+    const target = focusTarget.current;
+    const column = contentRef.current;
+    if (sidebarOpen || !target || !column) return;
+    if (target === 'opener' && openerRef.current?.isConnected) {
+      focusTarget.current = null;
+      openerRef.current.focus();
+      return;
+    }
+    if (target !== 'opener' && target.mainOf && target.mainOf !== pathname) return;
+
+    function focusMain() {
+      // A route's loading fallback is replaced by the page, so wait for the page
+      const main = column?.querySelector<HTMLElement>('#main-content:not([aria-busy="true"])');
+      if (!main) return false;
+      focusTarget.current = null;
+      main.focus({ preventScroll: true });
+      return true;
+    }
+    if (focusMain()) return;
+    const observer = new MutationObserver(() => {
+      if (focusMain()) observer.disconnect();
+    });
+    observer.observe(column, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [sidebarOpen, pathname]);
 
   return (
-    <SidebarContext.Provider value={{ openSidebar: () => setSidebarOpen(true) }}>
+    <SidebarContext.Provider value={{ openSidebar }}>
       <DraftContext.Provider value={drafts}>
         <div className="flex min-h-screen">
           <Sidebar
             user={user}
             isOpen={sidebarOpen}
-            onClose={() => setSidebarOpen(false)}
+            onClose={() => closeSidebar('opener')}
+            onNavigate={href => closeSidebar({ mainOf: href })}
           />
-          <div className="flex-1 flex flex-col min-w-0">
+          <div ref={contentRef} inert={sidebarOpen} className="flex-1 flex flex-col min-w-0">
             {children}
           </div>
         </div>

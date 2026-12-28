@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DashboardShell, useSidebar } from './DashboardShell';
@@ -32,13 +32,17 @@ vi.mock('./Sidebar', () => ({
 function ContextReader() {
   const { openSidebar } = useSidebar();
   return (
-    <button data-testid="open-btn" onClick={openSidebar}>
+    <button data-testid="open-btn" onClick={event => openSidebar(event.currentTarget)}>
       Open
     </button>
   );
 }
 
 describe('DashboardShell', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => new EventTarget());
+  });
+
   it('renders children', () => {
     render(
       <DashboardShell user={{ email: 'test@example.com' }}>

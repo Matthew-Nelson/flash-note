@@ -1,7 +1,7 @@
 'use client';
 
 import { useConfirmNavigation } from '@/hooks/use-draft-guard';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogoutButton } from '@/components/auth';
@@ -10,6 +10,7 @@ interface SidebarProps {
   user: { email: string };
   isOpen: boolean;
   onClose: () => void;
+  onNavigate: (href: string) => void;
 }
 
 function isActive(pathname: string, href: string): boolean {
@@ -23,14 +24,12 @@ function NavItem({
   href,
   label,
   pathname,
-  comingSoon = false,
   onNavigate,
 }: {
   href: string;
   label: string;
   pathname: string;
-  comingSoon?: boolean;
-  onNavigate?: () => void;
+  onNavigate?: (href: string) => void;
 }) {
   const confirmNavigation = useConfirmNavigation();
   const active = isActive(pathname, href);
@@ -38,7 +37,7 @@ function NavItem({
     <li>
       <Link
         onNavigate={event => {
-          if (confirmNavigation(href)) onNavigate?.();
+          if (confirmNavigation(href)) onNavigate?.(href);
           else event.preventDefault();
         }}
         href={href}
@@ -48,11 +47,6 @@ function NavItem({
                    aria-[current=page]:bg-fn-sidebar-active aria-[current=page]:text-fn-sidebar-text-active"
       >
         {label}
-        {comingSoon && (
-          <span className="text-fn-2xs text-fn-sidebar-text ml-auto">
-            Soon
-          </span>
-        )}
       </Link>
     </li>
   );
@@ -61,9 +55,11 @@ function NavItem({
 function SidebarContent({
   user,
   onNavigate,
+  closeButton,
 }: {
   user: { email: string };
-  onNavigate?: () => void;
+  onNavigate?: (href: string) => void;
+  closeButton?: React.ReactNode;
 }) {
   const confirmNavigation = useConfirmNavigation();
   const pathname = usePathname();
@@ -79,13 +75,14 @@ function SidebarContent({
         <span className="wordmark text-2xl text-white">
           FlashNote
         </span>
+        {closeButton}
       </div>
 
       {/* New Note CTA */}
       <div className="px-3 pb-4">
         <Link
           onNavigate={event => {
-            if (confirmNavigation('/dashboard/notes/new')) onNavigate?.();
+            if (confirmNavigation('/dashboard/notes/new')) onNavigate?.('/dashboard/notes/new');
             else event.preventDefault();
           }}
           href="/dashboard/notes/new"
@@ -146,13 +143,6 @@ function SidebarContent({
       </div>
       <ul className="px-3 space-y-1 flex-1">
         <NavItem
-          href="/dashboard/templates"
-          label="Templates"
-          pathname={pathname}
-          comingSoon
-          onNavigate={onNavigate}
-        />
-        <NavItem
           href="/dashboard/settings"
           label="Settings"
           pathname={pathname}
@@ -180,12 +170,32 @@ function SidebarContent({
   );
 }
 
-export function Sidebar({ user, isOpen, onClose }: SidebarProps) {
-  // Escape key closes mobile drawer
+export function Sidebar({ user, isOpen, onClose, onNavigate }: SidebarProps) {
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (isOpen) closeButtonRef.current?.focus();
+  }, [isOpen]);
+
+  // Escape closes the mobile drawer, and Tab stays inside it
   useEffect(() => {
     if (!isOpen) return;
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
+      if (e.key !== 'Tab') return;
+      // `inert` covers the page but not what sits outside the shell, such as the skip link
+      const items = drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
+      if (!items?.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const current = document.activeElement;
+      // A click on an empty part of the drawer leaves focus on none of its items
+      const outside = !drawerRef.current?.contains(current);
+      if (outside || current === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
@@ -210,12 +220,31 @@ export function Sidebar({ user, isOpen, onClose }: SidebarProps) {
 
       {/* Mobile drawer — closes on confirmed navigation */}
       <div
+        ref={drawerRef}
+        {...(isOpen && { role: 'dialog', 'aria-modal': true, 'aria-label': 'Navigation menu' })}
         inert={!isOpen}
         className={`fixed inset-y-0 left-0 z-40 lg:hidden transition-transform duration-200 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <SidebarContent user={user} onNavigate={onClose} />
+        <SidebarContent
+          user={user}
+          onNavigate={onNavigate}
+          closeButton={
+            <button
+              ref={closeButtonRef}
+              type="button"
+              aria-label="Close navigation menu"
+              onClick={onClose}
+              className="ml-auto -my-2 -mr-2 min-w-[44px] min-h-[44px] flex items-center justify-center
+                         rounded-fn-sm text-fn-sidebar-text-active hover:bg-fn-sidebar-hover transition-colors"
+            >
+              <svg aria-hidden="true" className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          }
+        />
       </div>
     </>
   );

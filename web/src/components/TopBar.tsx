@@ -22,7 +22,7 @@ export function TopBar({ title, backHref, hasPageHeading, children }: TopBarProp
         {/* Hamburger — visible on mobile only */}
         <button
           aria-label="Open navigation menu"
-          onClick={openSidebar}
+          onClick={event => openSidebar(event.currentTarget)}
           className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center
                      rounded-fn-sm text-fn-text-secondary hover:bg-fn-bg-secondary transition-colors"
         >

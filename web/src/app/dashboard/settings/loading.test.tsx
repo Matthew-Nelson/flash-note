@@ -52,4 +52,9 @@ describe('Settings Loading skeleton', () => {
     const statusRegion = screen.getByRole('status');
     expect(statusRegion).toHaveClass('p-4', 'sm:p-6');
   });
+
+  it('uses the same centered column as the settings page', () => {
+    const { container } = render(<Loading />);
+    expect(container.querySelector('.card')?.parentElement).toHaveClass('max-w-3xl', 'mx-auto');
+  });
 });

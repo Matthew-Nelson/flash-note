@@ -83,7 +83,7 @@ test.describe('A session that has ended', () => {
     const user = await signInNewUser(page, { label: 'ended-link' });
     await deleteSessions(user.id);
 
-    await page.getByRole('link', { name: 'Templates' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page.getByText(EXPIRED)).toBeVisible();
 
     await fill(page.getByLabel('Email address'), user.email);

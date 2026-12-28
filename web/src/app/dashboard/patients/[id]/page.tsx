@@ -61,7 +61,7 @@ export default async function PatientDetailPage({ params }: Props) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 p-4 sm:p-6 max-w-fn-content"
+        className="flex-1 p-4 sm:p-6 w-full max-w-fn-content mx-auto"
       >
         <ClientPatientDetail patient={patient}>
           <h1 className="text-fn-2xl font-semibold tracking-fn-tight text-fn-text-primary">

@@ -13,14 +13,12 @@ test.describe('Sidebar navigation', () => {
   for (const { link, url, heading } of [
     { link: 'Notes', url: '/dashboard/notes', heading: 'Notes' },
     { link: 'Patients', url: '/dashboard/patients', heading: 'Patients' },
-    { link: 'Templates', url: '/dashboard/templates', heading: 'Templates' },
     { link: 'Settings', url: '/dashboard/settings', heading: 'Account Settings' },
     { link: 'New Note', url: '/dashboard/notes/new', heading: 'New Note' },
   ]) {
     test(`${link} link opens ${url}`, async ({ page }) => {
       await page.goto('/dashboard');
       const nav = page.getByRole('navigation', { name: 'Main navigation' });
-      // Not exact: Templates carries a "Soon" badge inside its link
       await nav.getByRole('link', { name: link }).click();
 
       await expect(page).toHaveURL(url);
@@ -33,6 +31,48 @@ test.describe('Sidebar navigation', () => {
     await page.goto('/dashboard/settings');
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Dashboard' }).click();
     await expect(page).toHaveURL('/dashboard');
+  });
+});
+
+test.describe('Mobile navigation drawer', () => {
+  test.use({ storageState: SHARED_USER_STATE, viewport: { width: 390, height: 800 } });
+
+  test('holds focus while open and hands it back or on when it closes', async ({ page }) => {
+    await page.goto('/dashboard');
+    const menu = page.getByRole('button', { name: 'Open navigation menu' });
+    const drawer = page.getByRole('dialog', { name: 'Navigation menu' });
+    const close = drawer.getByRole('button', { name: 'Close navigation menu' });
+    const main = page.locator('#main-content');
+
+    // The click does nothing until React has hydrated the button
+    await expect(async () => {
+      await menu.click();
+      await expect(close).toBeFocused({ timeout: 1000 });
+    }).toPass();
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(drawer.getByRole('button', { name: 'Sign out' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(menu).toBeFocused();
+
+    // Notes has its own loading fallback, Settings shares one that has no <main>
+    for (const [link, url] of [['Notes', '/dashboard/notes'], ['Settings', '/dashboard/settings']] as const) {
+      await menu.click();
+      await drawer.getByRole('link', { name: link }).click();
+      await expect(page).toHaveURL(url);
+      await expect(main).toBeFocused();
+      await expect(main).not.toHaveAttribute('aria-busy', 'true');
+    }
+
+    await menu.click();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(drawer).toHaveCount(0);
+    await expect(page.locator('[inert] #main-content')).toHaveCount(0);
+    await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
   });
 });
 
