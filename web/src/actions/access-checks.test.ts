@@ -57,6 +57,7 @@ const ACTIONS: Record<string, GuardedAction> = {
   saveNoteAction: guarded('note', 'save-note', () => notes.saveNoteAction(toFormData({
     templateId: ID, noteType: 'daily_note', visitDate: '2026-01-05', quickNotes: 'Fictional knee pain.',
     content: JSON.stringify([{ sectionId: ID, title: 'Subjective', content: 'Fictional.' }]),
+    attempt: '1',
     draft: JSON.stringify({
       generationId: ID, salt: 's1', content: [{ sectionId: ID, title: 'Subjective', content: 'Fictional.' }],
     }),

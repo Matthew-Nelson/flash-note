@@ -824,6 +824,7 @@ function makeSaveFormData(overrides: Record<string, string> = {}): FormData {
     noteType: 'daily_note',
     content: JSON.stringify(DRAFT_CONTENT),
     draft: JSON.stringify({ generationId: GENERATION_ID, salt: 'salt', content: DRAFT_CONTENT }),
+    attempt: '2',
     quickNotes: 'pt reports pain 5/10, ROM improving, strength gaining',
     ...overrides,
   };
@@ -879,9 +880,9 @@ describe('saveNoteAction', () => {
       content: EDITED,
       generation: expect.objectContaining({ id: GENERATION_ID, model: 'gemini-2.5-flash', appVersion: 'test-build' }),
     }));
-    expect(mockCreateInitialVersions).toHaveBeenCalledWith(poolClient, NOTE_ID, DRAFT_CONTENT, 'generated', 'user-1');
+    expect(mockCreateInitialVersions).toHaveBeenCalledWith(poolClient, NOTE_ID, DRAFT_CONTENT, 'generated', 'user-1', 2);
     expect(mockCreateVersionForSection.mock.calls).toEqual([
-      [poolClient, NOTE_ID, PLA_ID, 'P edited', 'manual', 'user-1', true],
+      [poolClient, NOTE_ID, PLA_ID, 'P edited', 'manual', 'user-1', 2],
     ]);
   });
 
@@ -900,7 +901,7 @@ describe('saveNoteAction', () => {
   });
 
   describe('when the draft was already saved', () => {
-    const reviewed = DRAFT_CONTENT.map((s) => ({ sectionId: s.sectionId, content: s.content, fromReview: true }));
+    const reviewed = DRAFT_CONTENT.map((s) => ({ sectionId: s.sectionId, content: s.content, reviewAttempt: 1 }));
 
     beforeEach(() => {
       mockLockClinicalNoteByGeneration.mockResolvedValue({ id: NOTE_ID, archivedAt: null, updatedAt: now });
@@ -922,7 +923,7 @@ describe('saveNoteAction', () => {
         poolClient, { type: 'user', userId: 'user-1' }, NOTE_ID, EDITED, now,
       );
       expect(mockCreateVersionForSection.mock.calls).toEqual([
-        [poolClient, NOTE_ID, PLA_ID, 'P edited', 'manual', 'user-1', true],
+        [poolClient, NOTE_ID, PLA_ID, 'P edited', 'manual', 'user-1', 2],
       ]);
       expect(mockAuditLogWithClient).toHaveBeenCalledExactlyOnceWith(poolClient, expect.objectContaining({
         action: 'NOTE_UPDATED', metadata: { noteId: NOTE_ID, editedSectionCount: 1 },
@@ -930,11 +931,25 @@ describe('saveNoteAction', () => {
     });
 
     it('refuses a further edit after the note was edited elsewhere', async () => {
-      mockFindVersionTexts.mockResolvedValue([...reviewed, { sectionId: PLA_ID, content: 'Elsewhere', fromReview: false }]);
+      mockFindVersionTexts.mockResolvedValue([...reviewed, { sectionId: PLA_ID, content: 'Elsewhere', reviewAttempt: null }]);
       expect(await saveNoteAction(makeSaveFormData({ content: JSON.stringify(EDITED) })))
         .toEqual({ success: false, error: 'draft_conflict' });
       expect(mockUpdateClinicalNoteContent).not.toHaveBeenCalled();
       expect(mockLogger.error).not.toHaveBeenCalled();
+    });
+
+    it.each(['1', '2'])('ignores attempt %s when attempt 2 was already stored', async (attempt) => {
+      mockFindVersionTexts.mockResolvedValue([...reviewed, { sectionId: PLA_ID, content: 'Corrected', reviewAttempt: 2 }]);
+      expect(await saveNoteAction(makeSaveFormData({ content: JSON.stringify(EDITED), attempt })))
+        .toEqual({ success: true, data: { id: NOTE_ID } });
+      expect(mockUpdateClinicalNoteContent).not.toHaveBeenCalled();
+      expect(mockCreateVersionForSection).not.toHaveBeenCalled();
+      expect(mockAuditLogWithClient).not.toHaveBeenCalled();
+    });
+
+    it('refuses even the same text after the note was archived', async () => {
+      mockLockClinicalNoteByGeneration.mockResolvedValue({ id: NOTE_ID, archivedAt: now, updatedAt: now });
+      expect(await saveNoteAction(makeSaveFormData())).toEqual({ success: false, error: 'draft_conflict' });
     });
 
     it('rolls back when the locked note cannot be updated', async () => {
@@ -1031,6 +1046,7 @@ describe('saveNoteAction', () => {
       expect.any(Array),
       'generated',
       'user-1',
+      2,
     );
     expect(mockAuditLogWithClient).toHaveBeenCalledWith(
       poolClient,

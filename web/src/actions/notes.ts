@@ -282,6 +282,7 @@ const SAVE_NOTE_FORM_FIELDS = [
   'visitDate',
   'content',
   'draft',
+  'attempt',
   'quickNotes',
   'patientContextSnapshot',
   'modality',

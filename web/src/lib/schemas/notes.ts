@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { toStorableText } from '@/lib/utils/storable-text';
+
 import { listPageParamsSchema, listSearchSchema, singleParam } from './list-params';
 
 /**
@@ -15,8 +17,8 @@ export const generateNoteSchema = z.object({
   noteType: z.enum(['daily_note', 'initial_eval', 'progress_note', 'discharge']),
   modality: z.enum(['in_person', 'telehealth']).optional(),
   duration: z.coerce.number().int().min(1).max(480).optional(),
-  patientContext: z.string().trim().max(500).optional(),
-  quickNotes: z.string().trim().min(10, 'Please provide more detail').max(5000),
+  patientContext: z.string().overwrite(toStorableText).trim().max(500).optional(),
+  quickNotes: z.string().overwrite(toStorableText).trim().min(10, 'Please provide more detail').max(5000),
   // Phase 4 additions — required for template-driven generation (Plan 04-03).
   // Made optional in the schema so existing callers don't break; Plan 04-03
   // will make templateId required once the generation path is cut over.
@@ -82,7 +84,9 @@ export const saveNoteSchema = z.object({
   /** Every section with the review edits applied, in the draft's order. */
   content: z.array(noteSectionSchema).min(1).max(20),
   draft: generatedDraftSchema,
-  quickNotes: z.string().trim().min(10).max(5000),
+  /** Goes up each time the browser saves, so a late save can't undo a newer one. */
+  attempt: z.coerce.number().int().min(1).max(1000),
+  quickNotes: z.string().overwrite(toStorableText).trim().min(10).max(5000),
   patientContextSnapshot: z.string().max(2000).nullable().optional(),
   modality: z.enum(['in_person', 'telehealth']).nullable().optional(),
   durationMinutes: z.coerce.number().int().min(1).max(480).nullable().optional(),

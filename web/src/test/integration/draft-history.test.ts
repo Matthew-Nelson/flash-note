@@ -35,6 +35,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
   let logger: typeof import('@/server/lib/logger').logger;
   let userId: string;
   let users = 0;
+  let attempts = 0;
 
   beforeAll(async () => {
     vi.stubEnv('REGISTRATION_MODE', 'open');
@@ -84,7 +85,10 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
   const edited = (sections: NoteSection[], plan: string) =>
     sections.map((section) => (section.sectionId === PLAN_ID ? { ...section, content: plan } : section));
 
-  /** The form the browser sends. `draft` overrides replace parts of the AI draft it echoes back. */
+  /**
+   * The form the browser sends: like the real one, each has a higher attempt number
+   * than the last. `draft` overrides replace parts of the AI draft it echoes back.
+   */
   function saveForm(
     note: GenerateNoteResponse,
     { content = note.content, draft = {}, fields = {} }:
@@ -93,6 +97,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
     return toFormData({
       templateId: note.templateId, noteType: 'daily_note', visitDate: '2026-04-17', quickNotes: SHORTHAND,
       content: JSON.stringify(content),
+      attempt: String(++attempts),
       draft: JSON.stringify({ ...note.draft, content: note.content, ...draft }),
       ...fields,
     });
@@ -169,6 +174,36 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
     expect([await audits('NOTE_SAVED', noteId), await audits('NOTE_UPDATED', noteId)]).toEqual([1, 2]);
   });
 
+  it('ignores an earlier save that arrives after its retry', async () => {
+    const note = await generate();
+    const first = saveForm(note);
+    const retry = saveForm(note, { content: edited(note.content, 'Corrected: LEFT knee.') });
+
+    const saved = await notes.saveNoteAction(retry);
+    expect(saved).toMatchObject({ success: true });
+    expect(await notes.saveNoteAction(first)).toEqual(saved);
+
+    const [stored] = await rows('SELECT id, content FROM clinical_notes WHERE user_id = $1', [userId]);
+    expect(stored?.content).toEqual(edited(note.content, 'Corrected: LEFT knee.'));
+    expect((await versionsOf(stored?.id as string, PLAN_ID)).map((version) => version.content))
+      .toEqual([planOf(note), 'Corrected: LEFT knee.']);
+    expect(await audits('NOTE_UPDATED', stored?.id as string)).toBe(0);
+  });
+
+  it.each(['0', '-1', '1.5', '1001', 'x', ''])('refuses attempt number %j', async (attempt) => {
+    expect(await notes.saveNoteAction(saveForm(await generate(), { fields: { attempt } }))).toEqual({
+      success: false, error: 'validation_error', fieldErrors: { attempt: ['Validation failed'] },
+    });
+    expect(await noteCount()).toBe(0);
+  });
+
+  it('saves a note whose shorthand holds characters PostgreSQL cannot store', async () => {
+    const quickNotes = 'Fictional\u0000 knee pain \ud800improved.';
+    const noteId = await save(await generate({ quickNotes }), { fields: { quickNotes } });
+    expect(await rows('SELECT quick_notes FROM clinical_notes WHERE id = $1', [noteId]))
+      .toEqual([{ quick_notes: 'Fictional knee pain \ufffdimproved.' }]);
+  });
+
   it('refuses different text once the note was edited elsewhere, and still recognises the same text', async () => {
     const note = await generate();
     const noteId = await save(note);
@@ -184,11 +219,13 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('generated note history with Pos
     expect(await noteCount()).toBe(1);
   });
 
-  it('refuses different text once the note was archived', async () => {
+  it('refuses any repeated save once the note was archived', async () => {
     const note = await generate();
     const noteId = await save(note);
     expect(await notes.archiveNoteAction(noteId)).toEqual({ success: true });
 
+    // Its page can no longer be opened, so the same text must not count as saved either.
+    expect(await notes.saveNoteAction(saveForm(note))).toEqual({ success: false, error: 'draft_conflict' });
     expect(await notes.saveNoteAction(saveForm(note, { content: edited(note.content, 'Late edit.') })))
       .toEqual({ success: false, error: 'draft_conflict' });
     expect(await noteCount()).toBe(1);

@@ -182,6 +182,18 @@ describe('generateNote', () => {
     });
   });
 
+  it('drops characters PostgreSQL cannot store, before the numbers are checked', async () => {
+    mockProvider.generatePTNote.mockResolvedValueOnce({
+      note: { subjective: 'Pain \ud800today.', objective: 'Flexion 95\u0000° \u{1F9B5}', assessment: '', plan: '' },
+      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+    });
+    const result = await generateNote({
+      quickNotes: 'Fictional knee pain', noteType: 'daily_note', template: soapTemplate, patientContext: null,
+    });
+    expect(result.content.map((section) => section.content)).toEqual(['Pain \ufffdtoday.', 'Flexion 95° \u{1F9B5}', '', '']);
+    expect(result.hallucinationIssues.map((issue) => issue.text)).toEqual(['95°']);
+  });
+
   it('includes billing and alerts when present', async () => {
     const result = await generateNote(buildInput());
 

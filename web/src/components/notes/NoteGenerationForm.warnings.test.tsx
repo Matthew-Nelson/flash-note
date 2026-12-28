@@ -213,7 +213,7 @@ describe('unsupported numbers on the review screen', () => {
     const saved = mockSaveNoteAction.mock.calls[0][0];
     expect(JSON.parse(saved.get('content') as string)).toEqual(CONTENT);
     expect([...saved.keys()].sort()).toEqual([
-      'content', 'draft', 'generationTimeMs', 'modality', 'noteType', 'quickNotes', 'templateId', 'visitDate',
+      'attempt', 'content', 'draft', 'generationTimeMs', 'modality', 'noteType', 'quickNotes', 'templateId', 'visitDate',
     ]);
     expect(Object.keys(JSON.parse(saved.get('draft') as string) as object)).toEqual(['generationId', 'salt', 'content']);
   });

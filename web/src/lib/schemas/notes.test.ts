@@ -31,6 +31,13 @@ describe('generateNoteSchema', () => {
     expect(result.success).toBe(true);
   });
 
+  it('cleans text that PostgreSQL cannot store, then trims and measures it', () => {
+    expect(generateNoteSchema.parse({
+      ...validInput, quickNotes: '\u0000 pt \ud800reports pain ', patientContext: 'six\u0000 weeks',
+    })).toMatchObject({ quickNotes: 'pt \ufffdreports pain', patientContext: 'six weeks' });
+    expect(generateNoteSchema.safeParse({ ...validInput, quickNotes: 'short' + '\u0000'.repeat(10) }).success).toBe(false);
+  });
+
   it('accepts valid input without patientContext', () => {
     const result = generateNoteSchema.safeParse(validInput);
     expect(result.success).toBe(true);
@@ -220,6 +227,7 @@ describe('saveNoteSchema', () => {
     templateId: '00000000-0000-0000-0000-000000000001',
     visitDate: '2024-02-29',
     noteType: 'daily_note' as const,
+    attempt: '1',
     content: [
       {
         sectionId: '00000000-0000-0000-0000-000000000011',
@@ -498,6 +506,7 @@ describe('seeded default template IDs', () => {
       templateId,
       visitDate: '2024-02-29',
       noteType: 'daily_note',
+      attempt: 1,
       content,
       draft: { generationId: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', salt: 's1', content },
       quickNotes: 'pt c/o knee pain, ROM improving',

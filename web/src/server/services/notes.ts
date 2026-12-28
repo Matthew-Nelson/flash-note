@@ -91,7 +91,7 @@ export async function saveNote(
     const content = draft.content.map((section, i) => ({ ...section, content: input.content[i].content }));
 
     const saved = await lockClinicalNoteByGeneration(client, session.userId, generation.id);
-    if (saved) return saveDraftAgain(client, session, context, saved, content);
+    if (saved) return saveDraftAgain(client, session, context, saved, content, input.attempt);
 
     if (!(await isTemplateUsableByUser(client, input.templateId, session.userId))) {
       throw new TransactionAbort('template_unavailable');
@@ -122,10 +122,10 @@ export async function saveNote(
       },
     );
 
-    await createInitialVersions(client, note.id, draft.content, 'generated', session.userId);
+    await createInitialVersions(client, note.id, draft.content, 'generated', session.userId, input.attempt);
     const edited = content.filter((section, i) => section.content !== draft.content[i].content);
     for (const section of edited) {
-      await createVersionForSection(client, note.id, section.sectionId, section.content, 'manual', session.userId, true);
+      await createVersionForSection(client, note.id, section.sectionId, section.content, 'manual', session.userId, input.attempt);
     }
 
     await auditService.logWithClient(client, {
@@ -151,6 +151,11 @@ export async function saveNote(
  * The browser saves a draft again when it never got the first response. By then
  * the clinician may have edited the draft further, or opened the saved note and
  * edited that; the draft's edits are added only if nothing else was.
+ *
+ * The first save can also arrive after its retry. Its attempt number is then the
+ * lower one, and it must not put the older text back. The number comes from the
+ * browser, but the note and draft were both found by user, so a forged one only
+ * reorders the user's own saves.
  */
 async function saveDraftAgain(
   client: pg.PoolClient,
@@ -158,19 +163,24 @@ async function saveDraftAgain(
   context: SessionContext,
   note: ClinicalNote,
   content: NoteSection[],
+  attempt: number,
 ): Promise<ClinicalNote> {
+  if (note.archivedAt) throw new TransactionAbort('draft_conflict');
+
   const versions = await findVersionTexts(client, session.userId, note.id);
-  const lastReviewed = new Map(versions.filter((v) => v.fromReview).map((v) => [v.sectionId, v.content]));
+  if (versions.some((v) => v.reviewAttempt !== null && v.reviewAttempt >= attempt)) return note;
+
+  const lastReviewed = new Map(versions.filter((v) => v.reviewAttempt !== null).map((v) => [v.sectionId, v.content]));
   const edited = content.filter((section) => section.content !== lastReviewed.get(section.sectionId));
   if (edited.length === 0) return note;
 
-  if (note.archivedAt || versions.some((v) => !v.fromReview)) throw new TransactionAbort('draft_conflict');
+  if (versions.some((v) => v.reviewAttempt === null)) throw new TransactionAbort('draft_conflict');
 
   const scope: QueryScope = { type: 'user', userId: session.userId };
   const updated = await updateClinicalNoteContent(client, scope, note.id, content, note.updatedAt);
   if (!updated) throw new Error('A locked note could not be updated');
   for (const section of edited) {
-    await createVersionForSection(client, note.id, section.sectionId, section.content, 'manual', session.userId, true);
+    await createVersionForSection(client, note.id, section.sectionId, section.content, 'manual', session.userId, attempt);
   }
   await auditService.logWithClient(client, {
     userId: session.userId,

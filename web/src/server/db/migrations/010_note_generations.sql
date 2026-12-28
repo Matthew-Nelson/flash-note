@@ -38,6 +38,8 @@ ALTER TABLE clinical_notes
     (generation_id IS NULL) = (model IS NULL) AND (generation_id IS NULL) = (app_version IS NULL)
   );
 
--- Tells a version saved from the review screen from a later edit of the saved
--- note, so saving a draft again can add to the first and never bury the second.
-ALTER TABLE note_versions ADD COLUMN from_review BOOLEAN NOT NULL DEFAULT FALSE;
+-- Which save of the draft wrote a version, counted by the browser. NULL for a
+-- later edit of the saved note, and for versions older than this migration. It
+-- lets a repeated save add to the first, never bury an edit made elsewhere, and
+-- be ignored when it arrives after a newer one.
+ALTER TABLE note_versions ADD COLUMN review_attempt INT CHECK (review_attempt > 0);

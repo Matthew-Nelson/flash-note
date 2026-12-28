@@ -105,6 +105,8 @@ it('keeps an unsaved section edit when the save fails, and sends it on the retry
     CONTENT[0],
     { ...CONTENT[1], content: 'Edited objective.' },
   ]);
+  // The server ignores a save that arrives after a later one
+  expect(mockSaveNoteAction.mock.calls.map(([form]) => form.get('attempt'))).toEqual(['1', '2']);
   // The AI's own text goes along unedited, with what proves it
   expect(JSON.parse(retried.get('draft') as string)).toEqual({ generationId: 'g1', salt: 's1', content: CONTENT });
 

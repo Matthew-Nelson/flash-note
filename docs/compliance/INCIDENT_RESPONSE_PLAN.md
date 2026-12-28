@@ -56,7 +56,7 @@ This plan establishes procedures for detecting, responding to, and recovering fr
 |-------|-------------|
 | `patients` | `first_name`, `last_name`, `date_of_birth`, `phone`, `email`, `context` (free-text), `pronoun` |
 | `clinical_notes` | `content` (JSONB note sections), `quick_notes` (original shorthand input), `patient_context` (snapshot of `patients.context`); also `patient_id`, `modality`, `duration_minutes`, `note_type` |
-| `note_versions` | `content` (per-section text: what the AI wrote, then each amendment; append-only, UPDATE/DELETE blocked by triggers) |
+| `note_versions` | `content` (per-section text; version 1 is what the AI wrote in notes with a `generation_id`, and the text as first saved in others; later versions are amendments; append-only, UPDATE/DELETE blocked by triggers) |
 | `note_generations` | No text. `digest` is a SHA-256 of a generated draft and its inputs, salted with a value that only the browser holds; treat it as sensitive. One row per generation, saved or not (`010_note_generations.sql`) |
 
 Records carry `user_id` and optional `organization_id`, so a breach scope is determined per owning user or organization. `patients` and `clinical_notes` use `archived_at` (soft delete), so archived records still exist in the database and are in scope.

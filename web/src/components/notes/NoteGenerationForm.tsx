@@ -12,6 +12,7 @@ import { reportActionFailure } from '@/lib/telemetry';
 import type { ActionResult } from '@/lib/types/actions';
 import type { NoteSection, NoteType, NotePatient } from '@/lib/types';
 import { generateNoteSchema } from '@/lib/schemas/notes';
+import { toStorableText } from '@/lib/utils/storable-text';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import { loadNotePatient, searchNotePatients } from '@/actions/patients';
 import { PatientTypeahead } from '@/components/patients/PatientTypeahead';
@@ -116,6 +117,7 @@ function NoteDraftForm({
   const [modality, setModality] = useState<'in_person' | 'telehealth'>('in_person');
   const [duration, setDuration] = useState<string>('');
   const [quickNotes, setQuickNotes] = useState('');
+  const shorthand = toStorableText(quickNotes).trim();
   const [patientContext, setPatientContext] = useState('');
   // The inputs stay outside the stage: they outlive a discard, and saving reads
   // them.
@@ -161,6 +163,7 @@ function NoteDraftForm({
   // stale response could overwrite a newer one. Saves check it too, so a save
   // that completes after sign-out doesn't navigate to the note.
   const generationRef = useRef(0);
+  const saveAttempts = useRef(0);
 
   // Discard unmounts the focused Discard button; put focus back on the input
   // the clinician returns to edit. Only after a discard, not on first render.
@@ -228,7 +231,7 @@ function NoteDraftForm({
     formData.set('modality', modality);
     // Strip duration when empty — z.coerce.number() on "" coerces to 0, failing .min(1)
     if (duration.trim()) formData.set('duration', duration);
-    formData.set('quickNotes', quickNotes.trim());
+    formData.set('quickNotes', shorthand);
     if (patientContext.trim()) formData.set('patientContext', patientContext);
     if (patientId) formData.set('patientId', patientId);
 
@@ -270,6 +273,7 @@ function NoteDraftForm({
   // the values the note was generated from.
   function handleSave(note: GenerateNoteResponse, content: NoteSection[]) {
     dispatch({ type: 'saveStarted' });
+    const attempt = ++saveAttempts.current;
     const generation = generationRef.current;
     startSaving(async () => {
       const formData = new FormData();
@@ -278,8 +282,9 @@ function NoteDraftForm({
       if (patientId) formData.set('patientId', patientId);
       formData.set('noteType', noteType);
       formData.set('content', JSON.stringify(content));
+      formData.set('attempt', String(attempt));
       formData.set('draft', JSON.stringify({ ...note.draft, content: note.content }));
-      formData.set('quickNotes', quickNotes.trim());
+      formData.set('quickNotes', shorthand);
       formData.set('modality', modality);
       if (duration.trim()) formData.set('durationMinutes', duration);
       formData.set('generationTimeMs', String(note.metadata.generationTimeMs));
@@ -383,7 +388,7 @@ function NoteDraftForm({
             title={`${NOTE_TYPE_LABELS[noteType]} Draft${selectedPatient ? ` for ${selectedPatient.firstName} ${selectedPatient.lastName}` : ''}`}
             patient={selectedPatient}
             visitDate={visitDate}
-            shorthand={quickNotes.trim()}
+            shorthand={shorthand}
             shorthandOpen={shorthandOpen}
             onShorthandOpenChange={setShorthandOpen}
             note={draft}
@@ -403,7 +408,7 @@ function NoteDraftForm({
       ) : stage.name === 'generating' ? (
         <GeneratingNote
           patient={selectedPatient}
-          shorthand={quickNotes.trim()}
+          shorthand={shorthand}
           shorthandOpen={shorthandOpen}
           onShorthandOpenChange={setShorthandOpen}
         />

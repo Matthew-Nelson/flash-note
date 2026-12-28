@@ -78,6 +78,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('action transactions with Postgr
       visitDate: '2026-04-17',
       quickNotes: SHORTHAND,
       content: JSON.stringify(content),
+      attempt: '1',
       draft: JSON.stringify({ ...draft, content }),
     }));
     if (!saved.success) throw new Error(`Expected the note to save, got ${saved.error}`);

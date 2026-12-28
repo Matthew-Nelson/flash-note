@@ -10,6 +10,7 @@ import {
 import { logger } from '@/server/lib/logger';
 import { getSystemPrompt } from '@/server/prompts/system';
 import { assembleUserPrompt } from '@/server/prompts/assemble';
+import { toStorableText } from '@/lib/utils/storable-text';
 import { detectSuspiciousPatterns } from '@/server/lib/prompt-sanitization';
 import { countBillingUnits } from './note-generation/billing-units';
 import { UnsupportedTemplateError } from './note-generation/unsupported-template-error';
@@ -100,7 +101,7 @@ function mapResponseToSections(
     .map((section) => ({
       sectionId: section.id,
       title: section.title,
-      content: response[soapKey(section.title)],
+      content: toStorableText(response[soapKey(section.title)]),
     }));
 }
 
