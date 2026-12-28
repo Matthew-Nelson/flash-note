@@ -99,8 +99,11 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
   const deleted = (id: string, eventId?: string) => send('customer.subscription.deleted', {
     id, status: 'canceled', metadata: { userId },
   }, eventId);
-  const invoice = (type: 'invoice.paid' | 'invoice.payment_failed', id: string, eventId?: string) => send(type, {
-    id: 'in_test', billing_reason: 'subscription_cycle',
+  const invoice = (
+    type: 'invoice.paid' | 'invoice.payment_failed', id: string, eventId?: string,
+    fields: { id?: string; billing_reason?: string } = {},
+  ) => send(type, {
+    id: 'in_test', billing_reason: 'subscription_cycle', ...fields,
     parent: { subscription_details: { subscription: id } },
   }, eventId);
   const checkout = () => billing.getBillingService()
@@ -326,6 +329,98 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('billing webhooks with PostgreSQ
     await expect.poll(auditActions).toEqual(expect.arrayContaining([
       'SUBSCRIPTION_CREATED', 'PAYMENT_FAILED', 'SUBSCRIPTION_RENEWED', 'SUBSCRIPTION_CANCELLED',
     ]));
+  });
+
+  describe('the record of a paid renewal', () => {
+    const renewals = async () => {
+      const { rows } = await database.pool.query<{ status: string; metadata: unknown }>(
+        "SELECT status, metadata FROM audit_logs WHERE user_id = $1 AND action = 'SUBSCRIPTION_RENEWED' ORDER BY created_at",
+        [userId],
+      );
+      return rows;
+    };
+    const renewal = (invoiceId: string) => ({ status: 'SUCCESS', metadata: { subscriptionId: newSub, invoiceId } });
+    const paid = (invoiceId: string, eventId?: string) => invoice('invoice.paid', newSub, eventId, { id: invoiceId });
+
+    it('is written when the subscription was already active, and leaves it unchanged', async () => {
+      await store(newSub, 'active');
+      await paid('in_1');
+      expect(await renewals()).toEqual([renewal('in_1')]);
+      expect(await stored()).toEqual({ id: newSub, status: 'active' });
+    });
+
+    it('is written when the renewal brings back a lapsed subscription', async () => {
+      await store(newSub, 'past_due');
+      await paid('in_1');
+      expect(await renewals()).toEqual([renewal('in_1')]);
+      expect(await stored()).toEqual({ id: newSub, status: 'active' });
+    });
+
+    it('is written when the subscription is still past due because of another invoice', async () => {
+      await store(newSub, 'past_due');
+      stripe.statuses.set(newSub, 'past_due');
+      await paid('in_1');
+      expect(await renewals()).toEqual([renewal('in_1')]);
+      expect(await stored()).toEqual({ id: newSub, status: 'past_due' });
+    });
+
+    it('is not written for the first invoice of a subscription', async () => {
+      await store(newSub, 'active');
+      await invoice('invoice.paid', newSub, undefined, { billing_reason: 'subscription_create' });
+      expect(await renewals()).toEqual([]);
+    });
+
+    it('is written once for each invoice', async () => {
+      await store(newSub, 'active');
+      await paid('in_1');
+      await paid('in_2');
+      expect(await renewals()).toEqual([renewal('in_1'), renewal('in_2')]);
+    });
+
+    it('is not repeated when Stripe sends the event again, or another event for the invoice', async () => {
+      await store(newSub, 'active');
+      const eventId = `evt_${randomUUID()}`;
+      await paid('in_1', eventId);
+      await paid('in_1', eventId);
+      await paid('in_1');
+      expect(await renewals()).toEqual([renewal('in_1')]);
+    });
+
+    it('is not repeated when the first attempt fails after writing it', async () => {
+      await store(newSub, 'active');
+      const eventId = `evt_${randomUUID()}`;
+      const held = holdStep('mark');
+      const first = paid('in_1', eventId);
+      await held.reached;
+      held.fail(new Error('Unavailable'));
+      await expect(first).rejects.toThrow('Unavailable');
+      await paid('in_1', eventId);
+      expect(await renewals()).toEqual([renewal('in_1')]);
+    });
+
+    it('is written once when two events for the invoice are handled at the same time', async () => {
+      await store(newSub, 'active');
+      const held = holdStep('write');
+      const first = paid('in_1');
+      await held.reached;
+      await paid('in_1');
+      held.release();
+      await first;
+      expect(await renewals()).toEqual([renewal('in_1')]);
+    });
+
+    it('fails the webhook without changing the status when it cannot be written', async () => {
+      await store(newSub, 'past_due');
+      await database.pool.query(
+        "ALTER TABLE audit_logs ADD CONSTRAINT no_renewals CHECK (action <> 'SUBSCRIPTION_RENEWED') NOT VALID",
+      );
+      try {
+        await expect(paid('in_1')).rejects.toThrow('no_renewals');
+      } finally {
+        await database.pool.query('ALTER TABLE audit_logs DROP CONSTRAINT no_renewals');
+      }
+      expect(await stored()).toEqual({ id: newSub, status: 'past_due' });
+    });
   });
 
   describe('a late checkout for another subscription', () => {

@@ -1,7 +1,7 @@
 # HIPAA Audit Logging Requirements
 
 **Created:** January 2026
-**Last Updated:** 2026-12-27
+**Last Updated:** 2026-12-28
 **Deployment status:** Invite-only pilot with fictional cases; no real PHI (see the "Not for clinical use" notice in `README.md`).
 **Purpose:** Document HIPAA audit logging requirements and FlashNote's compliance status
 **Regulatory Reference:** 45 CFR § 164.312 (Technical Safeguards), 45 CFR § 164.308 (Administrative Safeguards)
@@ -145,6 +145,7 @@ If the audit row for a password reset or an email verification cannot be written
   - A refusal because Redis could not be reached is not recorded here, since no limit was reached; it is logged at `error` level. If only the once-per-window check fails, the request is still refused and the row is skipped. That check comes before the insert, so if the insert fails, the window has no row; the failed write is logged at `error` level.
 - **Verification emails.** `EMAIL_VERIFICATION_SENT` (signup) and `EMAIL_VERIFICATION_RESENT` (resend) are `SUCCESS` or `FAILURE` and never hold the address.
 - **Refused invite codes.** A signup refused because of its code has one `INVITE_CODE_VALIDATION_FAILED` row with a reason and the invite's ID when the code exists, never the submitted code. A signup that sends no code, or that is refused because the clinic has no free seat, has no such row. The signup rate limit is checked first, so it also bounds these rows.
+- **Renewals.** `SUBSCRIPTION_RENEWED` is written once for each paid renewal invoice, with only the subscription and invoice IDs in `metadata`. The first payment of a subscription is not a renewal. [STRIPE.md](../STRIPE.md#renewal-records) lists the paid renewals that get no row.
 - **Records that are not available.** Opening a patient or note page for a record that does not exist, is archived, or is not available to the user writes `ACCESS_DENIED` with the requested ID. A malformed ID writes nothing. Pages have no rate limit, so the `api` limiter bounds these rows at 100 per minute for each user; past that the page still answers, without another row. If the limit cannot be checked, the row is still written.
 
 ---
@@ -297,6 +298,7 @@ Core audit logging is implemented (`web/src/server/services/audit.ts`, tests in 
 | 1.4 | 2026-11-07 | Updated to current code: enum catalog now matches `AuditAction` (49 values) with a defined-but-not-emitted list; PHI audit write pattern (Rule 9); Cloud Logging sink noted as not configured; removed Express endpoint wording, deleted-doc references, test counts and the nonexistent `db:verify:audit` script; triggers now live in `001_initial_schema.sql` |
 | 1.5 | 2026-12-27 | Citations name functions instead of line numbers; every write path listed; unused values marked reserved; added `EMAIL_VERIFICATION_SENT`, refused invite codes at signup, `ACCESS_DENIED` on the patient and note pages, and the lock reason on wrong passwords |
 | 1.6 | 2026-12-27 | Added `AUTH_RATE_LIMITED` |
+| 1.7 | 2026-12-28 | `SUBSCRIPTION_RENEWED` is written once for every paid renewal invoice |
 
 ---
 

@@ -3,6 +3,7 @@ import 'server-only';
 import Stripe from 'stripe';
 import { z } from 'zod';
 
+import { hasRenewalAuditLog } from '@/server/dal/audit-logs';
 import { config } from '@/server/db/config';
 import { logger } from '@/server/lib/logger';
 import {
@@ -126,7 +127,7 @@ class BillingService {
   }
 
   /**
-   * Store a status, and the audit row for what it changed, if `stored` is still current.
+   * Store a status, and the audit rows that go with it, if `stored` is still current.
    * `renewalInvoiceId` is set when a renewal invoice was paid.
    */
   private writeStatus(
@@ -138,8 +139,8 @@ class BillingService {
   ): Promise<boolean> {
     return withBillingTransaction(async (client) => {
       const applied = await updateSubscriptionStatus(client, userId, stored.version, status);
-      if (!applied || status === stored.status) return applied;
-      if (status === 'canceled') {
+      if (!applied) return false;
+      if (status === 'canceled' && stored.status !== 'canceled') {
         await auditService.logWithClient(client, {
           userId,
           action: AuditAction.SUBSCRIPTION_CANCELLED,
@@ -147,15 +148,17 @@ class BillingService {
           metadata: { subscriptionId },
         });
       }
-      if (status === 'active' && renewalInvoiceId) {
+      // The update above locks the user's row until commit, so another delivery for this
+      // invoice cannot add its row between this check and the insert.
+      if (renewalInvoiceId && !(await hasRenewalAuditLog(client, userId, renewalInvoiceId))) {
         await auditService.logWithClient(client, {
           userId,
           action: AuditAction.SUBSCRIPTION_RENEWED,
           status: 'SUCCESS',
-          metadata: { subscriptionId, invoiceId: renewalInvoiceId, billingReason: 'renewal' },
+          metadata: { subscriptionId, invoiceId: renewalInvoiceId },
         });
       }
-      return applied;
+      return true;
     });
   }
 
@@ -511,8 +514,8 @@ class BillingService {
     );
     if (!userId) return;
 
-    // A renewal is recorded when it changes the status to active. The initial payment
-    // is recorded by checkout.session.completed.
+    // A renewal is a payment for a new period. The first payment is not one:
+    // checkout.session.completed records that.
     const renewalInvoiceId = invoice.billing_reason === 'subscription_cycle' ? invoice.id : undefined;
 
     // One paid invoice does not mean the subscription is paid up: another can be open.

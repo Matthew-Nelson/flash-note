@@ -96,6 +96,10 @@ vi.mock('@/server/dal/webhooks', () => ({
   markWebhookProcessed: mockMarkWebhookProcessed,
 }));
 
+const mockHasRenewalAuditLog = vi.hoisted(() => vi.fn());
+
+vi.mock('@/server/dal/audit-logs', () => ({ hasRenewalAuditLog: mockHasRenewalAuditLog }));
+
 vi.mock('@/server/services/audit', () => ({
   auditService: { log: mockAuditLog, logWithClient: mockAuditLogWithClient },
 }));
@@ -1165,7 +1169,7 @@ describe('BillingService', () => {
       );
     });
 
-    it.each(['past_due', 'unpaid'])('invoice.paid does not give access or audit a renewal while Stripe reports %s', async (status) => {
+    it.each(['past_due', 'unpaid'])('invoice.paid records the paid renewal but gives no access while Stripe reports %s', async (status) => {
       mockStripeWebhooksConstructEvent.mockReturnValue(
         makeEvent('invoice.paid', makeInvoice({ billing_reason: 'subscription_cycle' }))
       );
@@ -1177,7 +1181,9 @@ describe('BillingService', () => {
 
       expect(mockUpdateSubscriptionStatus).toHaveBeenCalledWith(mockClient, TEST_USER_ID, 'v1', status);
       expect(mockAuditLog).not.toHaveBeenCalled();
-      expect(mockAuditLogWithClient).not.toHaveBeenCalled();
+      expect(mockAuditLogWithClient).toHaveBeenCalledExactlyOnceWith(mockClient, expect.objectContaining({
+        action: 'SUBSCRIPTION_RENEWED', metadata: { subscriptionId: 'sub-123', invoiceId: 'inv-123' },
+      }));
     });
   });
 
@@ -1336,7 +1342,7 @@ describe('BillingService', () => {
       );
     });
 
-    it('writes a new version for an already-active user, without a renewal audit', async () => {
+    it('writes a new version for an already-active user, and records the renewal', async () => {
       const invoice = makeInvoice({ billing_reason: 'subscription_cycle' });
       const event = makeEvent('invoice.paid', invoice);
       mockStripeWebhooksConstructEvent.mockReturnValue(event);
@@ -1348,8 +1354,26 @@ describe('BillingService', () => {
 
       expect(mockUpdateSubscriptionStatus).toHaveBeenCalledExactlyOnceWith(mockClient, TEST_USER_ID, 'v1', 'active');
       expect(mockAuditLog).not.toHaveBeenCalled();
-      expect(mockAuditLogWithClient).not.toHaveBeenCalled();
+      expect(mockAuditLogWithClient).toHaveBeenCalledExactlyOnceWith(mockClient, {
+        userId: TEST_USER_ID,
+        action: 'SUBSCRIPTION_RENEWED',
+        status: 'SUCCESS',
+        metadata: { subscriptionId: 'sub-123', invoiceId: 'inv-123' },
+      });
       expect(mockLogger.error).not.toHaveBeenCalled();
+    });
+
+    it('does not record a renewal invoice that is already in the audit log', async () => {
+      const event = makeEvent('invoice.paid', makeInvoice({ billing_reason: 'subscription_cycle' }));
+      mockStripeWebhooksConstructEvent.mockReturnValue(event);
+      mockFindSubscription.mockResolvedValue(makeStored({ status: 'active' }));
+      mockUpdateSubscriptionStatus.mockResolvedValue(true);
+      mockHasRenewalAuditLog.mockResolvedValue(true);
+
+      await billingService.handleWebhook(Buffer.from('{}'), 'sig');
+
+      expect(mockHasRenewalAuditLog).toHaveBeenCalledExactlyOnceWith(mockClient, TEST_USER_ID, 'inv-123');
+      expect(mockAuditLogWithClient).not.toHaveBeenCalled();
     });
 
     it('resolves the subscription ID from an expanded subscription object on the invoice', async () => {
