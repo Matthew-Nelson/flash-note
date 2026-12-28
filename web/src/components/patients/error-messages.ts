@@ -25,6 +25,11 @@ export const PATIENT_ERROR_MESSAGES: Record<string, string> = {
   rate_limit_exceeded: 'Too many requests. Please wait a moment and try again.',
   service_unavailable: SERVICE_UNAVAILABLE_MESSAGE,
   internal_error: 'Something went wrong. Please try again.',
+  request_failed:
+    'The request didn’t go through. Check your connection and try again. If it keeps failing, copy anything you’ve typed and refresh the page.',
+  // The server may have created the patient before the response was lost
+  save_unconfirmed:
+    'We couldn’t confirm that the patient was saved. Your entries are still here. Check your patient list in another tab before you save again.',
 };
 
 export const PATIENT_ERROR_FALLBACK = 'Something went wrong. Please try again.';

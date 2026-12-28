@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { requestPasswordResetAction } from '@/actions/auth';
+import { toRequestFailure } from '@/lib/request-failure';
 import { Button, Alert } from '@/components/ui';
 
 export function PasswordResetSection({ email }: { email: string }) {
@@ -14,7 +15,7 @@ export function PasswordResetSection({ email }: { email: string }) {
     startTransition(async () => {
       const formData = new FormData();
       formData.append('email', email);
-      const result = await requestPasswordResetAction(formData);
+      const result = await requestPasswordResetAction(formData).catch(toRequestFailure('request_failed'));
       if (result.success) {
         setSent(true);
       } else {

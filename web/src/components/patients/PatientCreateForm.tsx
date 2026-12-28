@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Alert, Button, Input } from '@/components/ui';
 import { createPatientAction } from '@/actions/patients';
+import { toRequestFailure } from '@/lib/request-failure';
 import { createPatientSchema } from '@/lib/schemas/patients';
 import { formatPhoneInput } from '@/lib/utils/phone';
 import { PilotReminder } from '../PilotReminder';
@@ -68,7 +69,7 @@ export function PatientCreateForm({ inline }: {
       if (phone.trim()) fd.set('phone', phone.trim());
       if (email.trim()) fd.set('email', email.trim());
       if (context.trim()) fd.set('context', context.trim());
-      const result = await createPatientAction(fd);
+      const result = await createPatientAction(fd).catch(toRequestFailure('save_unconfirmed'));
       if (!formRef.current) return;
       if (result.success) {
         if (inline) {

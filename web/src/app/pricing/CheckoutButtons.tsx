@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Alert } from '@/components/ui';
 import { createCheckoutAction } from '@/actions/billing';
+import { toRequestFailure } from '@/lib/request-failure';
 import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
 import { isAllowedRedirectUrl } from '@/lib/utils/redirect-validation';
 
@@ -77,7 +78,7 @@ export function CheckoutButtons({
     const formData = new FormData();
     formData.set('priceId', priceId);
 
-    const result = await createCheckoutAction(formData);
+    const result = await createCheckoutAction(formData).catch(toRequestFailure('request_failed'));
 
     if (!result.success) {
       // Rule 2: Map error codes to curated user messages

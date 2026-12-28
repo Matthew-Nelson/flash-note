@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui';
 import { createPortalAction } from '@/actions/billing';
+import { toRequestFailure } from '@/lib/request-failure';
 import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
 import { isAllowedRedirectUrl } from '@/lib/utils/redirect-validation';
 
@@ -19,7 +20,7 @@ export function ManageSubscriptionButton({
   const handleClick = async () => {
     setLoading(true);
     setError(null);
-    const result = await createPortalAction();
+    const result = await createPortalAction().catch(toRequestFailure('request_failed'));
     if (!result.success) {
       // Rule 2: Map error codes to user messages
       setError(

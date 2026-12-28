@@ -12,6 +12,7 @@ vi.mock('@/actions/auth', () => ({
 
 // Mock UI components
 vi.mock('@/components/ui', () => ({
+  Alert: ({ children }: { children: React.ReactNode }) => <div role="alert">{children}</div>,
   Button: ({
     children,
     onClick,
@@ -114,6 +115,27 @@ describe('LogoutButton', () => {
     const eventCallOrder = logoutListener.mock.invocationCallOrder[0];
     const logoutCallOrder = mockLogoutAction.mock.invocationCallOrder[0];
     expect(eventCallOrder).toBeLessThan(logoutCallOrder);
+  });
+
+  it('says the user is still signed in when the request fails, and lets them try again', async () => {
+    mockLogoutAction.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const clear = vi.fn();
+    window.addEventListener('flashnote:logout', clear);
+    onTestFinished(() => window.removeEventListener('flashnote:logout', clear));
+
+    render(<LogoutButton />);
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('You’re still signed in.');
+    expect(clear).toHaveBeenCalledOnce();
+
+    // Resolved below: React holds every later transition behind one left open.
+    let finish!: () => void;
+    mockLogoutAction.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(mockLogoutAction).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    finish();
   });
 
   it('lets listeners clear PHI while logoutAction is still pending (Rule 4)', async () => {
