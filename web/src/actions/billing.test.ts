@@ -41,6 +41,9 @@ const mockConfig = vi.hoisted(() => ({
   STRIPE_PRICE_ANNUAL: 'price_annual_test',
 }));
 
+const mockLogger = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
+vi.mock('@/server/lib/logger', () => ({ logger: mockLogger }));
 vi.mock('@/server/db/config', () => ({ config: mockConfig }));
 vi.mock('@/server/services/audit', () => ({ auditService: { log: vi.fn() } }));
 
@@ -166,6 +169,35 @@ describe('createCheckoutAction', () => {
     const result = await createCheckoutAction(makeFormData());
 
     expect(result).toEqual({ success: false, error: 'billing_error' });
+  });
+
+  it('logs an existing subscription at warn, not error', async () => {
+    mockGetSession.mockResolvedValue(createSession());
+    mockCheckRateLimit.mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: 0 });
+    mockCreateCheckoutSession.mockRejectedValue(new SubscriptionExistsError());
+
+    await createCheckoutAction(makeFormData());
+
+    expect(mockLogger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'action_checkout', errorType: 'subscription_exists', userId: 'user-1' }),
+      expect.any(String),
+    );
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+
+  it('logs a failed checkout at error', async () => {
+    const failure = new Error('Stripe API error');
+    mockGetSession.mockResolvedValue(createSession());
+    mockCheckRateLimit.mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: 0 });
+    mockCreateCheckoutSession.mockRejectedValue(failure);
+
+    await createCheckoutAction(makeFormData());
+
+    expect(mockLogger.error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ err: failure, errorType: 'checkout_failed', userId: 'user-1' }),
+      expect.any(String),
+    );
+    expect(mockLogger.warn).not.toHaveBeenCalled();
   });
 
   it('returns rate_limit_exceeded when rate limited', async () => {
