@@ -1,12 +1,29 @@
 'use client';
 
-import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { usePathname } from 'next/navigation';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
 const UsedLinkContext = createContext<RefObject<string | null>>({ current: null });
 
-/** Remembers which pager link was used. Wrap it around anything keyed or suspending. */
+/**
+ * Remembers which pager link was used. It has to outlive the list page: a
+ * redirect from a page past the end unmounts the whole page.
+ */
 export function PagerFocusProvider({ children }: { children: ReactNode }): React.ReactElement {
   const usedLinkRef = useRef<string | null>(null);
+  const pathname = usePathname();
+  // A layout effect, so it runs before a pager on the new page looks.
+  useLayoutEffect(() => {
+    usedLinkRef.current = null;
+  }, [pathname]);
   return <UsedLinkContext.Provider value={usedLinkRef}>{children}</UsedLinkContext.Provider>;
 }
 

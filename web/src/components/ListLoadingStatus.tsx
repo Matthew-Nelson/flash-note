@@ -2,8 +2,6 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { PagerFocusProvider } from './ListPager';
-
 const SetMessageContext = createContext<(message: string) => void>(() => {});
 
 /**
@@ -19,7 +17,7 @@ export function ListLoadingStatus({ children }: { children: ReactNode }): React.
       <p className="sr-only" role="status" aria-live="polite">
         {message}
       </p>
-      <PagerFocusProvider>{children}</PagerFocusProvider>
+      {children}
     </SetMessageContext.Provider>
   );
 }

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getSession } from '@/server/lib/get-session';
 import { config } from '@/server/db/config';
 import { DashboardShell } from '@/components/DashboardShell';
+import { PagerFocusProvider } from '@/components/ListPager';
 import { PilotModeProvider } from '@/components/PilotReminder';
 
 export default async function DashboardLayout({
@@ -27,7 +28,7 @@ export default async function DashboardLayout({
   return (
     <PilotModeProvider value={config.PILOT_MODE}>
       <DashboardShell user={{ email: session.email }}>
-        {children}
+        <PagerFocusProvider>{children}</PagerFocusProvider>
       </DashboardShell>
     </PilotModeProvider>
   );

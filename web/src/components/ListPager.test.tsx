@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { usePathname } from 'next/navigation';
 
 import { PagerFocusProvider, PagerNav } from './ListPager';
 
@@ -63,4 +64,17 @@ describe('PagerNav', () => {
       expect(document.body).toHaveFocus();
     },
   );
+
+  // The provider outlives the list pages, so a click must not follow the user elsewhere.
+  it('forgets a used link once the user has left the page', () => {
+    vi.mocked(usePathname).mockReturnValue('/dashboard/notes');
+    const { rerender } = render(<List page={1} />);
+    fireEvent.click(link('next'));
+
+    vi.mocked(usePathname).mockReturnValue('/dashboard/patients');
+    rerender(<List page={1} />);
+    rerender(<List page={2} />);
+
+    expect(document.body).toHaveFocus();
+  });
 });
