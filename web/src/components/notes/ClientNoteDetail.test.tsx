@@ -60,6 +60,16 @@ describe('ClientNoteDetail', () => {
     expect(screen.getByText('Visit 4/17/2026')).toBeVisible();
   });
 
+  it.each([
+    ['daily_note', 'Daily Note'],
+    ['initial_eval', 'Initial Eval'],
+    ['progress_note', 'Progress Note'],
+    ['discharge', 'Discharge'],
+  ] as const)('titles an unlinked %s note with its type alone', (noteType, label) => {
+    render(<ClientNoteDetail note={createNote({ noteType })} versions={[]} />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(label);
+  });
+
   it('includes patient name in h1 when note is linked to a patient', () => {
     render(
       <ClientNoteDetail
@@ -67,7 +77,7 @@ describe('ClientNoteDetail', () => {
         versions={[]}
       />,
     );
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Note — Jane Doe');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Daily Note — Jane Doe');
   });
 
   it('renders one EditableNoteSection per section in note.content', () => {

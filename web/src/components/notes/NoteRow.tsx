@@ -2,13 +2,7 @@ import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import Link from 'next/link';
 
 import type { NoteListItem } from '@/lib/types';
-
-const NOTE_TYPE_LABELS: Record<string, string> = {
-  daily_note: 'Daily Note',
-  initial_eval: 'Initial Eval',
-  progress_note: 'Progress Note',
-  discharge: 'Discharge',
-};
+import { NOTE_TYPE_LABELS } from '@/lib/utils/note-type-labels';
 
 interface NoteRowProps {
   note: NoteListItem;
@@ -34,7 +28,7 @@ export function NoteRow({ note }: NoteRowProps) {
         </Link>
       </td>
       <td className="px-3 py-3 align-top text-fn-base text-fn-text-primary">
-        {NOTE_TYPE_LABELS[note.noteType] ?? note.noteType}
+        {NOTE_TYPE_LABELS[note.noteType]}
       </td>
       <td className="px-3 py-3 align-top text-fn-base">
         {note.patientName && note.patientId ? (

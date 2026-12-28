@@ -224,6 +224,8 @@ describe('PatientDetailPage', () => {
       }),
     );
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content');
+    // w-full is what keeps the column at its cap once auto margins stop the flex stretch
+    expect(screen.getByRole('main')).toHaveClass('w-full', 'mx-auto', 'max-w-fn-content');
   });
 
   it('renders single <h1> with patient full name', async () => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { formatCalendarDate } from '@/lib/utils/calendar-date';
+import { NOTE_TYPE_LABELS } from '@/lib/utils/note-type-labels';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -75,9 +76,10 @@ export function ClientNoteDetail({ note, versions }: ClientNoteDetailProps) {
 
   return (
     <div>
-      <header className="flex items-center justify-between mb-6">
+      <header className="flex items-center justify-between gap-4 mb-6">
         <h1 className="text-fn-2xl font-semibold tracking-fn-tight text-fn-text-primary">
-          Note {note.patientFirstName ? `— ${note.patientFirstName} ${note.patientLastName ?? ''}` : ''}
+          {NOTE_TYPE_LABELS[note.noteType]}
+          {note.patientFirstName && ` — ${note.patientFirstName} ${note.patientLastName ?? ''}`}
         </h1>
         <Button
           variant="secondary"
