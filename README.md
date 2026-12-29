@@ -61,6 +61,7 @@ pnpm typecheck    # Check TypeScript without running tests
 pnpm check        # Lint, type check, and test with coverage
 pnpm test:e2e     # Playwright e2e (uses its own flashnote_e2e database)
 pnpm db:migrate   # Run database migrations
+pnpm db:reset     # Erase local flashnote_dev and refill it with fictional records
 ```
 
 ### Local database and browser tests

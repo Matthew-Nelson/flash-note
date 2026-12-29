@@ -190,6 +190,7 @@ pnpm build          # Production build
 pnpm test:db        # Integration tests; needs DATABASE_URL_TEST, a local database ending in _test
 pnpm test:e2e       # Playwright: recreates flashnote_e2e, starts its own server on :3100
 pnpm db:migrate     # Run migrations
+pnpm db:reset       # Erase local flashnote_dev and refill it with fictional records
 pnpm check:ai <gcp-project>  # Sends a fictional case to the real model (billed); run before deploying prompt or model changes
 ```
 

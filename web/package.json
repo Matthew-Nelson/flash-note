@@ -22,6 +22,7 @@
     "test:e2e:codegen": "pnpm exec playwright codegen http://localhost:3100",
     "test:smoke": "playwright test --config playwright.smoke.config.ts",
     "check:ai": "tsx --conditions=react-server scripts/check-ai.ts",
+    "db:reset": "tsx --conditions=react-server scripts/reset-dev-db.ts",
     "db:migrate": "tsx --env-file-if-exists=.env.local src/server/db/migrate.ts"
   },
   "dependencies": {
