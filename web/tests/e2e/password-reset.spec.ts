@@ -54,7 +54,7 @@ test.describe('Reset Password Page', () => {
     await expect(page).toHaveURL('/forgot-password');
   });
 
-  test('a valid link sets a new password, replaces the old one, and is single-use', async ({ page }) => {
+  test('a valid link sets a new password, replaces the old one, and is single-use', { tag: '@webkit' }, async ({ page }) => {
     const user = await createUser({ label: 'reset' });
     const token = await issueEmailToken(user.id, 'password_reset');
     const newPassword = 'BrandNewPass9';

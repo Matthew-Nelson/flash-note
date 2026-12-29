@@ -22,7 +22,7 @@ async function generateNote(page: Page, quickNotes: string): Promise<void> {
 }
 
 test.describe('Note generation', () => {
-  test('cancelling in-app navigation keeps unsaved shorthand and accepting leaves', async ({ page }) => {
+  test('cancelling in-app navigation keeps unsaved shorthand and accepting leaves', { tag: '@webkit' }, async ({ page }) => {
     await signInNewUser(page, { label: 'leave-draft' });
     await page.goto('/dashboard/notes/new');
     const notes = page.getByLabel('Session Notes');
@@ -81,7 +81,7 @@ test.describe('Note generation', () => {
     await expect(page.getByText(MOCK_SUBJECTIVE)).toBeVisible();
   });
 
-  test('keeps edits after cancelling discard and saving from mobile review', async ({ page }) => {
+  test('keeps edits after cancelling discard and saving from mobile review', { tag: '@webkit' }, async ({ page }) => {
     await signInNewUser(page, { label: 'mobile-review' });
     await page.setViewportSize({ width: 390, height: 700 });
     const original = 'Pt reports L knee pain after stairs\nHEP 3x/wk, no swelling';
@@ -272,7 +272,7 @@ test.describe('Note generation', () => {
     await expect(versions.nth(1)).toContainText('Continue PT 2x/week for 3 weeks.');
   });
 
-  test('editing a section moves focus to its text box and back, in the draft and the saved note', async ({ page }) => {
+  test('editing a section moves focus to its text box and back, in the draft and the saved note', { tag: '@webkit' }, async ({ page }) => {
     await signInNewUser(page, { label: 'edit-focus' });
     await generateNote(page, 'Pt reports L knee pain after stairs');
     const edit = page.getByRole('button', { name: 'Edit Plan section' });
@@ -304,7 +304,7 @@ test.describe('Note generation', () => {
     await expect(edit).toBeFocused();
   });
 
-  test('after a conflict, refreshing keeps the unsaved text and lets it be saved', async ({ context, page }) => {
+  test('after a conflict, refreshing keeps the unsaved text and lets it be saved', { tag: '@webkit' }, async ({ context, page }) => {
     const user = await signInNewUser(page, { label: 'edit-conflict' });
     const note = await createNote(user.id, { subjective: 'Knee pain.' });
     const other = await context.newPage();
@@ -319,6 +319,8 @@ test.describe('Note generation', () => {
     async function saveElsewhere(title: string, text: string) {
       const section = await edit(other, title, text);
       await section.getByRole('button', { name: 'Save section' }).click();
+      // Not the text alone, which the text box also holds during the save
+      await expect(section.getByRole('textbox')).toHaveCount(0);
       await expect(section.getByText(text)).toBeVisible();
     }
 
@@ -515,7 +517,7 @@ test.describe('Saved notes', () => {
     await expect(page.getByText(`Unlinked ${term} pain.`)).toBeVisible();
   });
 
-  test('editing a section saves it and records a version', async ({ page }) => {
+  test('editing a section saves it and records a version', { tag: '@webkit' }, async ({ page }) => {
     const user = await signInNewUser(page, { label: 'notes-edit' });
     const original = `Reports ${uniqueWord('orig')} pain.`;
     const edited = `Reports ${uniqueWord('edit')} pain, improving.`;

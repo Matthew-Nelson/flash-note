@@ -7,7 +7,7 @@ test.use({ storageState: SHARED_USER_STATE });
 // Safari ignores the padding and minimum height of a dropdown it draws itself,
 // and gives date fields a height of its own.
 test.describe('Form fields', () => {
-  test('dropdowns and dates are as tall as the fields beside them', async ({ page }) => {
+  test('dropdowns and dates are as tall as the fields beside them', { tag: '@webkit' }, async ({ page }) => {
     await page.goto('/dashboard/notes/new');
     const heights: Record<string, number> = {};
     for (const label of ['Note Type', 'Modality', /^Duration/, 'Visit date']) {
@@ -25,7 +25,7 @@ test.describe('Form fields', () => {
     expect((await pronoun.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   });
 
-  test('dropdown text fits on a small phone and when text is enlarged', async ({ page }) => {
+  test('dropdown text fits on a small phone and when text is enlarged', { tag: '@webkit' }, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/dashboard/notes/new');
     const noteType = page.getByLabel('Note Type');
@@ -46,7 +46,7 @@ test.describe('Form fields', () => {
     expect((await noteType.boundingBox())?.height).toBeGreaterThanOrEqual(48);
   });
 
-  test('an empty date does not look filled in', async ({ page, browserName }) => {
+  test('an empty date does not look filled in', { tag: '@webkit' }, async ({ page, browserName }) => {
     test.skip(browserName !== 'webkit', 'Other browsers show the format, such as mm/dd/yyyy');
     await page.goto('/dashboard/patients/new');
     const dateOfBirth = page.getByLabel('Date of birth');

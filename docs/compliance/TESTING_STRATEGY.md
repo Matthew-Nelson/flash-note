@@ -10,7 +10,7 @@ For security-test requirements, see [Rule 6 in CLAUDE.md](../../CLAUDE.md). This
 |-------|----------|---------|----------|
 | Unit and component | Colocated `*.test.ts` / `*.test.tsx` under `web/src/` | Vitest, React Testing Library, jsdom | `pnpm test` |
 | Integration | `web/src/test/integration/` | Vitest | `pnpm test` (same include glob) |
-| End-to-end | `web/tests/e2e/` | Playwright (Chromium only) | `pnpm test:e2e` |
+| End-to-end | `web/tests/e2e/` | Playwright (Chromium, and the main journeys in WebKit) | `pnpm test:e2e` |
 | Production smoke | `web/tests/smoke/` | Playwright (Chromium only) | `pnpm test:smoke` |
 
 Vitest picks up `src/**/*.test.{ts,tsx}` (`web/vitest.config.ts`). `tests/e2e/**` is excluded from Vitest.
@@ -57,7 +57,7 @@ No integration test reads Upstash credentials. The rate limiter is mocked where 
 
 ## End-to-End Tests (`web/tests/e2e/`)
 
-Spec files: `auth`, `authorization`, `dashboard`, `email-verification`, `landing`, `list-pagination`, `navigation`, `notes`, `outage`, `password-reset`, `patients`, `pre-hydration-submit`, `pricing`, `settings`, plus `auth.setup.ts`.
+Spec files: `auth`, `authorization`, `dashboard`, `email-verification`, `form-fields`, `landing`, `list-pagination`, `navigation`, `notes`, `outage`, `password-reset`, `patients`, `pre-hydration-submit`, `pricing`, `settings`, plus `auth.setup.ts`.
 
 ### Isolation
 
@@ -76,8 +76,8 @@ Details:
 
 ### Users and sessions
 
-- `auth.setup.ts` (Playwright project `setup`) creates a shared verified user, logs in through the real `/login` form, and saves cookies to `tests/e2e/.auth/shared-user.json` (git-ignored). The `chromium` project depends on `setup`.
-- `outage.spec.ts` renames the `sessions` table, which breaks sign-in for every test on the server, so it has its own project that starts after `chromium` finishes. Alone: `pnpm exec playwright test --project=outage --no-deps`.
+- `auth.setup.ts` (Playwright project `setup`) creates a shared verified user, logs in through the real `/login` form, and saves cookies to `tests/e2e/.auth/shared-user.json` (git-ignored). The `chromium` and `webkit` projects depend on `setup`.
+- `outage.spec.ts` renames the `sessions` table, which breaks sign-in for every test on the server, so it has its own project that starts after `chromium` and `webkit` finish. Alone: `pnpm exec playwright test --project=outage --no-deps`.
 - Read-only specs opt in with `test.use({ storageState: SHARED_USER_STATE })`.
 - Specs that log out or assert on per-account data create their own user (`createUser`, `signInNewUser`) because logout deletes the session row and would sign out every test sharing the state.
 - `tests/e2e/helpers/db.ts` is for arrangement only (users, email tokens, patients, notes); assertions go through the UI.
@@ -126,7 +126,7 @@ Enforcement points:
 
 `CI Success` fails if `Web` did not succeed.
 
-`.github/workflows/e2e.yml` runs on pushes to `main`, every pull request, and `workflow_dispatch`. On a pull request its test job is skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, it uses a `postgres:15` service container, runs `pnpm test:db` against `flashnote_test`, then installs Chromium and runs Playwright against `flashnote_e2e`, then the production smoke test. Playwright report and test results are uploaded as artifacts (7-day retention).
+`.github/workflows/e2e.yml` runs on pushes to `main`, every pull request, and `workflow_dispatch`. On a pull request its test job is skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, it uses a `postgres:15` service container, runs `pnpm test:db` against `flashnote_test`, then installs Chromium and WebKit and runs Playwright against `flashnote_e2e`, then the production smoke test. Playwright report and test results are uploaded as artifacts (7-day retention).
 
 ## Known Gaps
 
@@ -135,5 +135,5 @@ Enforcement points:
 - No DAST and no secret scanning in `.github/workflows/`. The only security scan is `pnpm audit`, which is advisory.
 - E2E clipboard coverage is one test (`notes.spec.ts`: copy, then sign out clears the clipboard). Other copy paths are not covered in e2e.
 - No e2e spec exercises rate-limit behavior or its user-facing message. Rate limiting is mocked in the integration test above.
-- E2E runs on Chromium only.
+- Only e2e tests tagged `@webkit` also run in WebKit, Safari's engine. Playwright's build is not Safari itself, and CI runs it on Linux, so check a release that changes forms or dialogs in Safari too. Firefox is not tested.
 - The production smoke test does not cover service-account sign-in to Vertex AI, a TLS connection to PostgreSQL, real Upstash or pilot mode. It runs `next start`, while the release container runs `web/server.js` from the standalone build.

@@ -20,7 +20,7 @@ test.describe('Login Page', () => {
     await page.goto('/login');
   });
 
-  test('redirects to dashboard after valid login', async ({ page }) => {
+  test('redirects to dashboard after valid login', { tag: '@webkit' }, async ({ page }) => {
     const user = await createUser({ label: 'login' });
     await submitLogin(page, user.email, user.password);
 
@@ -183,7 +183,7 @@ test.describe('Signup Page', () => {
   });
 });
 
-test('signing out says when the clipboard could not be cleared', async ({ page }) => {
+test('signing out says when the clipboard could not be cleared', { tag: '@webkit' }, async ({ page }) => {
   await page.addInitScript(() => {
     navigator.clipboard.writeText = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
   });

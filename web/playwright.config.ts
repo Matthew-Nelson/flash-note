@@ -4,6 +4,11 @@ import { E2E_BASE_URL, E2E_DATABASE_URL, E2E_PORT } from './tests/e2e/setup/env'
 
 const OUTAGE_SPEC = /outage\.spec\.ts/;
 
+const CHROME = {
+  ...devices['Desktop Chrome'],
+  channel: process.env.E2E_USE_CHROME === '1' ? 'chrome' : undefined,
+};
+
 /**
  * Playwright configuration for FlashNote web E2E tests.
  *
@@ -34,7 +39,6 @@ export default defineConfig({
 
   use: {
     baseURL: E2E_BASE_URL,
-    channel: process.env.E2E_USE_CHROME === '1' ? 'chrome' : undefined,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'on-first-retry',
@@ -46,12 +50,20 @@ export default defineConfig({
     {
       name: 'setup',
       testMatch: /auth\.setup\.ts/,
+      use: CHROME,
     },
     {
-      // Single browser: Chrome covers 95%+ of PT users
       name: 'chromium',
       testIgnore: OUTAGE_SPEC,
-      use: { ...devices['Desktop Chrome'] },
+      use: CHROME,
+      dependencies: ['setup'],
+    },
+    {
+      // Safari's engine, which iPhones and iPads use too. Only the main journeys:
+      // some other tests expect Tab to reach links, which Safari leaves off.
+      name: 'webkit',
+      grep: /@webkit/,
+      use: { ...devices['Desktop Safari'] },
       dependencies: ['setup'],
     },
     {
@@ -59,8 +71,8 @@ export default defineConfig({
       // running. Alone: `playwright test --project=outage --no-deps`.
       name: 'outage',
       testMatch: OUTAGE_SPEC,
-      use: { ...devices['Desktop Chrome'] },
-      dependencies: ['chromium'],
+      use: CHROME,
+      dependencies: ['chromium', 'webkit'],
     },
   ],
 

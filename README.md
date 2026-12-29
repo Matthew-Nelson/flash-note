@@ -68,7 +68,7 @@ Use Node from `.nvmrc` and start PostgreSQL locally (Postgres.app on macOS). Run
 pg_isready -h localhost -p 5432
 createdb -h localhost flashnote_test  # Once, for a disposable test database
 DATABASE_URL_TEST=postgres://localhost:5432/flashnote_test pnpm test:db
-pnpm exec playwright install chromium  # Once per Playwright browser version
+pnpm exec playwright install chromium webkit  # Once per Playwright browser version
 pnpm test:e2e --workers=2
 ```
 
