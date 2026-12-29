@@ -82,6 +82,7 @@ Details:
 - Specs that log out or assert on per-account data create their own user (`createUser`, `signInNewUser`) because logout deletes the session row and would sign out every test sharing the state.
 - `tests/e2e/helpers/db.ts` is for arrangement only (users, email tokens, patients, notes); assertions go through the UI.
 - The `fill` helper in `fixtures/web.ts` waits for React hydration before filling, because under `next dev` input events sent before hydration are lost.
+- `extension.spec.ts` loads the real extension around the real app. Playwright can't drive Chrome's side panel, so it opens the panel page in a tab.
 
 ### Runner settings
 
@@ -124,14 +125,14 @@ Enforcement points:
 
 The `CI Success` job runs these steps in order. It starts with `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test:ci`, `pnpm check:edge` (from the root), `pnpm build`, a build of the release container, a migration run from that container against a disposable PostgreSQL 18, a coverage summary written to the step summary, and `pnpm audit --audit-level=high` (`continue-on-error: true`, advisory only).
 
-`.github/workflows/e2e.yml` runs on every pull request and `workflow_dispatch`. On a pull request its test jobs are skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, two jobs start side by side, each with its own `postgres:15` service container. `Database Tests` runs `pnpm test:db` against `flashnote_test`. `Web E2E` installs Chromium and WebKit, builds the app once, and runs Playwright on that build against `flashnote_e2e`, then the production smoke test. Playwright report and test results are uploaded as artifacts (7-day retention).
+`.github/workflows/e2e.yml` runs on every pull request and `workflow_dispatch`. On a pull request its test jobs are skipped unless `web/`, `extension/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, two jobs start side by side, each with its own `postgres:15` service container. `Database Tests` runs `pnpm test:db` against `flashnote_test`. `Web E2E` installs Chromium and WebKit, builds the app once, and runs Playwright on that build against `flashnote_e2e`, then the production smoke test. Playwright report and test results are uploaded as artifacts (7-day retention).
 
 ## Known Gaps
 
 - `ci.yml` runs tests without PostgreSQL. The separate E2E workflow runs `pnpm test:db` and Playwright against dedicated PostgreSQL databases on relevant PRs and before a deploy, and reports `E2E Success`.
 - No automated accessibility assertions: `axe-core`, `vitest-axe` and `jest-axe` are not in `web/package.json`. Rules 11 to 14 in CLAUDE.md are checked only by `eslint-plugin-jsx-a11y` (`web/eslint.config.mjs`) and manual review.
 - No DAST and no secret scanning in `.github/workflows/`. The only security scan is `pnpm audit`, which is advisory.
-- E2E clipboard coverage is one test (`notes.spec.ts`: copy, then sign out clears the clipboard). Other copy paths are not covered in e2e.
+- E2E clipboard coverage is two tests (`notes.spec.ts`: copy, then sign out clears the clipboard; `extension.spec.ts`: copy in the extension panel). Other copy paths are not covered in e2e.
 - No e2e spec exercises rate-limit behavior or its user-facing message. Rate limiting is mocked in the integration test above.
 - Only e2e tests tagged `@webkit` also run in WebKit, Safari's engine. Playwright's build is not Safari itself, and CI runs it on Linux, where date fields have no editor, so check a release that changes forms or dialogs in Safari too. Firefox is not tested.
 - The production smoke test does not cover service-account sign-in to Vertex AI, a TLS connection to PostgreSQL, real Upstash or pilot mode. It runs `next start`, while the release container runs `web/server.js` from the standalone build.

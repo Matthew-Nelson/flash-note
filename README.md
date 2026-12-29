@@ -11,7 +11,7 @@ AI-powered SOAP note generation for Physical Therapists. Built as a portfolio pr
 
 FlashNote helps physical therapists turn shorthand into structured SOAP drafts for review. The next milestone is an invite-only evaluation with physical therapists and time-limited recruiter demos, using fictional cases. See the [roadmap](./docs/ROADMAP.md#private-evaluation).
 
-Single Next.js 16 application with an integrated server-side backend — no separate API server or browser extension.
+Single Next.js 16 application with an integrated server-side backend — no separate API server. A small Chrome extension (`extension/`) shows the same app in a side panel.
 
 ## Tech Stack
 

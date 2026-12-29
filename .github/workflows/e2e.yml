@@ -39,6 +39,7 @@ jobs:
           filters: |
             web:
               - 'web/**'
+              - 'extension/**'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
               - 'package.json'

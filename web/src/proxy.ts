@@ -3,6 +3,16 @@ import { isSessionEndReason } from '@/lib/session-end';
 
 const LIST_PATHS: ReadonlySet<string> = new Set(['/dashboard/patients', '/dashboard/notes']);
 
+/**
+ * Who may show the app in a frame: our browser extension's side panel, or nobody.
+ * The value goes into a security header, so anything but one extension ID is refused.
+ * A bad one only turns the panel off; deploy-pilot.yml rejects it before a deploy.
+ */
+function frameAncestors(): string {
+  const id = process.env.EXTENSION_ID ?? '';
+  return /^[a-p]{32}$/.test(id) ? `frame-ancestors chrome-extension://${id}` : `frame-ancestors 'none'`;
+}
+
 export function proxy(request: NextRequest) {
   const nonce = crypto.randomUUID();
   const isDev = process.env.NODE_ENV === 'development';
@@ -22,13 +32,15 @@ export function proxy(request: NextRequest) {
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,
-    `frame-ancestors 'none'`,
+    frameAncestors(),
   ];
 
   const cspHeader = cspDirectives.join('; ');
 
-  // Use Report-Only in dev to avoid breaking HMR, enforce in production
-  const cspHeaderName = isDev
+  // Report-only in dev, except to try the side panel: only an enforced policy overrides
+  // the X-Frame-Options in next.config.ts. It must be the whole policy, because Next.js
+  // takes its script nonce from the enforced header when there is one.
+  const cspHeaderName = isDev && !process.env.EXTENSION_ID
     ? 'Content-Security-Policy-Report-Only'
     : 'Content-Security-Policy';
 

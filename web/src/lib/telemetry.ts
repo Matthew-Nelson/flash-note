@@ -112,7 +112,7 @@ export function reportErrorBoundary(error: Error, digest?: string): void {
 }
 
 /**
- * Report a Server Action call that rejected and was handled in place, so it
+ * Report a failure, usually a rejected Server Action call, that was handled in place, so it
  * never reaches an error boundary or the unhandledrejection listener.
  */
 export function reportActionFailure(error: unknown): void {

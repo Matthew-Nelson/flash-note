@@ -10,6 +10,13 @@ const nextConfig: NextConfig = {
   ...(process.env.DISABLE_DEV_INDICATORS === 'true' ? { devIndicators: false as const } : {}),
   reactStrictMode: true,
 
+  async redirects() {
+    // The browser extension opens /panel. Its address is fixed until the next store
+    // release, so what it shows is chosen here. Temporary, because browsers cache a
+    // permanent redirect.
+    return [{ source: '/panel', destination: '/dashboard', permanent: false }];
+  },
+
   async headers() {
     return [
       {

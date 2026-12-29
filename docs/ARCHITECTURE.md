@@ -12,6 +12,7 @@ How FlashNote is built, and why. The rules for changing it are in [CLAUDE.md](..
 - **Gemini through Vertex AI.** Chosen for cost. The model defaults to `gemini-3.5-flash-lite` (`web/src/server/db/config.ts`). Production accepts only a Vertex AI endpoint, which the BAA covers, or a stand-in model server on the same machine.
 - **Raw SQL, no ORM.** PostgreSQL through `pg`.
 - **Copy and paste into the EMR.** There is no direct EMR integration.
+- **The extension frames the app.** The side panel shows the web app in a frame, so there is one UI and one login. The alternative, a UI built into the extension, would need an API and a second generate, review, and save flow. The cost is an exception to the ban on framing, for one extension ID. Reading or filling in EMR pages would reopen this decision.
 - **Stored notes.** Patients, notes, and note versions are in PostgreSQL. Versions are immutable: triggers block `UPDATE` and `DELETE`. Notes and patients are archived, not deleted. PHI writes share a transaction with their audit rows.
 
 ## Project structure
@@ -47,6 +48,7 @@ web/src/
 web/tests/e2e/            # Playwright suite
 web/design-system/        # Design tokens and component classes
 web/scripts/              # Pilot operator CLI and model check
+extension/                # Chrome extension: a side panel that shows the app
 edge/                     # Cloudflare Worker that serves the pilot at pilot.flashnote.co
 site/                     # Static page for flashnote.co, deployed separately from web/
 ```
@@ -101,12 +103,28 @@ Queries on patients, notes, and versions take a `userId` or a `QueryScope` (`web
 
 `web/src/proxy.ts` runs before pages, on the Node.js runtime. It does not query the database, so that it stays fast. It:
 
-- sets the `Content-Security-Policy` header, with a new nonce for each request
+- sets the `Content-Security-Policy` header, with a new nonce for each request. `frame-ancestors` allows the extension in `EXTENSION_ID`, or nobody
 - redirects `/dashboard/*` to `/login` when there is no session cookie
 - redirects `/login` and `/signup` to `/dashboard` when there is one, except for a submitted form. `/login` with a known session-end `?reason=` goes to `/api/session-end` instead, which looks the session up and clears the cookie only if it has ended
 - drops `?q=` from old patient and note list links, because search terms are PHI
 
 Every other page passes through. The matcher skips `/api/*`, so Route Handlers get no CSP header from it.
+
+### Browser extension
+
+`extension/` holds no patient data, credentials, or app logic. Its side panel frames `/panel`, which redirects to `/dashboard`, so what the panel opens can change without a store update. Its only site permission is the app's own address. That permission is why Chrome sends the `SameSite=Lax` session cookie to the frame. The panel and ordinary tabs therefore share one session, and the extension never handles the token.
+
+Signing out in one window tells the others through a `BroadcastChannel` (`web/src/lib/sign-out.ts`). `DashboardShell` then replaces the page with a "Signed out" screen at once, waits briefly for a save in progress, and loads `/login`, which says so if that save could not be confirmed. A session that ends by expiry or a password reset sends no such message.
+
+The `key` in `extension/src/manifest.json` is public. It fixes the extension's ID, which must match the server's `EXTENSION_ID`. To try it locally, set `EXTENSION_ID` as in `web/.env.example`, then:
+
+```sh
+node extension/build.mjs http://localhost:3000   # without an address, it targets the pilot
+```
+
+Load `extension/dist` from `chrome://extensions` with developer mode on.
+
+Closing the panel ends the page in it, with any unsaved note. Stripe checkout and the billing portal don't open in the panel, so they must open in a tab before the extension is used outside the pilot, which hides billing. Audio is not supported yet. Chrome does not show a microphone prompt in a side panel, so recording there needs an extension page, opened in a tab, that asks once, plus `microphone` in the frame's `allow` list and in the app's `Permissions-Policy`. Recording that continues after the panel closes needs an offscreen document in the extension.
 
 ### Client IP
 

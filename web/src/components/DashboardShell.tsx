@@ -1,8 +1,10 @@
 'use client';
 
 import { DraftContext } from '@/hooks/use-draft-guard';
+import { followSignOutElsewhere } from '@/lib/sign-out';
 import { usePathname } from 'next/navigation';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Sidebar } from './Sidebar';
 
 // Tailwind's `lg`, where the drawer gives way to the static sidebar
@@ -27,6 +29,7 @@ interface DashboardShellProps {
 export function DashboardShell({ user, children }: DashboardShellProps) {
   const [drafts] = useState(() => new Set<symbol>());
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [signedOutElsewhere, setSignedOutElsewhere] = useState(false);
   const pathname = usePathname();
   const contentRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -42,6 +45,17 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
     focusTarget.current = target;
     setSidebarOpen(false);
   }
+
+  // Rule 4: the session is gone for every window, so none may keep showing patient data
+  useEffect(() => followSignOutElsewhere(() => {
+    // Flushed, or an unsaved draft would raise the browser's "Leave site?" prompt
+    // with the patient data still behind it. The event clears what was typed; the
+    // state removes the rest, such as names and saved notes the server sent.
+    flushSync(() => {
+      window.dispatchEvent(new CustomEvent('flashnote:logout'));
+      setSignedOutElsewhere(true);
+    });
+  }), []);
 
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -86,6 +100,17 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
     observer.observe(column, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [sidebarOpen, pathname]);
+
+  if (signedOutElsewhere) {
+    return (
+      <main id="main-content" tabIndex={-1} className="flex items-center justify-center py-32">
+        <div className="text-center max-w-md px-6">
+          <h1 className="text-2xl font-bold text-fn-text-primary mb-4">Signed out</h1>
+          <p className="text-fn-text-secondary">You signed out in another window. Opening the sign-in page…</p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <SidebarContext.Provider value={{ openSidebar }}>

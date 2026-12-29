@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "FlashNote",
+  "version": "0.1.0",
+  "description": "Write SOAP notes from shorthand in a side panel, next to your EMR.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtdRxJIXzGLrd5yFhWiCRABSHxWnWBef8Qd0yPMAN5ZH8N9crpd8srjD+24Xg4bPHQmLQQONvMLwKNCpi7GdhKJILwlkblFyW7TvGq/ymBQe7G5J5+j83ft3xhX9R7WRpuj4h4YuofETOAX3TVslUqONaD4k99ADoWA+46qHo/uvzBU8cYnvHhJYPxZ6VWj3Hahwvc4WBKeE1E1tMMizASlJPTZZRr2KtZyEBQiKAmOFmO1xhPxD+EzjbiziG3IQ4iRnzmsjbiLLTg10tmDXe8Bz2sJJedgbu+Lb/BDaNkg7Kds78S9uQLh9QadLRBiVdk7moR8pISNZZIyPBwVRfuwIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "https://pilot.flashnote.co/*"
+  ],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "action": {
+    "default_title": "Open FlashNote"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; frame-src https://pilot.flashnote.co"
+  }
+}
