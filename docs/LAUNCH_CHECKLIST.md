@@ -31,8 +31,8 @@ The Worker keeps its secret between deploys. First-time setup, replacing the sec
 - [x] Cloud Resource Manager API is enabled on the pilot project. The deploy step uses it to look up the project number.
 - [x] The migration job reads the direct Neon URL secret and the service reads the pooled one (2026-12-26).
 - [x] Both URLs verify certificates (`sslmode=verify-full`, 2026-12-26).
-- [x] Cloud Run serves the release commit (`DEPLOY_VERSION`) on 100% of traffic, using the same image as the migration job (2026-12-26).
-- [x] Migrations 001 to 008 are applied, and `/api/health` reports the database connected with the 30s statement timeout (2026-12-26).
+- [x] Cloud Run serves the release commit (`DEPLOY_VERSION`) on 100% of traffic, using the same image as the migration job (2026-12-28).
+- [x] Migrations 001 to 010 are applied (010 on 2026-12-28), and `/api/health` reports the database connected with the 30s statement timeout (2026-12-26).
 
 On dispatch, the workflow checks both CI runs for the release commit before building or uploading an image. A docs-only commit at the tip of `main` has neither run, so dispatch the CI and E2E workflows on `main` first.
 
@@ -102,10 +102,24 @@ Records:
 - [x] A search of the service's logs found no note text or email address from the rehearsal (2026-12-26).
 - [x] The same search with a fictional patient linked to the note did not find the patient's name (2026-12-26).
 
+### Release check, 2026-12-28
+
+Commit `978275c`, checked in Chrome through `pilot.flashnote.co` with one live generation attempt:
+
+- [x] `pnpm check:ai` passed before the deploy.
+- [x] A session and a note from before the deploy still work.
+- [x] A generated note matches its fictional shorthand. After an edit on the review screen, its history keeps the AI's text as version 1, and the saved note shows the context given to the AI.
+- [x] Editing a saved note, search and settings work, and an unknown note ID shows the not-found page.
+- [x] Signing out right after saving an edit keeps the edit, and the dashboard then asks for sign-in.
+- [x] The audit log has rows for the sign-ins, three failed sign-ins, a password reset, the sign-out, the new patient and their edit, the generated, saved, edited and viewed notes, and the unknown note ID that was refused. The service's logs have no errors, note text or patient name.
+
+A password reset page opened nine seconds before the new version took over could not be submitted until it was reloaded. This is the open-tab problem described below.
+
 ### Before inviting a physical therapist
 
-- [ ] Finish and deploy the [fictional-patients-only acknowledgement and reminders](https://github.com/Matthew-Nelson/flash-note/issues/182). Deploying it from `main` also brings the number warnings ([#179](https://github.com/Matthew-Nelson/flash-note/pull/179)) and the shorthand on saved notes ([#180](https://github.com/Matthew-Nelson/flash-note/pull/180)).
+- [x] The [fictional-patients-only acknowledgement and reminders](https://github.com/Matthew-Nelson/flash-note/issues/182), the number warnings ([#179](https://github.com/Matthew-Nelson/flash-note/pull/179)) and the shorthand on saved notes ([#180](https://github.com/Matthew-Nelson/flash-note/pull/180)) are deployed.
 - [x] The operator CLI can extend access by seven days (`extend`).
+- [ ] In Safari, sign in, open a note, and sign out.
 - [ ] Avoid deploying while a tester is working. An open tab keeps the old version, a submit from it may fail, and refreshing loses unsaved shorthand.
 - [x] `pnpm check:ai` sends the app's real prompt to Vertex AI (see the operator reference). The mocked tests did not catch #143.
 - [x] A sending domain is verified in Resend, and mail reaches an address outside the Resend account (2026-12-26).
@@ -119,7 +133,7 @@ Records:
 
 ### Before recruiter demos
 
-- [ ] After deploying [#178](https://github.com/Matthew-Nelson/flash-note/pull/178), [#180](https://github.com/Matthew-Nelson/flash-note/pull/180), and [#181](https://github.com/Matthew-Nelson/flash-note/pull/181), confirm a new recruiter account can open the [seeded fictional initial visit and follow-up](https://github.com/Matthew-Nelson/flash-note/issues/159) and the shorthand saved with each.
+- [ ] Confirm a new recruiter account can open the [seeded fictional initial visit and follow-up](https://github.com/Matthew-Nelson/flash-note/issues/159) and the shorthand saved with each.
 - [ ] A recruiter account stops at five generation attempts, and its seeded cases stay readable.
 
 ### Demo to a recruiter
@@ -129,9 +143,9 @@ Records:
 1. A day before, run `status`. It shows whether generation is paused and how many of the shared 100 attempts all accounts have used this cycle. It does not show your own use, which stops at 50, or when your access ends. Check both with the [per-account query](#per-account-usage). `extend` adds time, not attempts.
 2. Save one or two fictional notes in advance, so there is something to show if generation fails.
 3. A few minutes before, open the app. The first request after an idle period is slow.
-4. Suggested path: patient page → paste shorthand → generate → point out the alerts, billing, and what the note leaves out → save → version history. Once [#179](https://github.com/Matthew-Nelson/flash-note/pull/179) and [#180](https://github.com/Matthew-Nelson/flash-note/pull/180) are deployed, also show any numbers the review screen lists to check, and open "Original session notes" on the saved note.
+4. Suggested path: patient page → paste shorthand → generate → point out the alerts, billing, and what the note leaves out → save → version history. Also show any numbers the review screen lists to check, and open "Original session notes" on the saved note.
 
-**Their own account.** Finish the [checks above](#before-recruiter-demos) first. Once [#178](https://github.com/Matthew-Nelson/flash-note/pull/178) is deployed, a new account with the `recruiter` role starts with one fictional patient, an initial visit and a follow-up. Recruiter accounts created before then stay empty. Follow the onboarding steps below with the `recruiter` role, which allows 5 attempts per cycle. Retries count, so that can be fewer than 5 notes.
+**Their own account.** Finish the [checks above](#before-recruiter-demos) first. A new account with the `recruiter` role starts with one fictional patient, an initial visit and a follow-up. Follow the onboarding steps below with the `recruiter` role, which allows 5 attempts per cycle. Retries count, so that can be fewer than 5 notes.
 
 ### Onboard a physical therapist
 
