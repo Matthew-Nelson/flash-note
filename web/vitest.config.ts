@@ -42,7 +42,10 @@ export default defineConfig({
 
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'text-summary', 'html', 'lcov', 'json-summary'],
+      reporter: [
+        ...(process.env.CI || process.env.npm_lifecycle_event !== 'test:coverage' ? ['text' as const] : []),
+        'text-summary', 'html', 'lcov', 'json-summary',
+      ],
       reportsDirectory: './coverage',
       include: [
         'src/lib/**', 'src/components/**', 'src/server/**',
