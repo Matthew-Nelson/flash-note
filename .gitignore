@@ -55,6 +55,9 @@ temp/
 .cache/
 .flashnote-workflow/
 
+# Local Git worktrees
+/.worktrees/
+
 # Extension build artifacts
 extension/dist/
 extension/*.zip
