@@ -9,8 +9,8 @@ import { logger } from '@/server/lib/logger';
  * An expected refusal inside a transaction. Throwing it rolls back, and `code`
  * is the error code for the caller to return.
  */
-export class TransactionAbort<Code extends string = string> extends Error {
-  constructor(readonly code: Code) {
+export class TransactionAbort extends Error {
+  constructor(readonly code: string) {
     super(code);
     this.name = 'TransactionAbort';
   }

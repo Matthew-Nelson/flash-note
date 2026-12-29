@@ -15,7 +15,11 @@ import type { PatientActionError } from '@/lib/types/actions';
 
 import { auditService } from './audit';
 
-export class PatientTransactionAbort extends TransactionAbort<PatientActionError> {}
+export class PatientTransactionAbort extends TransactionAbort {
+  constructor(override readonly code: PatientActionError) {
+    super(code);
+  }
+}
 
 /**
  * Patient writes. Each shares one transaction with its audit row (Rule 9), and

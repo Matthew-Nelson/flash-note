@@ -30,7 +30,11 @@ import type { NoteActionError } from '@/lib/types/actions';
 import { auditService } from './audit';
 import { fingerprintDraft, type GeneratedDraft } from './draft-fingerprint';
 
-export class NoteTransactionAbort extends TransactionAbort<NoteActionError> {}
+export class NoteTransactionAbort extends TransactionAbort {
+  constructor(override readonly code: NoteActionError) {
+    super(code);
+  }
+}
 
 /**
  * Note writes. Each shares one transaction with its versions and audit row
