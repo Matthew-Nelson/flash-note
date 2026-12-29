@@ -1,0 +1,129 @@
+import 'server-only';
+
+import { z } from 'zod';
+import { logger } from '@/server/lib/logger';
+import {
+  ContentBlockedError,
+  InvalidRequestError,
+  type LLMError,
+  OutputTruncatedError,
+  ParseError,
+  ProviderError,
+  RateLimitError,
+} from './errors';
+import { validatePTNoteOutput, type PTNoteOutput } from './schemas';
+import type { PTNoteResult } from './types';
+
+// Zod schemas for runtime validation of Gemini API responses (Rule 3)
+const GeminiErrorSchema = z.object({
+  code: z.number().optional(),
+  message: z.string().optional(),
+  status: z.string().optional(),
+});
+
+const GeminiCandidateSchema = z.object({
+  content: z.object({
+    parts: z.array(z.object({ text: z.string().optional() })).optional(),
+  }).optional(),
+  finishReason: z.string().optional(),
+});
+
+const GeminiUsageSchema = z.object({
+  promptTokenCount: z.number().optional(),
+  candidatesTokenCount: z.number().optional(),
+  thoughtsTokenCount: z.number().optional(),
+  totalTokenCount: z.number().optional(),
+});
+
+export const GeminiResponseSchema = z.object({
+  candidates: z.array(GeminiCandidateSchema).optional(),
+  usageMetadata: GeminiUsageSchema.optional(),
+  error: GeminiErrorSchema.optional(),
+});
+
+export type GeminiResponse = z.infer<typeof GeminiResponseSchema>;
+
+export function parseGeminiResponse(rawJson: unknown): PTNoteResult {
+  const parseResult = GeminiResponseSchema.safeParse(rawJson);
+  if (!parseResult.success) {
+    throw new ParseError('gemini', 'Unexpected Gemini API response structure');
+  }
+  const data = parseResult.data;
+
+  if (data.error) {
+    throw handleApiError(data.error);
+  }
+
+  const finishReason = data.candidates?.[0]?.finishReason;
+
+  // Reject any reported nonempty finish reason other than STOP.
+  // RECITATION = copyright cutoff, OTHER = unknown, FINISH_REASON_UNSPECIFIED = unknown.
+  // All produce unreliable content that must not be returned as a PT note.
+  if (finishReason === 'SAFETY') {
+    throw new ContentBlockedError('gemini');
+  }
+  if (finishReason === 'MAX_TOKENS') {
+    throw new OutputTruncatedError('gemini');
+  }
+  if (finishReason && finishReason !== 'STOP') {
+    // RECITATION (copyright), OTHER, FINISH_REASON_UNSPECIFIED — all produce
+    // unreliable content. Not retryable (deterministic from the same input).
+    throw new ContentBlockedError('gemini');
+  }
+
+  const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!content) {
+    throw new ParseError('gemini', 'Empty response from Gemini');
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch (e) {
+    throw new ParseError(
+      'gemini',
+      'Invalid JSON in Gemini response',
+      e instanceof Error ? e : undefined,
+    );
+  }
+
+  let note: PTNoteOutput;
+  try {
+    note = validatePTNoteOutput(parsed);
+  } catch (e) {
+    throw new ParseError(
+      'gemini',
+      'Response does not match expected schema',
+      e instanceof Error ? e : undefined,
+    );
+  }
+
+  const inputTokens = data.usageMetadata?.promptTokenCount ?? 0;
+  // Google bills thinking tokens as output.
+  const outputTokens =
+    (data.usageMetadata?.candidatesTokenCount ?? 0) + (data.usageMetadata?.thoughtsTokenCount ?? 0);
+
+  return {
+    note,
+    usage: {
+      inputTokens,
+      outputTokens,
+      totalTokens: inputTokens + outputTokens,
+    },
+  };
+}
+
+function handleApiError(error: NonNullable<GeminiResponse['error']>): LLMError {
+  // SECURITY: Never log error message - may contain PHI
+  logger.error({ source: 'llm_gemini', errorType: 'api_error', code: error.code, status: error.status }, 'Gemini API error');
+
+  if (error.status === 'RESOURCE_EXHAUSTED') {
+    return new RateLimitError('gemini');
+  }
+
+  if (error.code === 400) {
+    return new InvalidRequestError('gemini', error.status);
+  }
+
+  return new ProviderError('gemini', error.code);
+}

@@ -16,45 +16,14 @@ import {
   OverloadedError,
   AuthenticationError,
   InvalidRequestError,
-  ContentBlockedError,
-  OutputTruncatedError,
   TimeoutError,
   OutOfTimeError,
   NetworkError,
   ProviderError,
-  ParseError,
 } from './errors';
-import { getPTNoteJsonSchema, validatePTNoteOutput, type PTNoteOutput } from './schemas';
+import { getPTNoteJsonSchema } from './schemas';
+import { GeminiResponseSchema, parseGeminiResponse, type GeminiResponse } from './gemini-response';
 import { z } from 'zod';
-
-// Zod schemas for runtime validation of Gemini API responses (Rule 3)
-const GeminiErrorSchema = z.object({
-  code: z.number().optional(),
-  message: z.string().optional(),
-  status: z.string().optional(),
-});
-
-const GeminiCandidateSchema = z.object({
-  content: z.object({
-    parts: z.array(z.object({ text: z.string().optional() })).optional(),
-  }).optional(),
-  finishReason: z.string().optional(),
-});
-
-const GeminiUsageSchema = z.object({
-  promptTokenCount: z.number().optional(),
-  candidatesTokenCount: z.number().optional(),
-  thoughtsTokenCount: z.number().optional(),
-  totalTokenCount: z.number().optional(),
-});
-
-const GeminiResponseSchema = z.object({
-  candidates: z.array(GeminiCandidateSchema).optional(),
-  usageMetadata: GeminiUsageSchema.optional(),
-  error: GeminiErrorSchema.optional(),
-});
-
-type GeminiResponse = z.infer<typeof GeminiResponseSchema>;
 
 // Schema for GCP metadata server ADC token response
 const ADCTokenResponseSchema = z.object({
@@ -232,73 +201,7 @@ export class GeminiProvider extends BaseLLMProvider {
       const rawJson: unknown = await response.json();
       clearTimeout(timeoutId);
 
-      const parseResult = GeminiResponseSchema.safeParse(rawJson);
-      if (!parseResult.success) {
-        throw new ParseError(this.name, 'Unexpected Gemini API response structure');
-      }
-      const data = parseResult.data;
-
-      if (data.error) {
-        throw this.handleApiError(data.error);
-      }
-
-      const finishReason = data.candidates?.[0]?.finishReason;
-
-      // Fail closed: only STOP is a valid completion for clinical notes.
-      // RECITATION = copyright cutoff, OTHER = unknown, FINISH_REASON_UNSPECIFIED = unknown.
-      // All produce unreliable content that must not be returned as a PT note.
-      if (finishReason === 'SAFETY') {
-        throw new ContentBlockedError(this.name);
-      }
-      if (finishReason === 'MAX_TOKENS') {
-        throw new OutputTruncatedError(this.name);
-      }
-      if (finishReason && finishReason !== 'STOP') {
-        // RECITATION (copyright), OTHER, FINISH_REASON_UNSPECIFIED — all produce
-        // unreliable content. Not retryable (deterministic from the same input).
-        throw new ContentBlockedError(this.name);
-      }
-
-      const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!content) {
-        throw new ParseError(this.name, 'Empty response from Gemini');
-      }
-
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(content);
-      } catch (e) {
-        throw new ParseError(
-          this.name,
-          'Invalid JSON in Gemini response',
-          e instanceof Error ? e : undefined,
-        );
-      }
-
-      let note: PTNoteOutput;
-      try {
-        note = validatePTNoteOutput(parsed);
-      } catch (e) {
-        throw new ParseError(
-          this.name,
-          'Response does not match expected schema',
-          e instanceof Error ? e : undefined,
-        );
-      }
-
-      const inputTokens = data.usageMetadata?.promptTokenCount ?? 0;
-      // Google bills thinking tokens as output.
-      const outputTokens =
-        (data.usageMetadata?.candidatesTokenCount ?? 0) + (data.usageMetadata?.thoughtsTokenCount ?? 0);
-
-      return {
-        note,
-        usage: {
-          inputTokens,
-          outputTokens,
-          totalTokens: inputTokens + outputTokens,
-        },
-      };
+      return parseGeminiResponse(rawJson);
     } catch (error) {
       clearTimeout(timeoutId);
 
@@ -389,21 +292,6 @@ export class GeminiProvider extends BaseLLMProvider {
       default:
         return new ProviderError(this.name, status);
     }
-  }
-
-  private handleApiError(error: NonNullable<GeminiResponse['error']>): LLMError {
-    // SECURITY: Never log error message - may contain PHI
-    logger.error({ source: 'llm_gemini', errorType: 'api_error', code: error.code, status: error.status }, 'Gemini API error');
-
-    if (error.status === 'RESOURCE_EXHAUSTED') {
-      return new RateLimitError(this.name);
-    }
-
-    if (error.code === 400) {
-      return new InvalidRequestError(this.name, error.status);
-    }
-
-    return new ProviderError(this.name, error.code);
   }
 
 }
