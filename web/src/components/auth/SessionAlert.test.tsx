@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useSearchParams } from 'next/navigation';
+import { FakeChannel } from '@/test/fake-channel';
 import { SessionAlert } from './SessionAlert';
 
 vi.mock('../ui', () => ({
@@ -11,6 +12,46 @@ vi.mock('../ui', () => ({
 }));
 
 const mockReplaceState = vi.fn();
+
+describe('SessionAlert after a sign-in in another window', () => {
+  const replace = vi.fn();
+  const open = (query: string) => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams(query) as ReturnType<typeof useSearchParams>);
+    return render(<SessionAlert />);
+  };
+  const signInElsewhere = () => act(() => new FakeChannel('flashnote:sign-in').postMessage('user-a'));
+
+  beforeEach(() => {
+    vi.stubGlobal('BroadcastChannel', FakeChannel);
+    vi.stubGlobal('history', { replaceState: mockReplaceState });
+    vi.stubGlobal('location', { href: 'https://flashnote.co/login', replace });
+  });
+
+  it.each(['', 'reason=session_expired'])('opens the dashboard at once with "%s"', (query) => {
+    open(query);
+    signInElsewhere();
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/dashboard');
+  });
+
+  it.each(['save_unconfirmed', 'clipboard_not_cleared'])(
+    'keeps the %s notice, which is shown nowhere else, until it is dismissed',
+    async (notice) => {
+      open(`notice=${notice}`);
+      signInElsewhere();
+      expect(replace).not.toHaveBeenCalled();
+      expect(screen.getByTestId('alert')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      expect(replace).toHaveBeenCalledExactlyOnceWith('/dashboard');
+    },
+  );
+
+  it('stays on the login page when a notice is dismissed and nobody has signed in', async () => {
+    open('notice=save_unconfirmed');
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
 
 describe('SessionAlert', () => {
   beforeEach(() => {

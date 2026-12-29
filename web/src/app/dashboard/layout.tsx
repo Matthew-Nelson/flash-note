@@ -13,7 +13,7 @@ export default async function DashboardLayout({
 
   return (
     <PilotModeProvider value={config.PILOT_MODE}>
-      <DashboardShell user={{ email: session.email }}>
+      <DashboardShell user={{ id: session.userId, email: session.email }}>
         <PagerFocusProvider>{children}</PagerFocusProvider>
       </DashboardShell>
     </PilotModeProvider>

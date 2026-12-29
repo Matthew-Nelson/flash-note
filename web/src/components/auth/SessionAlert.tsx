@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Alert } from '../ui';
+import { followSignInElsewhere } from '@/lib/sign-in';
 import type { SessionEndReason } from '@/lib/types';
 
 const reasonMessages: Record<SessionEndReason, string> = {
@@ -26,12 +27,17 @@ const messagesByParam = {
   notice: new Map<string, string>(Object.entries(noticeMessages)),
 };
 
+/**
+ * Says why the user is on the login page, and opens the dashboard once someone signs in
+ * in another window. A notice stays until it is dismissed, because it is shown nowhere else.
+ */
 export function SessionAlert() {
   const searchParams = useSearchParams();
   const reasonParam = searchParams.get('reason');
   // Signing out can have more than one
   const noticeParam = searchParams.getAll('notice').join(',');
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; isNotice: boolean } | null>(null);
+  const [signedInElsewhere, setSignedInElsewhere] = useState(false);
 
   // Read the code once, then drop it from the URL
   useEffect(() => {
@@ -42,7 +48,7 @@ export function SessionAlert() {
       .join(' ');
     if (found) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- URL param read on mount (external system sync)
-      setMessage(found);
+      setMessage({ text: found, isNotice: param === 'notice' });
       // Clear the query param from URL without navigation
       const url = new URL(window.location.href);
       url.searchParams.delete(param);
@@ -50,13 +56,19 @@ export function SessionAlert() {
     }
   }, [reasonParam, noticeParam]);
 
+  useEffect(() => followSignInElsewhere(() => setSignedInElsewhere(true)), []);
+
+  useEffect(() => {
+    if (signedInElsewhere && !message?.isNotice) window.location.replace('/dashboard');
+  }, [signedInElsewhere, message]);
+
   if (!message) return null;
 
   return (
     <div className="mb-4 relative">
       <Alert variant="warning">
         <div className="flex items-center justify-between">
-          <span>{message}</span>
+          <span>{message.text}</span>
           <button
             onClick={() => setMessage(null)}
             className="ml-4 text-current opacity-70 hover:opacity-100"

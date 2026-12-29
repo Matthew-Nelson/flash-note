@@ -1,9 +1,10 @@
 'use client';
 
 import { DraftContext } from '@/hooks/use-draft-guard';
-import { followSignOutElsewhere } from '@/lib/sign-out';
+import { followOtherUserSignIn } from '@/lib/sign-in';
+import { followSignOutElsewhere, isSigningOut, watchSigningOut } from '@/lib/sign-out';
 import { usePathname } from 'next/navigation';
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { Sidebar } from './Sidebar';
 
@@ -22,14 +23,16 @@ export function useSidebar() {
 }
 
 interface DashboardShellProps {
-  user: { email: string };
+  user: { id: string; email: string };
   children: React.ReactNode;
 }
 
 export function DashboardShell({ user, children }: DashboardShellProps) {
   const [drafts] = useState(() => new Set<symbol>());
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [signedOutElsewhere, setSignedOutElsewhere] = useState(false);
+  const [sessionTaken, setSessionTaken] = useState<string | null>(null);
+  // A store and not state, because sign-out runs in a transition, which would hold a state update back
+  const signingOut = useSyncExternalStore(watchSigningOut, isSigningOut, () => false);
   const pathname = usePathname();
   const contentRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -46,16 +49,24 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
     setSidebarOpen(false);
   }
 
-  // Rule 4: the session is gone for every window, so none may keep showing patient data
-  useEffect(() => followSignOutElsewhere(() => {
+  // Rule 4: this user's session is gone for every window, so none may keep showing patient data
+  useEffect(() => {
     // Flushed, or an unsaved draft would raise the browser's "Leave site?" prompt
     // with the patient data still behind it. The event clears what was typed; the
     // state removes the rest, such as names and saved notes the server sent.
-    flushSync(() => {
+    const clear = (message: string) => flushSync(() => {
       window.dispatchEvent(new CustomEvent('flashnote:logout'));
-      setSignedOutElsewhere(true);
+      setSessionTaken(message);
     });
-  }), []);
+    const stopSignOut = followSignOutElsewhere(() =>
+      clear('You signed out in another window. Opening the sign-in page…'));
+    const stopSignIn = followOtherUserSignIn(user.id, () =>
+      clear('Another account signed in. Opening its dashboard…'));
+    return () => {
+      stopSignOut();
+      stopSignIn();
+    };
+  }, [user.id]);
 
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -101,32 +112,48 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
     return () => observer.disconnect();
   }, [sidebarOpen, pathname]);
 
-  if (signedOutElsewhere) {
-    return (
-      <main id="main-content" tabIndex={-1} className="flex items-center justify-center py-32">
-        <div className="text-center max-w-md px-6">
-          <h1 className="text-2xl font-bold text-fn-text-primary mb-4">Signed out</h1>
-          <p className="text-fn-text-secondary">You signed out in another window. Opening the sign-in page…</p>
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <SidebarContext.Provider value={{ openSidebar }}>
-      <DraftContext.Provider value={drafts}>
-        <div className="flex min-h-screen">
-          <Sidebar
-            user={user}
-            isOpen={sidebarOpen}
-            onClose={() => closeSidebar('opener')}
-            onNavigate={href => closeSidebar({ mainOf: href })}
-          />
-          <div ref={contentRef} inert={sidebarOpen} className="flex-1 flex flex-col min-w-0">
-            {children}
+    <>
+      {/* Always here, so that a change is read out */}
+      <p className="sr-only" aria-live="polite">
+        {sessionTaken ?? (signingOut && 'Signing out…')}
+      </p>
+      {sessionTaken ? (
+        <main id="main-content" tabIndex={-1} className="flex items-center justify-center py-32">
+          <div className="text-center max-w-md px-6">
+            <h1 className="text-2xl font-bold text-fn-text-primary mb-4">Signed out</h1>
+            <p className="text-fn-text-secondary">{sessionTaken}</p>
           </div>
-        </div>
-      </DraftContext.Provider>
-    </SidebarContext.Provider>
+        </main>
+      ) : (
+        <SidebarContext.Provider value={{ openSidebar }}>
+          <DraftContext.Provider value={drafts}>
+            <div className="flex min-h-screen">
+              <Sidebar
+                user={user}
+                isOpen={sidebarOpen}
+                onClose={() => closeSidebar('opener')}
+                onNavigate={href => closeSidebar({ mainOf: href })}
+              />
+              {/* Before the hidden page, so that the skip link finds this #main-content first */}
+              {signingOut && (
+                <main id="main-content" tabIndex={-1} className="flex-1 flex justify-center py-32 px-6">
+                  <h1 className="text-2xl font-bold text-fn-text-primary">Signing out…</h1>
+                </main>
+              )}
+              {/* Hidden and not removed, so that a failed sign-out can bring the page back */}
+              <div
+                ref={contentRef}
+                inert={sidebarOpen}
+                hidden={signingOut}
+                className={signingOut ? undefined : 'flex-1 flex flex-col min-w-0'}
+              >
+                {children}
+              </div>
+            </div>
+          </DraftContext.Provider>
+        </SidebarContext.Provider>
+      )}
+    </>
   );
 }

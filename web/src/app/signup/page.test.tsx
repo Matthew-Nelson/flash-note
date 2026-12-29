@@ -15,6 +15,9 @@ vi.mock('@/actions/auth', () => ({
   requestPasswordResetAction: vi.fn(),
 }));
 
+const announceSignIn = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/sign-in', () => ({ announceSignIn }));
+
 const mockPush = vi.fn();
 
 const REQUEST_ACCESS_HREF =
@@ -113,6 +116,7 @@ describe('SignupPage', () => {
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith('/check-email');
     });
+    expect(announceSignIn).toHaveBeenCalledExactlyOnceWith('123');
     expect(registerAction).toHaveBeenCalledTimes(1);
     const formData = vi.mocked(registerAction).mock.calls[0][0];
     expect(formData.get('email')).toBe('test@example.com');

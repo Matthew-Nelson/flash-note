@@ -39,7 +39,7 @@ function Draft() {
 
 function page(main: React.ReactNode = <main id="main-content" tabIndex={-1}>Page</main>) {
   return (
-    <DashboardShell user={{ email: 'therapist@example.com' }}>
+    <DashboardShell user={{ id: 'user-a', email: 'therapist@example.com' }}>
       <TopBar title="Title" />
       {main}
     </DashboardShell>
