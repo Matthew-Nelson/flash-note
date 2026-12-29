@@ -120,17 +120,15 @@ Enforcement points:
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every pull request to `main`, on pushes to `main` (ignoring `docs/**`, `**/*.md`, `.claude/**`), and on `workflow_dispatch`.
+`.github/workflows/ci.yml` runs on every pull request to `main` and on `workflow_dispatch`. Neither it nor the E2E workflow runs on a push to `main`, so pull requests that pass separately but break together are caught only by the next pull request or by the [release checks](../LAUNCH_CHECKLIST.md#release-checks).
 
-`Web` job, in order: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test:ci`, `pnpm build`, a build of the release container, a migration run from that container against a disposable PostgreSQL 18, a coverage summary written to the step summary, and `pnpm audit --audit-level=high` (`continue-on-error: true`, advisory only).
+Its one job, `CI Success`, runs in order: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test:ci`, `pnpm build`, a build of the release container, a migration run from that container against a disposable PostgreSQL 18, a coverage summary written to the step summary, and `pnpm audit --audit-level=high` (`continue-on-error: true`, advisory only).
 
-`CI Success` fails if `Web` did not succeed.
-
-`.github/workflows/e2e.yml` runs on pushes to `main`, every pull request, and `workflow_dispatch`. On a pull request its test jobs are skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, two jobs start side by side, each with its own `postgres:15` service container. `Database Tests` runs `pnpm test:db` against `flashnote_test`. `Web E2E` installs Chromium and WebKit, builds the app once, and runs Playwright on that build against `flashnote_e2e`, then the production smoke test. Playwright report and test results are uploaded as artifacts (7-day retention).
+`.github/workflows/e2e.yml` runs on every pull request and `workflow_dispatch`. On a pull request its test jobs are skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, two jobs start side by side, each with its own `postgres:15` service container. `Database Tests` runs `pnpm test:db` against `flashnote_test`. `Web E2E` installs Chromium and WebKit, builds the app once, and runs Playwright on that build against `flashnote_e2e`, then the production smoke test. Playwright report and test results are uploaded as artifacts (7-day retention).
 
 ## Known Gaps
 
-- The `Web` job in `ci.yml` runs tests without PostgreSQL. The separate E2E workflow runs `pnpm test:db` and Playwright against dedicated PostgreSQL databases on relevant PRs and on `main`, and reports `E2E Success`.
+- `ci.yml` runs tests without PostgreSQL. The separate E2E workflow runs `pnpm test:db` and Playwright against dedicated PostgreSQL databases on relevant PRs and before a deploy, and reports `E2E Success`.
 - No automated accessibility assertions: `axe-core`, `vitest-axe` and `jest-axe` are not in `web/package.json`. Rules 11 to 14 in CLAUDE.md are checked only by `eslint-plugin-jsx-a11y` (`web/eslint.config.mjs`) and manual review.
 - No DAST and no secret scanning in `.github/workflows/`. The only security scan is `pnpm audit`, which is advisory.
 - E2E clipboard coverage is one test (`notes.spec.ts`: copy, then sign out clears the clipboard). Other copy paths are not covered in e2e.

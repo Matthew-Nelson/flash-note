@@ -10,7 +10,7 @@ Business formation, insurance, tax, and marketing tasks are not tracked in this 
 
 | Part | How it deploys |
 |------|----------------|
-| `web/` (the app) | By hand: run [Deploy Pilot](../.github/workflows/deploy-pilot.yml) from `main` and approve it. |
+| `web/` (the app) | By hand: run CI and E2E on `main` ([commands](#release-checks)), then run [Deploy Pilot](../.github/workflows/deploy-pilot.yml) from `main` and approve it. |
 | `site/` (`flashnote.co`) | Automatically, when a change under `site/` reaches `main`. Cloudflare Workers Builds runs it. The trigger is set in Cloudflare, on the `flashnote-site` Worker, not in this repo. It needs the Cloudflare Workers & Pages GitHub app to have access to this repository. |
 | `edge/` (`pilot.flashnote.co`) | By hand, after merging. See below. |
 
@@ -34,7 +34,16 @@ The Worker keeps its secret between deploys. First-time setup, replacing the sec
 - [x] Cloud Run serves the release commit (`DEPLOY_VERSION`) on 100% of traffic, using the same image as the migration job (2026-12-28).
 - [x] Migrations 001 to 010 are applied (010 on 2026-12-28), and `/api/health` reports the database connected with the 30s statement timeout (2026-12-26).
 
-On dispatch, the workflow checks both CI runs for the release commit before building or uploading an image. A docs-only commit at the tip of `main` has neither run, so dispatch the CI and E2E workflows on `main` first.
+### Release checks
+
+Deploy Pilot refuses a commit unless CI and E2E have both passed for it on `main`. Merging does not start them, so run both and wait for them to pass before each deploy:
+
+```sh
+gh workflow run ci.yml --ref main
+gh workflow run e2e.yml --ref main
+```
+
+This can be the first time the latest merged pull requests are tested together. If `main` moves before the deploy, run them again.
 
 ### Access checks on the live pilot
 

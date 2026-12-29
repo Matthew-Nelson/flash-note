@@ -1,12 +1,8 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - '.claude/**'
+  # Not on pushes to main: that repeats the pull request's run and uses Actions
+  # minutes. Run this on main before a deploy, which checks for it.
   # No path filter: main requires the CI Success check, and a skipped workflow
   # leaves a required check pending, which would block docs-only PRs.
   pull_request:
@@ -22,7 +18,8 @@ env:
 
 jobs:
   web:
-    name: Web
+    # The check main's ruleset requires. Renaming it blocks every merge.
+    name: CI Success
     runs-on: ubuntu-latest
 
     steps:
@@ -91,18 +88,3 @@ jobs:
         run: pnpm audit --audit-level=high
         working-directory: ./web
         continue-on-error: true
-
-  ci-success:
-    name: CI Success
-    needs: [web]
-    runs-on: ubuntu-latest
-    if: always()
-
-    steps:
-      - name: Check required jobs
-        run: |
-          if [[ "${{ needs.web.result }}" != "success" ]]; then
-            echo "Web job failed"
-            exit 1
-          fi
-          echo "All required checks passed!"

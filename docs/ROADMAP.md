@@ -19,7 +19,7 @@ What is built in this branch:
 - **Billing.** Stripe checkout, customer portal, and webhooks with idempotency and retry-safe rollback. Trial expiry enforced.
 - **Logging.** Pino with the GCP config, PHI redaction paths, and a client telemetry endpoint (`/api/telemetry`). Sentry has been removed.
 - **UI.** Sidebar dashboard layout and redesigned auth and marketing pages. Polish pass done: 44px touch targets, print stylesheet, reduced motion, 375px layouts.
-- **Testing.** Vitest with 95% coverage thresholds and global mock isolation. Playwright and PostgreSQL integration tests run on relevant pull requests and on `main`. See [compliance/TESTING_STRATEGY.md](./compliance/TESTING_STRATEGY.md).
+- **Testing.** Vitest with 95% coverage thresholds and global mock isolation. Playwright and PostgreSQL integration tests run on relevant pull requests and before a deploy. See [compliance/TESTING_STRATEGY.md](./compliance/TESTING_STRATEGY.md).
 - **Infrastructure as code.** None. The [Terraform](https://github.com/Matthew-Nelson/flash-note/tree/3f1778940d728b07b19b1fa7ce4455c2edaa762e/infra) and [Deploy workflow](https://github.com/Matthew-Nelson/flash-note/blob/3f1778940d728b07b19b1fa7ce4455c2edaa762e/.github/workflows/deploy.yml) for a Cloud SQL and load balancer deployment were never applied and have been removed.
 
 ---

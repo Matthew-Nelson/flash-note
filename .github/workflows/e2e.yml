@@ -1,12 +1,8 @@
 name: E2E Tests
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - '.claude/**'
+  # Not on pushes to main: that repeats the pull request's run and uses Actions
+  # minutes. Run this on main before a deploy, which checks for it.
   # No path filter: E2E Success is meant to be a required check, and a skipped
   # workflow leaves it pending, which would block docs-only PRs.
   pull_request:
