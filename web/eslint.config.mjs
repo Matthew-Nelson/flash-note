@@ -52,6 +52,20 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/server/**/*.{ts,tsx}'],
+    ignores: [
+      '**/*.{test,spec,d}.{ts,tsx}',
+      'src/server/db/migrate.ts', // Standalone Node CLI, outside the React server environment.
+      'src/server/dal/index.ts', // Only re-exports modules that carry the marker.
+    ],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: "Program:not(:has(ImportDeclaration[source.value='server-only'][specifiers.length=0][importKind!='type']))",
+        message: "Add import 'server-only' to prevent client imports of server code.",
+      }],
+    },
+  },
+  {
     files: ['src/lib/**/*.{ts,tsx}'],
     ignores: ['**/*.{test,spec}.{ts,tsx}'],
     rules: {
