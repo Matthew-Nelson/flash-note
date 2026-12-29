@@ -1,4 +1,11 @@
+import type { PatientActionError } from '@/lib/types/actions';
 import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
+
+type PatientMessageCode =
+  | PatientActionError
+  | 'session_expired'
+  | 'request_failed'
+  | 'save_unconfirmed';
 
 /**
  * Curated client-facing strings for patient Server Action error codes.
@@ -26,12 +33,12 @@ export const PATIENT_ERROR_MESSAGES: Record<string, string> = {
   // The server may have created the patient before the response was lost
   save_unconfirmed:
     'We couldn’t confirm that the patient was saved. Your entries are still here. Check your patient list in another tab before you save again.',
-};
+} satisfies Record<PatientMessageCode, string>;
 
 export const PATIENT_ERROR_FALLBACK = 'Something went wrong. Please try again.';
 
 /** Map an error code to a curated client string; fall back for unknown codes. */
 export function mapPatientError(code: string | undefined | null): string {
-  if (!code) return PATIENT_ERROR_FALLBACK;
-  return PATIENT_ERROR_MESSAGES[code] ?? PATIENT_ERROR_FALLBACK;
+  if (!code || !Object.hasOwn(PATIENT_ERROR_MESSAGES, code)) return PATIENT_ERROR_FALLBACK;
+  return PATIENT_ERROR_MESSAGES[code];
 }

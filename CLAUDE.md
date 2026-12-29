@@ -92,7 +92,7 @@ These are requirements, not guidelines. Code and docs cite them by number, so ne
 
 ### Rule 1: Multi-Step Security Operations MUST Use Database Transactions
 
-Writes that must succeed or fail together MUST run in `withTransaction` (`web/src/server/db/transaction.ts`), using the `client` it passes in. Sequential `pool.query()` calls guarantee nothing. Any throw rolls back and is rethrown; for an expected refusal, throw `new TransactionAbort('error_code')`.
+Writes that must succeed or fail together MUST run in `withTransaction` (`web/src/server/db/transaction.ts`), using the `client` it passes in. Sequential `pool.query()` calls guarantee nothing. Any throw rolls back and is rethrown. For an expected refusal, throw the service’s [typed TransactionAbort subclass](#error-codes) when available. Otherwise throw `new TransactionAbort('error_code')`.
 
 This covers any multi-table write, including sign-in, registration, and password reset, which must update the password, delete every session, and reset the lockout together. Two paths keep their own transaction on one client: `withBillingTransaction` (`web/src/server/dal/users.ts`) and the pilot generation reservation (`web/src/server/dal/pilot-generation.ts`).
 
@@ -230,6 +230,6 @@ ID fields use `z.guid()`, never `z.uuid()`. The seeded SOAP template and section
 
 ### Error codes
 
-Reuse an existing code before adding one. Note and patient codes get their user-facing text in `web/src/components/notes/error-messages.ts` and `web/src/components/patients/error-messages.ts`. Auth and billing pages map their own.
+Reuse an existing code before adding one. For notes and patients, declare action codes in `web/src/lib/types/actions.ts` and use `NoteActionResult` or `PatientActionResult`. Throw `NoteTransactionAbort` or `PatientTransactionAbort` for expected transaction refusals in those services. Note and patient codes get their user-facing text in `web/src/components/notes/error-messages.ts` and `web/src/components/patients/error-messages.ts`. The generation form overrides some note messages and owns the pilot generation codes. Auth and billing pages map their own.
 
 Common ones: `unauthenticated`, `email_not_verified`, `invalid_credentials`, `trial_expired`, `subscription_required`, `rate_limit_exceeded`, and `service_unavailable` (the session or a rate limit could not be checked, so the request was refused). `session_expired` is the `?reason=` a page sends to `/login`, not a code that actions return.

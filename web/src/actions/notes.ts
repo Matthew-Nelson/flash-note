@@ -9,7 +9,7 @@ import {
 } from '@/lib/schemas/notes';
 import { LIST_PAGE_SIZE } from '@/lib/search-limits';
 import { toNoteListItem } from '@/lib/utils/list-items';
-import type { ActionResult } from '@/lib/types/actions';
+import type { NoteActionError, NoteActionResult } from '@/lib/types/actions';
 import type { BillingSummary, GoalsTracking } from '@/server/services/llm';
 import {
   LLMError,
@@ -26,7 +26,6 @@ import {
   findRecentWork,
 } from '@/server/dal';
 import { config } from '@/server/db/config';
-import { TransactionAbort } from '@/server/db/transaction';
 import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
 import { UnsupportedTemplateError } from '@/server/services/note-generation/unsupported-template-error';
 import { guardAction, refuseOverLimit } from '@/server/lib/action-guard';
@@ -38,7 +37,7 @@ import {
 } from '@/server/lib/rate-limit';
 import { checkSubscriptionAccess } from '@/server/services/subscription';
 import { generateNote } from '@/server/services/note-generation';
-import { archiveNote, recordGeneration, saveNote, updateNoteSections } from '@/server/services/notes';
+import { NoteTransactionAbort, archiveNote, recordGeneration, saveNote, updateNoteSections } from '@/server/services/notes';
 import { incrementUsage } from '@/server/dal/usage';
 import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
@@ -75,7 +74,7 @@ const DEFAULT_SOAP_TEMPLATE_ID = '00000000-0000-0000-0000-000000000001';
 
 export async function generateNoteAction(
   formData: FormData
-): Promise<ActionResult<GenerateNoteResponse>> {
+): Promise<NoteActionResult<GenerateNoteResponse>> {
   // 1. Validate input
   const raw = Object.fromEntries(formData);
   const parsed = generateNoteSchema.safeParse(raw);
@@ -247,7 +246,7 @@ export async function generateNoteAction(
  * Map error to a client-safe error code.
  * SECURITY: Never expose raw error messages (Rule 7).
  */
-function mapLLMErrorCode(error: unknown): string {
+function mapLLMErrorCode(error: unknown): NoteActionError {
   if (error instanceof PilotGenerationDenied) return error.code;
   if (error instanceof UnsupportedTemplateError) return 'template_unsupported';
   if (error instanceof RateLimitError) return 'ai_rate_limited';
@@ -310,7 +309,7 @@ function parseJsonField(
  */
 export async function saveNoteAction(
   formData: FormData,
-): Promise<ActionResult<{ id: string }>> {
+): Promise<NoteActionResult<{ id: string }>> {
   const guard = await guardAction({ resource: 'note', rateLimitBucket: 'save-note' });
   if (!guard.success) return guard;
   const session = guard.data;
@@ -340,7 +339,7 @@ export async function saveNoteAction(
     const note = await saveNote(session, ctx, parsed.data);
     return { success: true, data: { id: note.id } };
   } catch (err) {
-    if (err instanceof TransactionAbort) {
+    if (err instanceof NoteTransactionAbort) {
       // The form sends back what it was given, so this is a bug or a forged request.
       if (err.code === 'draft_unverified') {
         logger.error(
@@ -379,7 +378,7 @@ export async function saveNoteAction(
  */
 export async function updateNoteSectionsAction(
   formData: FormData,
-): Promise<ActionResult<{ note: ClinicalNote }>> {
+): Promise<NoteActionResult<{ note: ClinicalNote }>> {
   const guard = await guardAction({ resource: 'note', rateLimitBucket: 'update-note' });
   if (!guard.success) return guard;
   const session = guard.data;
@@ -408,7 +407,7 @@ export async function updateNoteSectionsAction(
     const note = await updateNoteSections(session, ctx, parsed.data);
     return { success: true, data: { note } };
   } catch (err) {
-    if (err instanceof TransactionAbort) return { success: false, error: err.code };
+    if (err instanceof NoteTransactionAbort) return { success: false, error: err.code };
     // UNIQUE violation on (note_id, section_id, version) → treat as conflict.
     const pgCode = (err as { code?: string } | null | undefined)?.code;
     if (pgCode === '23505') {
@@ -432,7 +431,7 @@ export async function updateNoteSectionsAction(
 /** No PHI in logs; the error context contains only IDs. */
 export async function archiveNoteAction(
   noteId: string,
-): Promise<ActionResult<void>> {
+): Promise<NoteActionResult<void>> {
   const guard = await guardAction({ resource: 'note', rateLimitBucket: 'archive-note' });
   if (!guard.success) return guard;
   const session = guard.data;
@@ -445,7 +444,7 @@ export async function archiveNoteAction(
     await archiveNote(session, ctx, parsedId.data);
     return { success: true };
   } catch (err) {
-    if (err instanceof TransactionAbort) return { success: false, error: err.code };
+    if (err instanceof NoteTransactionAbort) return { success: false, error: err.code };
     // No PHI in logs.
     logger.error(
       {
@@ -461,7 +460,7 @@ export async function archiveNoteAction(
   }
 }
 
-export async function loadRecentWork(): Promise<ActionResult<Awaited<ReturnType<typeof findRecentWork>>>> {
+export async function loadRecentWork(): Promise<NoteActionResult<Awaited<ReturnType<typeof findRecentWork>>>> {
   const guard = await guardAction({ resource: 'note', rateLimitBucket: 'recent' });
   if (!guard.success) return guard;
   const { userId } = guard.data;
@@ -490,7 +489,7 @@ export async function loadRecentWork(): Promise<ActionResult<Awaited<ReturnType<
  */
 export async function searchNoteList(
   form: FormData,
-): Promise<ActionResult<ListSearchPage<NoteListItem>>> {
+): Promise<NoteActionResult<ListSearchPage<NoteListItem>>> {
   const guard = await guardAction({ resource: 'note', rateLimitBucket: 'search-notes' });
   if (!guard.success) return guard;
   const { userId } = guard.data;

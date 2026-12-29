@@ -577,10 +577,10 @@ describe('NoteGenerationForm', () => {
     expect(formData.get('quickNotes')).toBe('knee pain 5/10');
   });
 
-  it('shows fallback error message for unknown error codes', async () => {
+  it.each(['completely_unknown_error_code', 'constructor'])('shows fallback error message for %s', async (code) => {
     mockGenerateNoteAction.mockResolvedValue({
       success: false,
-      error: 'completely_unknown_error_code',
+      error: code,
     });
     const user = userEvent.setup();
 

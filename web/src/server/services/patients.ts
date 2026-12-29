@@ -11,8 +11,15 @@ import { TransactionAbort, withTransaction } from '@/server/db/transaction';
 import { AuditAction } from '@/server/types';
 import type { SessionContext, SessionData } from '@/server/types';
 import type { Patient } from '@/lib/types';
+import type { PatientActionError } from '@/lib/types/actions';
 
 import { auditService } from './audit';
+
+export class PatientTransactionAbort extends TransactionAbort {
+  constructor(override readonly code: PatientActionError) {
+    super(code);
+  }
+}
 
 /**
  * Patient writes. Each shares one transaction with its audit row (Rule 9), and
@@ -55,7 +62,7 @@ export async function updatePatientRecord(
       input,
       client,
     );
-    if (!updated) throw new TransactionAbort('patient_not_found');
+    if (!updated) throw new PatientTransactionAbort('patient_not_found');
 
     await auditService.logWithClient(client, {
       userId: session.userId,
@@ -81,7 +88,7 @@ export async function archivePatientRecord(
       patientId,
       client,
     );
-    if (!archived) throw new TransactionAbort('archive_failed');
+    if (!archived) throw new PatientTransactionAbort('archive_failed');
 
     await auditService.logWithClient(client, {
       userId: session.userId,

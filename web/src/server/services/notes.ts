@@ -25,9 +25,16 @@ import { AuditAction } from '@/server/types';
 import type { SessionContext, SessionData } from '@/server/types';
 import type { saveNoteSchema, updateNoteSectionsSchema } from '@/lib/schemas/notes';
 import type { ClinicalNote, NoteSection, QueryScope } from '@/lib/types';
+import type { NoteActionError } from '@/lib/types/actions';
 
 import { auditService } from './audit';
 import { fingerprintDraft, type GeneratedDraft } from './draft-fingerprint';
+
+export class NoteTransactionAbort extends TransactionAbort {
+  constructor(override readonly code: NoteActionError) {
+    super(code);
+  }
+}
 
 /**
  * Note writes. Each shares one transaction with its versions and audit row
@@ -86,7 +93,7 @@ export async function saveNote(
       input.content.length !== draft.content.length ||
       input.content.some((section, i) => section.sectionId !== draft.content[i].sectionId)
     ) {
-      throw new TransactionAbort('draft_unverified');
+      throw new NoteTransactionAbort('draft_unverified');
     }
     // Titles come from the checked draft; only the text can be edited.
     const content = draft.content.map((section, i) => ({ ...section, content: input.content[i].content }));
@@ -95,11 +102,11 @@ export async function saveNote(
     if (saved) return saveDraftAgain(client, session, context, saved, content, input.attempt);
 
     if (!(await isTemplateUsableByUser(client, input.templateId, session.userId))) {
-      throw new TransactionAbort('template_unavailable');
+      throw new NoteTransactionAbort('template_unavailable');
     }
 
     if (input.patientId && !(await findPatientById(scope, input.patientId, client))) {
-      throw new TransactionAbort('patient_not_found');
+      throw new NoteTransactionAbort('patient_not_found');
     }
 
     const note = await createClinicalNote(
@@ -167,7 +174,7 @@ async function saveDraftAgain(
   content: NoteSection[],
   attempt: number,
 ): Promise<ClinicalNote> {
-  if (note.archivedAt) throw new TransactionAbort('draft_conflict');
+  if (note.archivedAt) throw new NoteTransactionAbort('draft_conflict');
   if (attempt <= note.saveAttempt) return note;
 
   const versions = await findVersionTexts(client, session.userId, note.id);
@@ -176,7 +183,7 @@ async function saveDraftAgain(
 
   if (versions.some((v) => !v.fromReview)) {
     if (edited.length === 0) return note;
-    throw new TransactionAbort('draft_conflict');
+    throw new NoteTransactionAbort('draft_conflict');
   }
 
   const updated = await updateNoteFromDraft(client, session.userId, note.id, content, attempt);
@@ -209,11 +216,11 @@ export async function updateNoteSections(
 
   return withTransaction(async (client) => {
     const existing = await findClinicalNoteById(scope, input.noteId, client);
-    if (!existing) throw new TransactionAbort('note_not_found');
+    if (!existing) throw new NoteTransactionAbort('note_not_found');
 
     const existingIds = new Set(existing.content.map((s) => s.sectionId));
     if (Object.keys(input.sections).some((sectionId) => !existingIds.has(sectionId))) {
-      throw new TransactionAbort('invalid_section_id');
+      throw new NoteTransactionAbort('invalid_section_id');
     }
 
     const merged: NoteSection[] = existing.content.map((s) =>
@@ -229,7 +236,7 @@ export async function updateNoteSections(
       merged,
       input.expectedUpdatedAt,
     );
-    if (!updated) throw new TransactionAbort('conflict');
+    if (!updated) throw new NoteTransactionAbort('conflict');
 
     for (const [sectionId, content] of Object.entries(input.sections)) {
       await createVersionForSection(client, input.noteId, sectionId, content, 'manual', session.userId);
@@ -263,7 +270,7 @@ export async function archiveNote(
       { type: 'user', userId: session.userId },
       noteId,
     );
-    if (!archived) throw new TransactionAbort('archive_failed');
+    if (!archived) throw new NoteTransactionAbort('archive_failed');
 
     await auditService.logWithClient(client, {
       userId: session.userId,
