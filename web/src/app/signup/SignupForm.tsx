@@ -85,6 +85,7 @@ export function SignupForm({ subtitle, pilotMode }: { subtitle: string; pilotMod
             setErrors(['Registration is temporarily unavailable. Please try again in a few minutes.']);
             break;
           default:
+            result.error satisfies 'validation_error';
             setErrors(['Something went wrong. Please try again.']);
         }
         return;

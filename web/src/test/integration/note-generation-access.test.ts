@@ -57,10 +57,8 @@ vi.mock('@/server/dal/organizations', () => ({
   getOrgSubscription: mockGetOrgSubscription,
 }));
 
-// generateNoteAction now imports from the DAL barrel
-// (findTemplateWithUserStyle, isTemplateUsableByUser,
-// findPatientById). We mock the barrel so the test doesn't transitively
-// load @/server/db (which calls process.exit on missing DATABASE_URL).
+// generateNoteAction loads the DAL barrel through generate-draft.ts and
+// services/notes.ts. Mock it to keep the real database out of this test.
 //
 // The subscription-access paths under test short-circuit BEFORE reaching
 // these DAL calls, so we only need stubs to satisfy the import graph.

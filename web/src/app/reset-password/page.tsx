@@ -20,15 +20,16 @@ function ResetPasswordContent({ token }: { token: string | null }) {
   const validateToken = useCallback(async (resetToken: string) => {
     try {
       const result = await validateResetTokenAction(resetToken);
-      if (result.success && result.data?.valid) {
-        setStatus('ready');
-      } else if (!result.success && result.error === 'rate_limit_exceeded') {
+      if (result.success) {
+        setStatus(result.data?.valid ? 'ready' : 'invalid');
+      } else if (result.error === 'rate_limit_exceeded') {
         setStatus('unchecked');
         setErrors(['Too many attempts. Please open your reset link again later.']);
-      } else if (!result.success && result.error === 'service_unavailable') {
+      } else if (result.error === 'service_unavailable') {
         setStatus('unchecked');
         setErrors(['Password reset is temporarily unavailable. Please open your reset link again in a few minutes.']);
       } else {
+        result.error satisfies never;
         setStatus('invalid');
       }
     } catch {
@@ -89,6 +90,7 @@ function ResetPasswordContent({ token }: { token: string | null }) {
             setErrors(['Password reset is temporarily unavailable. Please try again in a few minutes.']);
             break;
           default:
+            result.error satisfies 'validation_error' | 'reset_failed';
             setErrors(['Failed to reset password. The link may have expired.']);
         }
       }

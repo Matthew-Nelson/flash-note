@@ -56,3 +56,25 @@ export type NoteActionError =
 
 export type PatientActionResult<T> = ActionResult<T, PatientActionError>;
 export type NoteActionResult<T> = ActionResult<T, NoteActionError>;
+
+// Auth and billing pages handle different subsets of errors per action.
+export type AuthFormError = RateLimitErrorCode | 'validation_error';
+export type LoginError = AuthFormError | 'invalid_credentials' | 'pilot_access_ended';
+export type InviteError = 'invalid_invite_code' | 'no_seats_available';
+export type RegistrationError =
+  | AuthFormError
+  | InviteError
+  | 'registration_failed'
+  | 'registration_closed'
+  | 'invite_code_required';
+export type ConfirmationError = AuthFormError | SessionError | 'internal_error';
+export type ResetPasswordError = AuthFormError | 'reset_failed';
+export type VerifyEmailError = AuthFormError | 'invalid_token';
+
+export type BillingError =
+  | SessionError
+  | RateLimitErrorCode
+  | 'email_not_verified'
+  | 'billing_disabled'
+  | 'billing_error';
+export type CheckoutError = BillingError | 'invalid_price_id' | 'subscription_exists';

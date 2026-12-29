@@ -266,7 +266,7 @@ describe('generateNoteAction', () => {
     const result = await generateNoteAction(makeFormData());
     expect(result).toMatchObject({ success: true });
     expect(mockLogger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'action_generate_note', userId: expect.any(String), noteType: expect.any(String) }),
+      expect.objectContaining({ source: 'service_generate_draft', userId: expect.any(String), noteType: expect.any(String) }),
       'Note generation started'
     );
   });
@@ -275,7 +275,7 @@ describe('generateNoteAction', () => {
     const result = await generateNoteAction(makeFormData());
     expect(result).toMatchObject({ success: true });
     expect(mockLogger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'action_generate_note', userId: expect.any(String), durationMs: expect.any(Number) }),
+      expect.objectContaining({ source: 'service_generate_draft', userId: expect.any(String), durationMs: expect.any(Number) }),
       'Note generation completed'
     );
   });
@@ -423,7 +423,7 @@ describe('generateNoteAction', () => {
     await generateNoteAction(makeFormData());
 
     expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({
-      source: 'action_generate_note',
+      source: 'service_generate_draft',
       audit: true,
       userId: 'user-1',
       noteType: 'daily_note',
@@ -529,7 +529,7 @@ describe('generateNoteAction', () => {
 
     expect(mockLogger.error).toHaveBeenCalledWith(expect.objectContaining({
       err: expect.any(Error),
-      source: 'action_generate_note',
+      source: 'service_generate_draft',
       errorType: 'internal_error',
       userId: 'user-1',
       noteType: 'daily_note',

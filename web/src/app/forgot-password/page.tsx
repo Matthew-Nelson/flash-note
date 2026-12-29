@@ -44,6 +44,7 @@ export default function ForgotPasswordPage() {
             setErrors(['Password reset is temporarily unavailable. Please try again in a few minutes.']);
             break;
           default:
+            result.error satisfies 'validation_error';
             // Anti-enumeration: show success even on server errors to avoid
             // revealing whether the action actually failed vs email not found
             setStatus('success');

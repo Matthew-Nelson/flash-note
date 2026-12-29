@@ -28,6 +28,7 @@ export function PasswordResetSection({ email }: { email: string }) {
             setError('Password reset is temporarily unavailable. Please try again in a few minutes.');
             break;
           default:
+            result.error satisfies 'validation_error' | 'request_failed';
             setError('Failed to send password reset email. Please try again.');
         }
       }

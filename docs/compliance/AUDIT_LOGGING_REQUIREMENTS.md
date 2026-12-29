@@ -132,7 +132,7 @@ If the audit row for a password reset or an email verification cannot be written
 | `PASSWORD_RESET_FAILED`, `PASSWORD_RESET_TOKEN_INVALID` | `actions/auth.ts`: `resetPasswordAction` |
 | `INVITE_CODE_VALIDATION_FAILED` | `actions/auth.ts`: `registerAction` (and `validateInviteCodeAction`, which nothing calls); `server/services/auth.ts`: `register` |
 | `ACCESS_DENIED` | `server/lib/audit-access-denied.ts`: `auditAccessDenied`; `actions/patients.ts`: `loadNotePatient` |
-| `NOTE_GENERATED` | `actions/notes.ts`: `generateNoteAction`, on success and on failure |
+| `NOTE_GENERATED` | `server/services/note-generation/generate-draft.ts`: `generateDraft`, on success and on failure |
 | `PATIENT_VIEWED` | `app/dashboard/patients/[id]/page.tsx`; `app/dashboard/notes/new/page.tsx`; `actions/patients.ts`: `searchNotePatients`, `loadNotePatient`; `actions/notes.ts`: `loadRecentWork` |
 | `NOTE_VIEWED` | `app/dashboard/notes/[id]/page.tsx`; `actions/notes.ts`: `loadRecentWork` |
 | `NOTE_HISTORY_VIEWED` | `app/dashboard/notes/[id]/page.tsx` |

@@ -159,6 +159,7 @@ describe('LoginPage', () => {
     const rawServerMessage = 'Database connection refused at db-internal:5432';
     vi.mocked(loginAction).mockResolvedValueOnce({
       success: false,
+      // @ts-expect-error Simulate a response that violates the action contract.
       error: rawServerMessage,
     });
 

@@ -59,6 +59,7 @@ function LoginContent() {
             setErrors(['Sign in is temporarily unavailable. Please try again in a few minutes.']);
             break;
           default:
+            result.error satisfies 'validation_error';
             setErrors(['Something went wrong. Please try again.']);
         }
         return;

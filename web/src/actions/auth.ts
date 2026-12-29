@@ -45,7 +45,16 @@ import { auditService } from '@/server/services/audit';
 import { logger } from '@/server/lib/logger';
 import { AuditAction } from '@/server/types';
 import type { SessionContext } from '@/server/types';
-import type { ActionResult } from '@/lib/types/actions';
+import type {
+  ActionResult,
+  AuthFormError,
+  ConfirmationError,
+  LoginError,
+  RateLimitErrorCode,
+  RegistrationError,
+  ResetPasswordError,
+  VerifyEmailError,
+} from '@/lib/types/actions';
 
 /**
  * Refusal for a denied rate limit check, so an outage is not reported to the user as too many attempts.
@@ -56,7 +65,7 @@ async function rateLimitRefusal(
   result: RateLimitResult,
   limiter: AuthRateLimiter | null,
   ipAddress: string | undefined
-): Promise<{ success: false; error: string }> {
+): Promise<{ success: false; error: RateLimitErrorCode }> {
   if (result.unavailable) return { success: false, error: 'service_unavailable' };
 
   if (limiter && await isFirstRefusal(limiter, ipNetwork(ipAddress ?? 'unknown'))) {
@@ -91,7 +100,7 @@ async function browserSessionHash(): Promise<string | undefined> {
 
 // --- Actions ---
 
-export async function loginAction(formData: FormData): Promise<ActionResult<{ user: SanitizedUser; emailVerificationRequired: boolean }>> {
+export async function loginAction(formData: FormData): Promise<ActionResult<{ user: SanitizedUser; emailVerificationRequired: boolean }, LoginError>> {
   const raw = Object.fromEntries(formData);
   const parsed = loginSchema.safeParse(raw);
   if (!parsed.success) {
@@ -137,7 +146,7 @@ export async function loginAction(formData: FormData): Promise<ActionResult<{ us
   return { success: true, data: { user: result.user, emailVerificationRequired: result.emailVerificationRequired } };
 }
 
-export async function registerAction(formData: FormData): Promise<ActionResult<{ user: SanitizedUser }>> {
+export async function registerAction(formData: FormData): Promise<ActionResult<{ user: SanitizedUser }, RegistrationError>> {
   const raw = Object.fromEntries(formData);
   // FormData values are strings — convert boolean fields before Zod parsing
   const input = {
@@ -206,7 +215,7 @@ export async function registerAction(formData: FormData): Promise<ActionResult<{
 }
 
 /** For pilot accounts created before signup asked for this confirmation. */
-export async function confirmFictionalOnlyAction(formData: FormData): Promise<ActionResult> {
+export async function confirmFictionalOnlyAction(formData: FormData): Promise<ActionResult<void, ConfirmationError>> {
   const auth = await requireSession();
   if (!auth.success) return auth;
   const session = auth.data;
@@ -228,7 +237,7 @@ export async function confirmFictionalOnlyAction(formData: FormData): Promise<Ac
   return { success: true };
 }
 
-export async function requestPasswordResetAction(formData: FormData): Promise<ActionResult> {
+export async function requestPasswordResetAction(formData: FormData): Promise<ActionResult<void, AuthFormError>> {
   const raw = Object.fromEntries(formData);
   const parsed = requestPasswordResetSchema.safeParse(raw);
   if (!parsed.success) {
@@ -271,7 +280,7 @@ export async function requestPasswordResetAction(formData: FormData): Promise<Ac
   return { success: true };
 }
 
-export async function resetPasswordAction(formData: FormData): Promise<ActionResult> {
+export async function resetPasswordAction(formData: FormData): Promise<ActionResult<void, ResetPasswordError>> {
   const raw = Object.fromEntries(formData);
   const parsed = fullResetPasswordSchema.safeParse(raw);
   if (!parsed.success) {
@@ -312,7 +321,7 @@ export async function resetPasswordAction(formData: FormData): Promise<ActionRes
   return { success: true };
 }
 
-export async function verifyEmailAction(formData: FormData): Promise<ActionResult<{ alreadyVerified?: boolean }>> {
+export async function verifyEmailAction(formData: FormData): Promise<ActionResult<{ alreadyVerified?: boolean }, VerifyEmailError>> {
   const raw = Object.fromEntries(formData);
   const parsed = verifyEmailSchema.safeParse(raw);
   if (!parsed.success) {
@@ -364,7 +373,7 @@ export async function verifyEmailAction(formData: FormData): Promise<ActionResul
   return { success: true, data: {} };
 }
 
-export async function resendVerificationAction(formData: FormData): Promise<ActionResult> {
+export async function resendVerificationAction(formData: FormData): Promise<ActionResult<void, AuthFormError>> {
   const raw = Object.fromEntries(formData);
   const parsed = resendVerificationSchema.safeParse(raw);
   if (!parsed.success) {
@@ -407,7 +416,7 @@ export async function resendVerificationAction(formData: FormData): Promise<Acti
   return { success: true };
 }
 
-export async function validateResetTokenAction(token: string): Promise<ActionResult<{ valid: boolean }>> {
+export async function validateResetTokenAction(token: string): Promise<ActionResult<{ valid: boolean }, RateLimitErrorCode>> {
   const parsed = validateResetTokenSchema.safeParse({ token });
   if (!parsed.success) {
     return { success: true, data: { valid: false } };
@@ -425,7 +434,7 @@ export async function validateResetTokenAction(token: string): Promise<ActionRes
   return { success: true, data: { valid } };
 }
 
-export async function validateInviteCodeAction(formData: FormData): Promise<ActionResult<{ valid: boolean; type?: string }>> {
+export async function validateInviteCodeAction(formData: FormData): Promise<ActionResult<{ valid: boolean; type?: string }, AuthFormError>> {
   const raw = Object.fromEntries(formData);
   const parsed = validateInviteCodeSchema.safeParse(raw);
   if (!parsed.success) {

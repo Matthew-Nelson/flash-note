@@ -7,7 +7,7 @@ import { logger } from '@/server/lib/logger';
 import { getBillingService, SubscriptionExistsError } from '@/server/services/billing';
 import { checkoutRateLimit, portalRateLimit } from '@/server/lib/rate-limit';
 import { config } from '@/server/db/config';
-import type { ActionResult } from '@/lib/types/actions';
+import type { ActionResult, BillingError, CheckoutError } from '@/lib/types/actions';
 
 // Fail-closed price ID validation — computed at module load.
 // If no price IDs are configured, ALL checkout attempts are rejected.
@@ -37,7 +37,7 @@ const checkoutSchema = z.object({
  */
 export async function createCheckoutAction(
   formData: FormData
-): Promise<ActionResult<{ checkoutUrl: string }>> {
+): Promise<ActionResult<{ checkoutUrl: string }, CheckoutError>> {
   if (config.PILOT_MODE) return { success: false, error: 'billing_disabled' };
   const auth = await requireSession();
   if (!auth.success) return auth;
@@ -73,7 +73,7 @@ export async function createCheckoutAction(
  * Create a Stripe customer portal session.
  * Returns the portal URL for client-side redirect.
  */
-export async function createPortalAction(): Promise<ActionResult<{ portalUrl: string }>> {
+export async function createPortalAction(): Promise<ActionResult<{ portalUrl: string }, BillingError>> {
   if (config.PILOT_MODE) return { success: false, error: 'billing_disabled' };
   const auth = await requireSession();
   if (!auth.success) return auth;

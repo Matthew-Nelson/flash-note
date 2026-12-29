@@ -20,7 +20,7 @@ Reference documentation for the Stripe payment integration — architecture, das
 - Raw body parsing for webhook signature verification (`POST` in `web/src/app/api/webhooks/stripe/route.ts`)
 - Price validation (`checkoutSchema` in `web/src/actions/billing.ts` validates against `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_ANNUAL`)
 - Structured logging for webhook processing failures
-- Subscription gate for note generation: `checkSubscriptionAccess` (`web/src/server/services/subscription.ts`), called from `generateNoteAction` in `web/src/actions/notes.ts`. Allows an active subscription or an unexpired trial, falls back to the organization's subscription, and otherwise denies with `trial_expired`, `subscription_required`, or `clinic_subscription_expired`
+- Subscription gate for note generation: `checkSubscriptionAccess` (`web/src/server/services/subscription.ts`), called from `generateDraft` in `web/src/server/services/note-generation/generate-draft.ts`. Allows an active subscription or an unexpired trial, falls back to the organization's subscription, and otherwise denies with `trial_expired`, `subscription_required`, or `clinic_subscription_expired`
 - One subscription at a time: `createCheckoutSession` refuses a user who has a subscription that has not ended. A canceled customer can subscribe again and keeps the same Stripe customer. If the stored status is not `canceled`, it asks Stripe before refusing, so a missed event cannot block someone for good. If Stripe does not know the stored subscription, checkout fails and `stored_subscription_missing` is logged as an error
 
 ### What each webhook does

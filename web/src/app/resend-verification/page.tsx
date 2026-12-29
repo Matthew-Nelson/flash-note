@@ -44,6 +44,7 @@ export default function ResendVerificationPage() {
             setErrors(['Email verification is temporarily unavailable. Please try again in a few minutes.']);
             break;
           default:
+            result.error satisfies 'validation_error';
             // Anti-enumeration: show success even on unexpected errors
             setStatus('success');
         }
