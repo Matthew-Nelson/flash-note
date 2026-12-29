@@ -543,6 +543,7 @@ function NoteDraftForm({
                   min="0001-01-01"
                   max={hydrated ? today : undefined}
                   value={hydrated ? visitDate : ''}
+                  data-empty={!hydrated || !visitDate}
                   onChange={event => setVisitDate(event.target.value)}
                   disabled={!hydrated || isPending}
                   aria-invalid={!validVisitDate}
