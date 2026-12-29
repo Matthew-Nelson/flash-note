@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { E2E_BASE_URL, E2E_DATABASE_URL, E2E_PORT } from './tests/e2e/setup/env';
+import { E2E_BASE_URL, E2E_BUILT, E2E_DATABASE_URL, E2E_PORT } from './tests/e2e/setup/env';
 
 const OUTAGE_SPEC = /outage\.spec\.ts/;
 
@@ -13,7 +13,9 @@ const CHROME = {
  * Playwright configuration for FlashNote web E2E tests.
  *
  * `pnpm test:e2e` recreates the flashnote_e2e database, then starts its own
- * `next dev` on port 3100 against it. The same path runs locally and in CI.
+ * server on port 3100 against it: `next dev`, or with E2E_BUILT=1, as in CI,
+ * `next start` on an existing build. That is faster for the whole suite, because
+ * `next dev` slows down as workers are added.
  */
 export default defineConfig({
   testDir: './tests/e2e',
@@ -25,7 +27,7 @@ export default defineConfig({
 
   retries: process.env.CI ? 2 : 0,
 
-  workers: process.env.CI ? 2 : undefined,
+  workers: process.env.CI ? 4 : undefined,
 
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'html',
 
@@ -77,7 +79,7 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: 'pnpm exec tsx tests/e2e/setup/prepare-db.ts && pnpm exec next dev --port ' + E2E_PORT,
+    command: `pnpm exec tsx tests/e2e/setup/prepare-db.ts && pnpm exec next ${E2E_BUILT ? 'start' : 'dev'} --port ${E2E_PORT}`,
     url: E2E_BASE_URL,
     // Always start fresh: a reused server would keep the previous run's data
     // and might be a developer's server pointed at the dev database.
@@ -89,11 +91,13 @@ export default defineConfig({
       // Next skips .env.local when NODE_ENV=test, so keys kept there never reach
       // the e2e server. It still loads .env, .env.test and .env.test.local, so
       // those must hold no real Stripe, Upstash, Resend or Gemini keys.
+      // A built app needs it too: production mode refuses mock AI, and its Secure
+      // cookie would not reach WebKit over HTTP.
       NODE_ENV: 'test',
       TZ: 'UTC',
       // A separate build dir: Next allows one `next dev` per dir, and this lets
       // the suite run while a developer's own dev server is up.
-      NEXT_DIST_DIR: '.next-e2e',
+      NEXT_DIST_DIR: E2E_BUILT ? '.next' : '.next-e2e',
       DISABLE_DEV_INDICATORS: 'true',
       DATABASE_URL: E2E_DATABASE_URL,
       E2E_DATABASE_URL,

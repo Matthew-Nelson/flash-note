@@ -124,21 +124,28 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium webkit
         working-directory: ./web
 
-      # Playwright's webServer recreates flashnote_e2e, runs migrations, and
-      # starts `next dev` with mock AI and no third-party keys (playwright.config.ts).
+      # Both steps below run this build, because of E2E_BUILT.
+      - name: Build
+        run: pnpm build
+        working-directory: ./web
+
+      # Playwright's webServer recreates flashnote_e2e, runs migrations, and starts
+      # the app with mock AI and no third-party keys (playwright.config.ts).
       - name: Run E2E tests
         run: pnpm test:e2e
         working-directory: ./web
         env:
+          E2E_BUILT: '1'
           E2E_DATABASE_URL: postgres://test:test@localhost:5432/flashnote_e2e
 
-      # `next build` and `next start` with production settings and dummy keys;
-      # outside services are local stand-ins (playwright.smoke.config.ts). After
-      # the suite above, which empties the report folders both of them use.
+      # `next start` with production settings and dummy keys; outside services are
+      # local stand-ins (playwright.smoke.config.ts). After the suite above, which
+      # empties the report folders both of them use.
       - name: Smoke test the production build
         run: pnpm test:smoke
         working-directory: ./web
         env:
+          E2E_BUILT: '1'
           E2E_DATABASE_URL: postgres://test:test@localhost:5432/flashnote_e2e
 
       - name: Upload Playwright report

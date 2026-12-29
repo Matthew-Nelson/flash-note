@@ -11,4 +11,8 @@ export const E2E_DATABASE_URL =
 // (which points at the dev database).
 export const E2E_PORT = Number(process.env.E2E_PORT ?? 3100);
 
+// Run against the app `pnpm build` left in .next, instead of `next dev` (e2e) or
+// a new build (smoke). It does not check that the build is up to date.
+export const E2E_BUILT = process.env.E2E_BUILT === '1';
+
 export const E2E_BASE_URL = `http://localhost:${E2E_PORT}`;
