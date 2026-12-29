@@ -1,6 +1,6 @@
 # FlashNote Testing Strategy
 
-Describes testing in the repository as it exists now. The app is a single Next.js application in `web/`. All commands below run from `web/`.
+Describes testing in the repository as it exists now. The app is a single Next.js application in `web/`. Run commands from `web/` unless a different directory is specified.
 
 For security-test requirements, see [Rule 6 in CLAUDE.md](../../CLAUDE.md). This document does not restate them in full.
 
@@ -9,7 +9,7 @@ For security-test requirements, see [Rule 6 in CLAUDE.md](../../CLAUDE.md). This
 | Layer | Location | Tooling | Runs via |
 |-------|----------|---------|----------|
 | Unit and component | Colocated `*.test.ts` / `*.test.tsx` under `web/src/` | Vitest, React Testing Library, jsdom | `pnpm test` |
-| Integration | `web/src/test/integration/` | Vitest | `pnpm test` (same include glob) |
+| Integration | `web/src/test/integration/` | Vitest | `pnpm test:db` for the full suite. Without `DATABASE_URL_TEST`, `pnpm test` skips database-backed cases. |
 | End-to-end | `web/tests/e2e/` | Playwright (Chromium, and the main journeys in WebKit) | `pnpm test:e2e` |
 | Production smoke | `web/tests/smoke/` | Playwright (Chromium only) | `pnpm test:smoke` |
 
@@ -27,7 +27,7 @@ Vitest picks up `src/**/*.test.{ts,tsx}` (`web/vitest.config.ts`). `tests/e2e/**
 
 ### Unit and component tests
 
-- Tests live next to the code they cover. There are 161 `*.test.ts(x)` files under `web/src/` (`find src -name '*.test.ts*'`), 11 of them in `src/test/integration/`.
+- Run a single file with `pnpm test src/actions/notes.test.ts`. Vitest uses Node for `src/server/` tests and jsdom for the remaining tests. See `web/vitest.config.ts`.
 - Global setup is `web/src/test/setup.ts`. It loads jest-dom matchers, mocks `server-only` and `next/navigation`, installs a spy-able `sessionStorage`, and runs RTL `cleanup()` after each test (required for React 19).
 - Shared helpers in `web/src/test/`: `dal-helpers.ts` (mock `db.query` / pool client, row builders), `form-data.ts` (`toFormData`), `factories/` (session, patient, clinical note, template, version, style preference), `db-harness.ts` (real-Postgres harness, see below).
 - DAL unit tests use the mocked query helpers in `dal-helpers.ts`.
@@ -42,7 +42,7 @@ For mocks referenced inside `vi.mock` factories, use `vi.hoisted(() => vi.fn())`
 
 ## Integration Tests (`web/src/test/integration/`)
 
-| File | Needs a database | Behavior |
+| Example file | Needs a database | Behavior |
 |------|------------------|----------|
 | `auth-lifecycle.test.ts` | No | Real auth, lockout and token services and DAL against a mocked DB driver. Email and audit are mocked. `BCRYPT_ROUNDS` is mocked to 1 for speed. |
 | `account-lockout.test.ts` | Yes | Real login, lockout and audit code: progressive steps, guesses during a lock, the 24-hour cap, expiry and parallel guesses. |
