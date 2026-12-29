@@ -50,6 +50,8 @@ pnpm dev
 
 ### Commands
 
+From the repository root, `pnpm check` runs web lint, type checking, and unit tests with coverage, then type-checks and tests the pilot edge Worker. Run `pnpm check:edge` for the Worker alone.
+
 ```bash
 cd web
 pnpm dev          # Start dev server
