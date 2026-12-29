@@ -7,12 +7,16 @@ import { VOICE_BANDS } from '@/lib/audio/recorder';
 
 const COLUMN_GAP = 8;
 const ROW_GAP = 9;
-/** How much later each column hears the voice than the one nearer the middle. */
-const COLUMN_DELAY = 0.0144;
+/** How much later each column hears the voice than the one nearer the middle. Slow enough to see it travel. */
+const COLUMN_DELAY = 0.035;
 const SAMPLE_SECONDS = 0.045;
 const SAMPLE_COUNT = 40;
 /** Long enough for the bar to fold away before the drawing stops. */
 const LINGER_SECONDS = 0.6;
+
+/** Columns a second for the ripple that greets the clinician, after the bar has mostly opened. */
+const GREETING_SPEED = 26;
+const GREETING_DELAY = 0.15;
 
 /** Loudness to color: deep green, green, mint, lime, near white. */
 const COLORS = [[28, 74, 62], [36, 112, 89], [79, 184, 148], [190, 226, 150], [240, 250, 220]] as const;
@@ -39,6 +43,8 @@ function shade(loudness: number): string {
 class Voice {
   level = 0;
   finishing = 0;
+  /** Seconds that the microphone has been on. */
+  recorded = 0;
   time = 0;
   readonly bands = new Float32Array(VOICE_BANDS);
   private heard = new Float32Array(VOICE_BANDS);
@@ -51,6 +57,7 @@ class Voice {
     const heard = phase === 'recording' && !muted ? dictation.listen(this.heard) : 0;
     if (heard === 0) this.heard.fill(0);
     this.time += seconds;
+    if (phase === 'recording' && !muted) this.recorded += seconds;
     // Up with the syllable, down slowly after it
     this.level = ease(this.level, heard, seconds, heard > this.level ? 0.045 : 0.22);
     this.bands.forEach((band, index) => {
@@ -83,16 +90,23 @@ function draw(c: CanvasRenderingContext2D, width: number, height: number, voice:
     const arriving = still ? voice.level : voice.levelBefore(distance * COLUMN_DELAY);
     const swell = clamp(arriving * 1.1 * (1 - edge * 0.5) * (0.55 + 0.75 * between(voice.bands, edge * 0.85)));
     for (let row = -1; row <= 1; row++) {
-      const wave = still ? 0.4 : Math.pow(0.5 + 0.5 * Math.sin(voice.time * 5 - (column + reach) * 0.28 - row * 0.5), 4) * 0.8;
+      const cycle = voice.time * 5 - (column + reach) * 0.28 - row * 0.5;
+      const wave = still ? 0.4 : Math.pow(0.5 + 0.5 * Math.sin(cycle), 4) * 0.8;
+      // Half a turn while the wave passes. A frame looks the same upside down, so it can start over unseen.
+      const passed = clamp((cycle / Math.PI + 100) % 2);
+      const flip = Math.PI * passed * passed * (3 - 2 * passed);
       // The outer rows join in only once the voice is louder
       const speech = clamp((row === 0 ? swell * 1.05 : (swell - 0.2) * 1.15)
         * (0.82 + 0.3 * between(voice.bands, edge * 0.8 + (row + 1) * 0.09)));
-      const loudness = mix(speech, wave, voice.finishing);
+      // One ripple from the microphone button across to the far side, as the recording starts
+      const fromButton = (voice.recorded - GREETING_DELAY) * GREETING_SPEED - (reach - column) - Math.abs(row);
+      const greeting = still ? 0 : 0.75 * clamp(1 - (fromButton / 4) ** 2) ** 2;
+      const loudness = mix(Math.max(speech, greeting), wave, voice.finishing);
       const size = still ? 2.4 : 1.7 + loudness * 2.5;
 
       c.save();
       c.translate(width / 2 + column * COLUMN_GAP, height / 2 + row * ROW_GAP);
-      if (!still) c.rotate((column < 0 ? -1 : 1) * loudness * 0.75);
+      if (!still) c.rotate(mix((column < 0 ? -1 : 1) * loudness * 0.75, flip, voice.finishing));
       c.beginPath();
       c.roundRect(-1.5, -size, 3, size * 2, 1.5);
       if (loudness > 0.02) {

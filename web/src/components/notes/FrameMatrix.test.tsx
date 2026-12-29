@@ -51,7 +51,7 @@ describe('FrameMatrix', () => {
 
   it('swells out from the middle with the voice, then settles', () => {
     render(<FrameMatrix dictation={dictation} />);
-    const quiet = play(500);
+    const quiet = play(2_000);
     expect(quiet).toMatchObject({ frames: 75, lit: 0, turn: 0 });
 
     loudness = 0.8;
@@ -64,6 +64,16 @@ describe('FrameMatrix', () => {
     expect(play(3_000)).toMatchObject({ lit: 0 });
   });
 
+  it('greets with one ripple from the button on the right', () => {
+    render(<FrameMatrix dictation={dictation} />);
+    const early = play(200).columnTurns;
+    expect(early.at(-1)).toBeGreaterThan(0.1);
+    expect(early[0]).toBeLessThan(0.01);
+    const late = play(850).columnTurns;
+    expect(late.at(-1)).toBeLessThan(0.01);
+    expect(late[0]).toBeGreaterThan(0.1);
+  });
+
   it('shows nothing heard while the device has muted the microphone', () => {
     loudness = 0.8;
     state = { ...state, muted: true };
@@ -74,7 +84,10 @@ describe('FrameMatrix', () => {
   it('keeps moving while the text is on its way', () => {
     state = { ...state, phase: 'finishing' };
     render(<FrameMatrix dictation={dictation} />);
-    expect(play(1_000).lit).toBeGreaterThan(0);
+    const waiting = play(1_000);
+    expect(waiting.lit).toBeGreaterThan(0);
+    // Speech never turns a frame past 0.75
+    expect(waiting.turn).toBeGreaterThan(1.5);
   });
 
   it('draws only while there is a dictation, and until the bar has folded away', () => {
