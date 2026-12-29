@@ -11,7 +11,7 @@ import type { LegalAcceptanceRow } from '@/lib/types/database';
  * documents (baa, terms_of_service, privacy_policy). Inserts one row per document.
  * Must be called within a transaction using the provided client.
  */
-// H-12 fix: Check rows.length before accessing result.rows[0]
+// Check rows.length before accessing result.rows[0]
 export async function recordLegalAcceptances(
   client: pg.PoolClient,
   userId: string,

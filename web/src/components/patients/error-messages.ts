@@ -6,10 +6,6 @@ import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
  * CLAUDE.md Rule 2: never display server `err.message`. Always map by code.
  * Unknown codes fall back to the generic `internal_error` copy so the UI
  * never leaks server internals.
- *
- * Keep this table in sync with 04-UI-SPEC.md §Error states when adding new
- * codes — the executor/verifier compares these strings against the UI-SPEC
- * copy matrix.
  */
 export const PATIENT_ERROR_MESSAGES: Record<string, string> = {
   unauthenticated: 'Please sign in to continue.',

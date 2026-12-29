@@ -18,15 +18,14 @@ const UPDATE_SECTION_STYLE_FORM_FIELDS = [
 ] as const;
 
 /**
- * updateSectionStyleAction (Plan 04-03 Task 3 / PROMPT-03 per-user style
- * preferences overlay).
+ * updateSectionStyleAction (per-user style preferences overlay).
  *
  * Writes an overlay row to user_style_preferences that shadows the builtin
  * SOAP template defaults for the current user. The overlay applies to the
  * NEXT generation via findTemplateWithUserStyle.
  *
  * Fire-and-forget audit — USER_PREFERENCES_UPDATED with metadata `{ sectionId,
- * fields }` (field names only, never values — Rule 7 + M-2).
+ * fields }` (field names only, never values — Rule 7).
  */
 export async function updateSectionStyleAction(
   formData: FormData,
@@ -59,7 +58,7 @@ export async function updateSectionStyleAction(
       },
     );
 
-    // Audit field names only — never values (Rule 7, PHI protection, M-2).
+    // Audit field names only — never values (Rule 7, PHI protection).
     const fields: string[] = [];
     if (parsed.data.verbosity !== undefined) fields.push('verbosity');
     if (parsed.data.styling !== undefined) fields.push('styling');
@@ -75,7 +74,7 @@ export async function updateSectionStyleAction(
 
     return { success: true, data: { preference } };
   } catch (err) {
-    // M-2: no PHI in logs (metadata contains only sectionId).
+    // No PHI in logs (metadata contains only sectionId).
     logger.error(
       {
         err: err instanceof Error ? err : new Error(String(err)),

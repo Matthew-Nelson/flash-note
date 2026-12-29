@@ -57,7 +57,7 @@ vi.mock('@/server/dal/organizations', () => ({
   getOrgSubscription: mockGetOrgSubscription,
 }));
 
-// Plan 04-03 Task 3: generateNoteAction now imports from the DAL barrel
+// generateNoteAction now imports from the DAL barrel
 // (findTemplateWithUserStyle, isTemplateUsableByUser,
 // findPatientById). We mock the barrel so the test doesn't transitively
 // load @/server/db (which calls process.exit on missing DATABASE_URL).
@@ -224,7 +224,7 @@ describe('note generation access control (real checkSubscriptionAccess)', () => 
     expect(result).toEqual({ success: false, error: 'trial_expired' });
     // LLM must NOT be called (gated by subscription check)
     expect(mockGenerateNote).not.toHaveBeenCalled();
-    // HIPAA: ACCESS_DENIED audit must fire (Fix 5 verification)
+    // HIPAA: ACCESS_DENIED audit must fire
     expect(mockAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'ACCESS_DENIED',

@@ -22,7 +22,7 @@ interface ConfirmDialogProps {
 /**
  * Shared destructive-action confirmation modal.
  *
- * UI-SPEC Destructive confirmations:
+ * Destructive confirmations:
  *  - role="dialog", aria-modal="true", aria-labelledby on heading
  *  - Initial focus MUST go to Cancel button (safer default), NOT the destructive CTA
  *  - Tab cycles within modal (focus trap)
@@ -30,8 +30,6 @@ interface ConfirmDialogProps {
  *  - Backdrop click closes (equivalent to Cancel); both are ignored while loading
  *  - Body scroll locked while open
  *  - Unconditional aria-live region (Rule 13) announces loading + errors + success
- *
- * Plan 04-02 first use = archive patient. Plan 04-03 reuses for archive note.
  */
 export function ConfirmDialog({
   open,
@@ -66,7 +64,7 @@ export function ConfirmDialog({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // Initial focus lands on Cancel (safer default per UI-SPEC).
+    // Initial focus lands on Cancel (safer default).
     cancelButtonRef.current?.focus();
 
     const handleKey = (e: KeyboardEvent): void => {

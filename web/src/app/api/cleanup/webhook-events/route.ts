@@ -9,7 +9,7 @@ import { logger } from '@/server/lib/logger';
  * Webhook event cleanup Route Handler.
  * Called by Cloud Scheduler to periodically clean up old webhook event records.
  *
- * Auth: Bearer token (CLEANUP_SECRET) — Phase 1.7 will upgrade to OIDC tokens.
+ * Auth: Bearer token (CLEANUP_SECRET).
  *
  * Returns: { deleted: number } on success.
  */

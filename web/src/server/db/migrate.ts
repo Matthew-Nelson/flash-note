@@ -8,10 +8,9 @@
  * Usage:
  *   pnpm db:migrate
  *
- * Fixes vs backend:
- *   M-19: Uses dedicated PoolClient with BEGIN/COMMIT/ROLLBACK per migration
- *         (backend used pool-level db.query('BEGIN') — no transaction isolation)
- *   M-20: Acquires pg_advisory_lock(1) to prevent concurrent deployment races
+ * Each migration's BEGIN/COMMIT/ROLLBACK runs on one PoolClient, because
+ * separate pool.query() calls are not guaranteed to share a transaction.
+ * pg_advisory_lock(1) prevents concurrent deployments from racing.
  *
  * Note: This script creates its own database connection to avoid
  * importing config.ts, which would require ALL env vars to be set.
@@ -58,7 +57,7 @@ async function migrate() {
 
   const client = await pool.connect();
   try {
-    // M-20: Acquire advisory lock to prevent concurrent migration runs
+    // Acquire advisory lock to prevent concurrent migration runs
     await client.query('SELECT pg_advisory_lock(1)');
 
     // Create migrations tracking table if it doesn't exist
@@ -89,7 +88,7 @@ async function migrate() {
       console.log(`  Applying ${file}...`);
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf-8');
 
-      // M-19: Use dedicated client with proper transaction isolation
+      // BEGIN and COMMIT must run on the same connection
       await client.query('BEGIN');
       try {
         await client.query(sql);

@@ -1,5 +1,5 @@
 /**
- * /dashboard/notes loading skeleton (Plan 04-03 / 04-UI-SPEC §Loading state).
+ * /dashboard/notes loading skeleton.
  *
  * Header row + 5 ghost rows with shimmer animation. Route-level fallback:
  * it renders while the route itself suspends (a fresh navigation to

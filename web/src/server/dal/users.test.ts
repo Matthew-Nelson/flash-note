@@ -169,7 +169,6 @@ describe('User Queries', () => {
       );
     });
 
-    // H-12 fix
     it('should throw when INSERT RETURNING returns no rows', async () => {
       mockClientQuery.mockResolvedValueOnce({ rows: [] });
 

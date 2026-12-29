@@ -11,7 +11,7 @@ vi.mock('@/server/lib/get-session', () => ({
   getSession: (): Promise<SessionData | null> => mockGetSession(),
 }));
 
-// Plan 04-03: DAL call for listing
+// DAL call for listing
 const mockFindClinicalNotesByScope = vi.fn<
   (
     scope: unknown,
@@ -214,7 +214,7 @@ describe('NotesTable', () => {
     ).toBeInTheDocument();
   });
 
-  // Regression (PR #118 review B3): a filter that matches nothing is not an
+  // Regression (PR #118): a filter that matches nothing is not an
   // empty history — "Generate your first note" would mislead.
   it.each([
     ['noteType', { noteType: 'initial_eval' as const }],

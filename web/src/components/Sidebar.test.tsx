@@ -206,7 +206,7 @@ describe('Sidebar', () => {
     expect(newNoteLinks[0].className).toContain('min-h-[44px]');
   });
 
-  // Mobile drawer auto-close regression (UAT issue #5) — clicking a nav link
+  // Mobile drawer auto-close regression — clicking a nav link
   // inside the mobile drawer fires onNavigate so the drawer dismisses as the
   // route changes. Desktop nav links do NOT close (desktop has no drawer).
   describe('mobile drawer auto-close', () => {

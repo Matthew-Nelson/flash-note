@@ -1,7 +1,7 @@
 import 'server-only';
 
 /**
- * Prompt Sanitization Utilities (MEDIUM-005)
+ * Prompt Sanitization Utilities
  *
  * Defense-in-depth against prompt injection attacks:
  * 1. XML delimiter wrapping - isolates user content from system instructions
@@ -64,21 +64,21 @@ const SUSPICIOUS_PATTERNS: RegExp[] = [
   /end\s+of\s+(user\s+)?input/i,
   /---+\s*end\s*(of\s*)?(user|patient|input)/i,
 
-  // Attempts to break XML delimiter boundaries (H-16)
+  // Attempts to break XML delimiter boundaries
   /<\s*\/?\s*clinician_notes[^>]*>/i,
   /<\s*\/?\s*patient_context[^>]*>/i,
 
-  // Unclosed delimiter tags (no closing '>') — BUG-11
+  // Unclosed delimiter tags (no closing '>')
   /<\s*\/?\s*clinician_notes[^>\n]*$/im,
   /<\s*\/?\s*patient_context[^>\n]*$/im,
 ];
 
 /**
- * Strips XML delimiter tag strings from user content to prevent boundary breakout (H-16).
+ * Strips XML delimiter tag strings from user content to prevent boundary breakout.
  *
  * Removes any opening or closing tags that match our delimiter tag names,
  * including tags with attributes (e.g., `<clinician_notes x="">`).
- * Also strips unclosed tags (no closing `>`) at end of line/string (BUG-11).
+ * Also strips unclosed tags (no closing `>`) at end of line/string.
  * Medical notation like `<90°` is preserved since it doesn't match tag names.
  *
  * Repeats until no further change: a single pass can reassemble a tag from
@@ -92,7 +92,7 @@ export function escapeDelimiterTags(content: string): string {
     previous = sanitized;
     for (const tagName of DELIMITER_TAG_NAMES) {
       sanitized = sanitized.replace(new RegExp(`<\\s*/?\\s*${tagName}[^>]*>`, 'gi'), '');
-      // Also strip unclosed tags (no closing '>') at end of line/string (BUG-11)
+      // Also strip unclosed tags (no closing '>') at end of line/string
       sanitized = sanitized.replace(new RegExp(`<\\s*/?\\s*${tagName}[^>\\n]*$`, 'gim'), '');
     }
   } while (sanitized !== previous);
@@ -108,7 +108,7 @@ export function escapeDelimiterTags(content: string): string {
  * literal data only.
  *
  * Content is sanitized for delimiter tags before wrapping to prevent
- * boundary breakout attacks (H-16).
+ * boundary breakout attacks.
  */
 export function wrapWithDelimiters(content: string, type: ContentType): string {
   const sanitized = escapeDelimiterTags(content);

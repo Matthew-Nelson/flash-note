@@ -216,7 +216,7 @@ describe('auth service integration', () => {
       expect(mockDbQuery).toHaveBeenCalledTimes(2);
     });
 
-    it('returns invalid_credentials for locked account with correct password + fires LOGIN_FAILED audit (Fix 6)', async () => {
+    it('returns invalid_credentials for locked account with correct password + fires LOGIN_FAILED audit', async () => {
       const testPassword = 'CorrectPass1!';
       const realHash = await bcrypt.hash(testPassword, 1);
 

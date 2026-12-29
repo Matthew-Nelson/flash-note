@@ -168,7 +168,7 @@ describe('generateNoteSchema', () => {
     expect(issues(result)).toMatchObject([{ path: 'duration', code: 'too_small' }]);
   });
 
-  // --- Phase 4 extensions (templateId, patientId) ---
+  // --- templateId, patientId ---
 
   it('accepts optional templateId UUID', () => {
     const result = generateNoteSchema.safeParse({
@@ -201,7 +201,7 @@ describe('generateNoteSchema', () => {
 });
 
 // ============================================================================
-// Phase 4 — noteIdSchema
+// noteIdSchema
 // ============================================================================
 
 describe('noteIdSchema', () => {
@@ -219,7 +219,7 @@ describe('noteIdSchema', () => {
 });
 
 // ============================================================================
-// Phase 4 — saveNoteSchema
+// saveNoteSchema
 // ============================================================================
 
 describe('saveNoteSchema', () => {
@@ -335,7 +335,7 @@ describe('saveNoteSchema', () => {
 });
 
 // ============================================================================
-// Phase 4 — updateNoteSectionsSchema
+// updateNoteSectionsSchema
 // ============================================================================
 
 describe('updateNoteSectionsSchema', () => {
@@ -396,7 +396,7 @@ describe('updateNoteSectionsSchema', () => {
 });
 
 // ============================================================================
-// Phase 4 — updateSectionStyleSchema
+// updateSectionStyleSchema
 // ============================================================================
 
 describe('updateSectionStyleSchema', () => {

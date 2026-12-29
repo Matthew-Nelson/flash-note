@@ -47,7 +47,7 @@ describe('PatientNotesTable', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders a table row per note (Plan 04-03)', () => {
+  it('renders a table row per note', () => {
     const patient = createMockPatient();
     render(
       <PatientNotesTable

@@ -102,7 +102,7 @@ export interface CreateClinicalNoteInput {
 
 /**
  * Insert a clinical_notes row. Always called inside the save-note transaction
- * (see Research §5.5) — callers must provide a PoolClient.
+ * — callers must provide a PoolClient.
  *
  * clock_timestamp(), not the NOW() column default: NOW() is fixed for the whole
  * transaction, so two notes created in one would tie in every newest-first list.
@@ -326,7 +326,7 @@ export async function findClinicalNotesByScope(
  *
  * Returns null when the UPDATE affected 0 rows — ambiguous between "note not
  * found / out of scope / archived" and "optimistic lock failed". Caller maps
- * both to the `conflict` error code (Research §3.3, §5.5 minor refinement).
+ * both to the `conflict` error code.
  *
  * Must be called inside the update-note transaction so the subsequent
  * note_versions INSERTs see the same snapshot.

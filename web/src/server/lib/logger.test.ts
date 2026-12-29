@@ -190,7 +190,7 @@ describe('logger PHI redaction', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Phase 4 (04-01) PHI redaction paths — patients + clinical_notes fields
+  // PHI redaction paths — patients + clinical_notes fields
   // ---------------------------------------------------------------------------
 
   it('redacts firstName field', () => {
@@ -285,28 +285,25 @@ describe('logger PHI redaction', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Regression guard: Phase 2 paths MUST still redact after Phase 4 append
+  // Regression guard: earlier paths MUST still redact after new ones are appended
   // ---------------------------------------------------------------------------
 
-  it('REGRESSION GUARD: Phase 2 password path still redacts', () => {
-    // Explicit regression guard per plan M-4: any executor who accidentally
-    // REPLACES the redaction paths array (instead of APPENDING) will fail this.
-    // (Note: 'password' is not currently a PHI path — this guard tests the
-    // stable behavior for 'patientName' which is the Phase 2 canonical.)
+  it('REGRESSION GUARD: patientName path still redacts', () => {
+    // Fails if an edit replaces the redaction paths instead of adding to them.
     const { logger, chunks } = createTestLogger();
     logger.info({ patientName: 'Jane Doe' }, 'regression');
     const output = JSON.parse(chunks[0]);
     expect(output.patientName).toBe('[PHI_REDACTED]');
   });
 
-  it('REGRESSION GUARD: Phase 2 noteContent path still redacts', () => {
+  it('REGRESSION GUARD: noteContent path still redacts', () => {
     const { logger, chunks } = createTestLogger();
     logger.info({ noteContent: 'SOAP content' }, 'regression');
     const output = JSON.parse(chunks[0]);
     expect(output.noteContent).toBe('[PHI_REDACTED]');
   });
 
-  it('REGRESSION GUARD: Phase 2 req.body path still redacts', () => {
+  it('REGRESSION GUARD: req.body path still redacts', () => {
     const { logger, chunks } = createTestLogger();
     logger.info({ req: { body: 'PHI body' } }, 'regression');
     const output = JSON.parse(chunks[0]);

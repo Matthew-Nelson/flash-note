@@ -24,7 +24,7 @@ import {
 import type { HallucinationIssue, NoteSection, NoteTemplateWithSections, NoteType } from '@/lib/types';
 
 /**
- * Security metadata for audit purposes (MEDIUM-005).
+ * Security metadata for audit purposes.
  * Tracks whether prompt injection patterns were detected in user input.
  */
 export interface PromptSecurityMetadata {
@@ -33,7 +33,7 @@ export interface PromptSecurityMetadata {
 }
 
 /**
- * Result from template-driven note generation (Plan 04-03).
+ * Result from template-driven note generation.
  *
  * The Server Action strips sensitive fields before returning to the client.
  *
@@ -164,7 +164,7 @@ export interface GenerateNoteInput {
 }
 
 /**
- * Generate a clinical note (template-driven — Plan 04-03).
+ * Generate a clinical note (template-driven).
  *
  * Orchestrates prompt assembly (system + user), security detection, the LLM
  * call, and post-generation hallucination detection. Does NOT handle auth,
@@ -204,7 +204,7 @@ export async function generateNote(
       }
     };
   }
-  // SECURITY (MEDIUM-005): Detect suspicious patterns for monitoring
+  // SECURITY: Detect suspicious patterns for monitoring
   // This is detection-only; we do NOT block requests based on this
   const quickNotesDetection = detectSuspiciousPatterns(input.quickNotes);
   const contextDetection = input.patientContext

@@ -1,11 +1,5 @@
 /**
- * PHI lifecycle integration test scaffold.
- *
- * Scenarios are added incrementally:
- *   - Plan 04-02 adds patient create/update/archive end-to-end scenarios
- *     (2 of 4 slots now implemented; the remaining 2 complete in Plan 04-03).
- *   - Plan 04-03 adds note save/update/version/audit-in-transaction scenarios
- *     exercised against a real Postgres DB via db-harness.
+ * PHI lifecycle integration tests.
  *
  * These tests are gated on `DATABASE_URL_TEST` — when unset they skip cleanly
  * (useful locally without a dedicated Postgres). DAL modules are imported
@@ -186,7 +180,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Plan 04-03 scenarios — notes save + update + versioning + M-1 conflict
+  // Notes save + update + versioning + concurrent-edit conflict
   // -------------------------------------------------------------------------
 
   it('save note + createInitialVersions + NOTE_SAVED audit commit atomically', async () => {
@@ -424,7 +418,7 @@ describe.skipIf(!hasTestDb)('phi lifecycle (real-DB integration)', () => {
     expect(contentRow.rows[0].content).toBe('winner-edit');
   });
 
-  it('M-1 UNIQUE (note_id, section_id, version) violation is catchable as pg code 23505', async () => {
+  it('UNIQUE (note_id, section_id, version) violation is catchable as pg code 23505', async () => {
     const seedClient = await pool.connect();
     let note: Awaited<ReturnType<typeof notesDal.createClinicalNote>>;
     try {

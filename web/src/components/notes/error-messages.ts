@@ -6,14 +6,6 @@ import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
  * CLAUDE.md Rule 2: never display server `err.message`. Always map by code.
  * Unknown codes fall back to the generic `internal_error` copy so the UI
  * never leaks server internals.
- *
- * Plan 04-03 adds: conflict, note_not_found, template_unavailable,
- * invalid_section_id, hallucination_detected, style_prefs_save_failed,
- * patient_not_found, archive_failed (note-variant), ai_content_blocked.
- *
- * Keep this table in sync with 04-UI-SPEC.md §Error states when adding new
- * codes — the executor/verifier compares these strings against the UI-SPEC
- * copy matrix.
  */
 export const NOTE_ERROR_MESSAGES: Record<string, string> = {
   unauthenticated: 'Please sign in to continue.',
@@ -29,7 +21,6 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
   rate_limit_exceeded: 'Too many requests. Please wait a moment and try again.',
   service_unavailable: SERVICE_UNAVAILABLE_MESSAGE,
 
-  // Plan 04-03 additions
   note_not_found:
     "This note no longer exists or you don't have access to it.",
   patient_not_found:

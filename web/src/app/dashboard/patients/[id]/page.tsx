@@ -38,7 +38,7 @@ export default async function PatientDetailPage({ params }: Props) {
   }
 
   // PATIENT_VIEWED audit (fire-and-forget read path). The audit service catch
-  // branch logs at error level per M-6 — see web/src/server/services/audit.ts.
+  // branch logs at error level — see web/src/server/services/audit.ts.
   const ctx = await getRequestContext();
   await auditService.log({
     userId: session.userId,
@@ -49,7 +49,7 @@ export default async function PatientDetailPage({ params }: Props) {
     userAgent: ctx.userAgent,
   });
 
-  // Plan 04-03: load this patient's clinical notes (Rule 5 — user-scoped DAL).
+  // Load this patient's clinical notes (Rule 5 — user-scoped DAL).
   const { notes } = await findClinicalNotesByScope(
     { type: 'user', userId: session.userId },
     { patientId: patient.id },

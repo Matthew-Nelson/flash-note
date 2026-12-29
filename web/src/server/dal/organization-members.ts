@@ -16,7 +16,7 @@ export interface ActiveMembership {
   isBillable: boolean;
 }
 
-// L-5 fix: Zod schema to validate role from DB instead of unsafe `as OrgRole` cast
+// Zod schema to validate role from DB instead of unsafe `as OrgRole` cast
 const orgRoleSchema = z.enum(['owner', 'admin', 'member']);
 
 /**
@@ -41,7 +41,7 @@ export async function addMember(
  * Returns null if the user has no active membership.
  * Uses the connection pool — for use outside transactions.
  */
-// L-5 fix: Validate role with Zod instead of `as OrgRole` cast
+// Validate role with Zod instead of `as OrgRole` cast
 export async function findActiveMembership(
   userId: string
 ): Promise<ActiveMembership | null> {
@@ -66,7 +66,7 @@ export async function findActiveMembership(
  * Count billable seats for an organization within a transaction.
  * Caller must lock the org row first via FOR UPDATE to serialize seat allocation.
  */
-// H-12 fix: Defensive check on rows[0] even though COUNT always returns a row
+// Defensive check on rows[0] even though COUNT always returns a row
 export async function countBillableSeats(
   client: pg.PoolClient,
   orgId: string

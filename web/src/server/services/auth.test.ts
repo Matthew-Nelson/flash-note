@@ -223,7 +223,7 @@ describe('auth service', () => {
       expect(result).toEqual({ success: false, error: 'invalid_credentials' });
       // recordFailedAttempt called with real user ID (not null) when user exists
       expect(mockRecordFailedAttempt).toHaveBeenCalledWith('test-user-id', context);
-      // H-4: the audit row identifies the account by ID and never carries the email
+      // The audit row identifies the account by ID and never carries the email
       expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith({
         userId: 'test-user-id', action: 'LOGIN_FAILED', status: 'FAILURE',
         metadata: { emailProvided: true }, ...context,
@@ -298,7 +298,7 @@ describe('auth service', () => {
     it('fires LOGIN_FAILED audit when locked account submits correct password', async () => {
       // User exists with correct password, but account is locked.
       // The normal recordFailedAttempt path is bypassed when password is valid.
-      // Verify the audit trail is still complete (Fix 6 / HIPAA requirement).
+      // Verify the audit trail is still complete (HIPAA requirement).
       const userRow = createMockUserRow();
       mockDbQuery.mockResolvedValueOnce({ rows: [userRow] });
       vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never); // correct password
@@ -1161,7 +1161,7 @@ describe('auth service', () => {
     it('returns null when password_reset token submitted to email verification (type confusion)', async () => {
       // verifyEmail calls validateAndConsumeToken with type='email_verification'.
       // If a password_reset token is submitted, consumeToken returns null due to
-      // the token_type mismatch enforced by SQL WHERE clause (Gap 3 coverage).
+      // the token_type mismatch enforced by SQL WHERE clause.
       // This tests that the type parameter is correctly passed through the service layer.
       const mockClient = setupMockClient();
       mockValidateAndConsumeToken.mockResolvedValueOnce(null); // type mismatch → null

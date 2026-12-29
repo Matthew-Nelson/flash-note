@@ -4,7 +4,7 @@ import type { HallucinationIssue, HallucinationKind } from '@/lib/types';
 import { findUnitNumbers } from '@/lib/utils/unit-numbers';
 
 /**
- * Post-generation hallucination detector (PROMPT-02).
+ * Post-generation hallucination detector.
  *
  * Scans LLM-generated section content for numeric values in four high-risk
  * categories (ROM degrees, MMT grades, billing minutes, goal percentages) and

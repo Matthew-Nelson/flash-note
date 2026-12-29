@@ -7,10 +7,6 @@ import { listPageParamsSchema, listSearchSchema, singleParam } from './list-para
 /**
  * Note Zod schemas — Rule 3 boundary for Server Actions that generate,
  * save, and update clinical notes.
- *
- * Phase 4 extends generateNoteSchema with `templateId` + optional `patientId`
- * (both UUIDs). New schemas: saveNoteSchema, updateNoteSectionsSchema,
- * updateSectionStyleSchema, noteIdSchema.
  */
 
 export const generateNoteSchema = z.object({
@@ -19,9 +15,8 @@ export const generateNoteSchema = z.object({
   duration: z.coerce.number().int().min(1).max(480).optional(),
   patientContext: z.string().overwrite(toStorableText).trim().max(500).optional(),
   quickNotes: z.string().overwrite(toStorableText).trim().min(10, 'Please provide more detail').max(5000),
-  // Phase 4 additions — required for template-driven generation (Plan 04-03).
-  // Made optional in the schema so existing callers don't break; Plan 04-03
-  // will make templateId required once the generation path is cut over.
+  // Optional: generation falls back to the default SOAP template, and a note
+  // does not need a patient.
   templateId: z.guid().optional(),
   patientId: z.guid().nullable().optional(),
 });
@@ -68,7 +63,7 @@ const generatedDraftSchema = z.object({
   patientContext: z.string().max(2000).nullable(),
 });
 
-/** saveNoteSchema — accepted by saveNoteAction (Plan 04-03). */
+/** saveNoteSchema — accepted by saveNoteAction. */
 export const saveNoteSchema = z.object({
   visitDate: z.iso.date()
     .refine(value => !value.startsWith('0000-'))

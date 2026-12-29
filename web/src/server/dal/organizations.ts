@@ -62,7 +62,6 @@ export async function findOrganizationById(id: string): Promise<Organization | n
  * Find an organization by ID with FOR UPDATE lock for seat allocation.
  * Must be called within a transaction (uses PoolClient).
  */
-// H-12 fix: Remove non-null assertion, use rows[0] after length check
 export async function findOrganizationByIdForUpdate(
   client: pg.PoolClient,
   id: string

@@ -86,7 +86,7 @@ export async function login(
     userId: user?.id ?? null,
     action: AuditAction.LOGIN_FAILED,
     status: 'FAILURE',
-    metadata: { emailProvided: true, ...(reason && { reason }) }, // H-4: never log the email
+    metadata: { emailProvided: true, ...(reason && { reason }) }, // Never log the email
     ipAddress: context.ipAddress,
     userAgent: context.userAgent,
   });

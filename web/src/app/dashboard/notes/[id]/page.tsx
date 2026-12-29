@@ -19,8 +19,7 @@ interface Props {
  *
  * Loads the note + its full version history via DAL (Rule 5 — user-scoped),
  * fires NOTE_VIEWED + NOTE_HISTORY_VIEWED audit events fire-and-forget on
- * render (B-2 — verified by unit-test spies on auditService.log mock, mirrors
- * the 04-02 PATIENT_VIEWED pattern) or ACCESS_DENIED when the note is not
+ * render, or ACCESS_DENIED when the note is not
  * available to this user, and delegates to ClientNoteDetail for
  * interactive state.
  *

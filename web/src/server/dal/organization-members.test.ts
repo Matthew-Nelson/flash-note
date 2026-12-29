@@ -87,7 +87,7 @@ describe('Organization Member Queries', () => {
       expect(params).toEqual(['user-123']);
     });
 
-    // L-5 fix: Zod-validate role instead of `as OrgRole` cast
+    // Zod-validate role instead of `as OrgRole` cast
     it('should throw on invalid role from database', async () => {
       const memberRow = createMockOrgMemberRow({ role: 'superadmin' });
       mockDbQuery.mockResolvedValueOnce({ rows: [memberRow] });
@@ -119,7 +119,7 @@ describe('Organization Member Queries', () => {
       expect(result).toBe(0);
     });
 
-    // H-12 fix: Defensive check on empty rows
+    // Defensive check on empty rows
     it('should return 0 when rows are unexpectedly empty', async () => {
       mockClientQuery.mockResolvedValueOnce({ rows: [] });
 

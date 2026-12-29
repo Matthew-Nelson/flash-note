@@ -18,14 +18,12 @@ import type {
 /**
  * Data Access Layer for note_templates + note_template_sections.
  *
- * Read-only in Plan 04-01. Templates are either built-in (user_id IS NULL,
- * is_builtin = TRUE — shared by everyone) or user-owned (user_id set). Plan
- * 04-02/03 introduces user-owned template CRUD; Plan 04-01 only ships the
- * read paths needed for note generation.
+ * Read-only. Templates are either built-in (user_id IS NULL,
+ * is_builtin = TRUE — shared by everyone) or user-owned (user_id set).
  *
  * findTemplateWithUserStyle overlays per-user verbosity/styling preferences
  * via LEFT JOIN + COALESCE (user preference wins, falls back to template
- * default) — see Research §6.2 Option A.
+ * default).
  */
 
 const TEMPLATE_COLUMNS = `id, user_id, organization_id, name, is_builtin,

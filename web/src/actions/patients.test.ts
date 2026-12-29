@@ -209,7 +209,7 @@ describe('createPatientAction', () => {
     expect(queries[0]).toBe('BEGIN');
     expect(queries[queries.length - 1]).toBe('COMMIT');
     expect(queries).not.toContain('ROLLBACK');
-    // DAL and audit received the same client instance (M-6)
+    // DAL and audit received the same client instance
     expect(h.createPatient).toHaveBeenCalledWith(
       expect.any(Object),
       expect.any(Object),
@@ -664,10 +664,10 @@ describe('updatePatientContextAction', () => {
 });
 
 // ===========================================================================
-// M-6 regression guard — ALL transactional writes share a single client
+// Regression guard — ALL transactional writes share a single client
 // ===========================================================================
 
-describe('M-6: transactional DAL + audit share the same PoolClient', () => {
+describe('transactional DAL + audit share the same PoolClient', () => {
   it('createPatientAction: DAL and audit receive the same client', async () => {
     h.createPatient.mockResolvedValueOnce(createMockPatient({ id: PATIENT_ID }));
     await createPatientAction(buildCreateFormData());

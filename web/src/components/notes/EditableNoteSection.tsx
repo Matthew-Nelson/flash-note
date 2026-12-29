@@ -32,7 +32,7 @@ export interface EditableNoteSectionProps {
  * Read mode: title + content + edit button + history disclosure.
  * Edit mode: textarea + Discard changes + Save section.
  *
- * Conflict UX (Plan 04-03 / M-1): when updateNoteSectionsAction returns
+ * Conflict UX: when updateNoteSectionsAction returns
  * 'conflict', we render an inline alert (role="alert" aria-live="assertive")
  * with two actions — Refresh (reloads server state) and Copy my changes
  * (navigator.clipboard.writeText on the edit buffer so the clinician can

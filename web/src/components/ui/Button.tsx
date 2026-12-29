@@ -20,7 +20,7 @@ const sizeClasses: Record<ButtonSize, string> = {
 /**
  * Destructive variant classes. Background `--fn-error`, hover `--fn-error-dark`,
  * white text. Same focus-ring rules as every other variant (inherits global
- * `:focus-visible` rule from globals.css). UI-SPEC §Color §Destructive.
+ * `:focus-visible` rule from globals.css).
  */
 const DESTRUCTIVE_CLASSES =
   'bg-fn-error hover:bg-fn-error-dark text-white rounded-fn-base font-semibold ' +

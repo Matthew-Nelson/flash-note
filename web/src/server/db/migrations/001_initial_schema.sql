@@ -34,7 +34,7 @@ CREATE TABLE users (
   -- Organization membership (denormalized for fast subscription checks)
   organization_id UUID,
 
-  -- Soft-delete (H-18: HIPAA data retention)
+  -- Soft-delete (HIPAA data retention)
   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
   deleted_at TIMESTAMPTZ,
 
@@ -48,7 +48,7 @@ CREATE TABLE users (
 -- Uses LOWER() to prevent case-variant duplicates (e.g., User@Example.com vs user@example.com)
 CREATE UNIQUE INDEX idx_users_email_active ON users(LOWER(email)) WHERE NOT is_deleted;
 
--- Note: No redundant idx_users_email — the partial unique index above handles lookups (L-14 fix)
+-- Note: No redundant idx_users_email — the partial unique index above handles lookups
 CREATE INDEX idx_users_stripe_customer ON users(stripe_customer_id);
 CREATE INDEX idx_users_locked_until ON users(locked_until) WHERE locked_until IS NOT NULL;
 CREATE INDEX idx_users_email_verified ON users(email_verified) WHERE email_verified = FALSE;
@@ -157,7 +157,7 @@ CREATE TABLE email_tokens (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- L-13 fix: UNIQUE constraint on token_hash
+-- UNIQUE constraint on token_hash
 CREATE UNIQUE INDEX idx_email_tokens_token_hash ON email_tokens(token_hash);
 CREATE INDEX idx_email_tokens_user_type ON email_tokens(user_id, token_type);
 CREATE INDEX idx_email_tokens_expires ON email_tokens(expires_at) WHERE used_at IS NULL;
