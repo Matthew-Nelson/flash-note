@@ -75,6 +75,8 @@ export function PatientTypeahead({
   const listRef = useRef<HTMLUListElement | null>(null);
 
   const visibleResults = results.slice(0, MAX_RESULTS);
+  // Set by every finished search, also one that found nothing, and cleared by typing
+  const hasSearched = announcement !== '';
 
   // Clean up any in-flight debounce / fetch on unmount.
   useEffect(() => {
@@ -83,6 +85,11 @@ export function PatientTypeahead({
       abortRef.current?.abort();
     };
   }, []);
+
+  // Results can arrive after the user has moved on, and must not cover what they moved to
+  function openIfFocused(): void {
+    setOpen(document.activeElement === inputRef.current);
+  }
 
   const runSearch = useCallback(
     (q: string) => {
@@ -94,7 +101,7 @@ export function PatientTypeahead({
         .then((patients) => {
           if (controller.signal.aborted) return;
           setResults(patients);
-          setOpen(true);
+          openIfFocused();
           setActiveIdx(patients.length > 0 ? 0 : -1);
           const n = Math.min(patients.length, MAX_RESULTS);
           if (n === 0) setAnnouncement(`No patients match "${q}"`);
@@ -104,7 +111,7 @@ export function PatientTypeahead({
           if (!controller.signal.aborted) {
             setFailed(true);
             setResults([]);
-            setOpen(true);
+            openIfFocused();
             setAnnouncement('Patient search unavailable. Please try again.');
           }
         })
@@ -128,9 +135,9 @@ export function PatientTypeahead({
     setActiveIdx(-1);
     setOpen(false);
     setFailed(false);
+    setAnnouncement('');
     if (value.trim().length < MIN_QUERY_LENGTH) {
       setLoading(false);
-      setAnnouncement('');
       return;
     }
 
@@ -149,13 +156,14 @@ export function PatientTypeahead({
   }
 
   function handleClear(): void {
+    // First, because focus opens the list
+    inputRef.current?.focus();
     onSelect(null);
     setQuery('');
     setResults([]);
     setOpen(false);
     setActiveIdx(-1);
     setAnnouncement('');
-    inputRef.current?.focus();
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>): void {
@@ -220,7 +228,12 @@ export function PatientTypeahead({
       : undefined;
 
   return (
-    <div className="relative w-full">
+    <div
+      className="relative w-full"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
       <div className="flex items-stretch gap-2">
         <div className="relative flex-1">
           <label htmlFor={inputId} className="sr-only">Search patients by name</label>
@@ -240,7 +253,7 @@ export function PatientTypeahead({
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             onFocus={() => {
-              if (visibleResults.length > 0) setOpen(true);
+              if (hasSearched) setOpen(true);
             }}
             placeholder={placeholder}
             className="input-field w-full px-3 py-2.5 pr-10 text-fn-base min-h-[44px]"
@@ -274,9 +287,13 @@ export function PatientTypeahead({
           aria-label="Show patient suggestions"
           aria-expanded={open}
           aria-controls={listboxId}
+          // Focus stays in the input, so that leaving it closes the list. Safari
+          // doesn't focus a clicked button.
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
-            if (visibleResults.length === 0) return;
-            setOpen((v) => !v);
+            if (!hasSearched) return;
+            inputRef.current?.focus();
+            setOpen(!open);
           }}
           className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-fn-base border border-fn-border text-fn-text-secondary hover:bg-fn-slate-50 cursor-pointer"
         >
@@ -312,6 +329,8 @@ export function PatientTypeahead({
           id={listboxId}
           role="listbox"
           aria-label="Patient suggestions"
+          // Its scroll bar and messages must not take focus from the input
+          onMouseDown={(e) => e.preventDefault()}
           className="absolute z-20 mt-1 w-full max-h-80 overflow-y-auto rounded-fn-base bg-white border border-fn-border shadow-lg"
         >
           {visibleResults.length === 0 && !loading && (
@@ -330,11 +349,7 @@ export function PatientTypeahead({
               id={`${listboxId}-opt-${idx}`}
               role="option"
               aria-selected={idx === activeIdx}
-              onMouseDown={(e) => {
-                // Prevent input blur before click handler runs.
-                e.preventDefault();
-                handleSelect(patient);
-              }}
+              onMouseDown={() => handleSelect(patient)}
               onMouseEnter={() => setActiveIdx(idx)}
               className={`px-3 py-2 text-fn-base cursor-pointer min-h-[44px] flex items-center ${
                 idx === activeIdx ? 'bg-fn-primary-light' : ''

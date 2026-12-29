@@ -246,6 +246,24 @@ test.describe('Patients', () => {
     await expect(page.getByRole('heading', { name: `Daily Note — Marie ${lastName}` })).toBeVisible();
   });
 
+  test("every column of a patient's notes can be reached on a phone", { tag: '@webkit' }, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const user = await signInNewUser(page, { label: 'patient-phone' });
+    const patient = await createPatient(user.id, { firstName: 'Fictional', lastName: 'Phone' });
+    await createNote(user.id, { subjective: 'Knee pain 2/10 after stairs.', patientId: patient.id });
+    await page.goto(`/dashboard/patients/${patient.id}`);
+
+    const table = page.getByRole('table');
+    await expect(table).toBeVisible();
+    // Swiping can't scroll `overflow: hidden`, though scrollIntoView can
+    const hidden = await table.evaluate((element) => {
+      const box = element.parentElement!;
+      return getComputedStyle(box).overflowX === 'auto' ? 0 : element.scrollWidth - document.documentElement.clientWidth;
+    });
+    expect(hidden).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  });
+
   test('archiving a patient removes them from the active list', async ({ page }) => {
     const user = await signInNewUser(page, { label: 'patient-archive' });
     const lastName = uniqueWord('Archived');

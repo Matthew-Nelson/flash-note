@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { PatientTypeahead } from './PatientTypeahead';
+import type { PatientMatch } from '@/lib/types';
 import { createMockPatient } from '@/test/factories/patient-factory';
 
 function patients(n: number) {
@@ -593,6 +594,98 @@ describe('PatientTypeahead', () => {
     await user.keyboard('{Shift}');
     // No crash; listbox still open.
     expect(input).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('closes when focus or a click goes elsewhere, and the arrow still toggles it', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(
+      <>
+        <PatientTypeahead
+          selectedPatient={null}
+          onSelect={() => undefined}
+          fetchPatients={() => Promise.resolve(patients(3))}
+        />
+        <p>Elsewhere</p>
+      </>,
+    );
+    const input = screen.getByRole('combobox');
+    const arrow = screen.getByRole('button', { name: 'Show patient suggestions' });
+    await typeAndSettle(user, input, 'Ja');
+    await user.click(screen.getByText('Elsewhere'));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    await user.click(arrow);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    await user.click(arrow);
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    await user.click(arrow);
+    await user.click(screen.getByText('Elsewhere'));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('shows that nothing matched again when the user returns, but not for a newer search', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(
+      <>
+        <PatientTypeahead selectedPatient={null} onSelect={() => undefined} fetchPatients={() => Promise.resolve([])} />
+        <p>Elsewhere</p>
+      </>,
+    );
+    const input = screen.getByRole('combobox');
+    await typeAndSettle(user, input, 'Zz');
+    await user.click(screen.getByText('Elsewhere'));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await user.click(input);
+    expect(screen.getByRole('option')).toHaveTextContent('No patients match "Zz"');
+
+    await user.type(input, 'y');
+    await user.click(screen.getByText('Elsewhere'));
+    await user.click(input);
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('pressing the arrow or a message in the list leaves focus in the input', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<PatientTypeahead selectedPatient={null} onSelect={() => undefined} fetchPatients={() => Promise.resolve(patients(12))} />);
+    const input = screen.getByRole('combobox');
+    await typeAndSettle(user, input, 'Ja');
+    await user.pointer({ keys: '[MouseLeft>]', target: screen.getByRole('button', { name: 'Show patient suggestions' }) });
+    expect(input).toHaveFocus();
+    await user.pointer({ keys: '[/MouseLeft][MouseLeft>]', target: screen.getByText(/Showing first 10/) });
+    expect(input).toHaveFocus();
+  });
+
+  it('clearing the selected patient does not open the list', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const [patient] = patients(1);
+    const props = { onSelect: () => undefined, fetchPatients: () => Promise.resolve(patients(3)) };
+    const { rerender } = render(<PatientTypeahead {...props} selectedPatient={null} />);
+    await typeAndSettle(user, screen.getByRole('combobox'), 'Ja');
+    await user.click(screen.getAllByRole('option')[0]);
+    // Leave, so that Clear has to bring focus back
+    await user.click(document.body);
+    rerender(<PatientTypeahead {...props} selectedPatient={patient} />);
+    await user.click(screen.getByRole('button', { name: 'Clear selected patient' }));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('stays closed when results arrive after the user has left', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    let respond: (found: PatientMatch[]) => void = () => undefined;
+    const fetchFn = vi.fn(() => new Promise<PatientMatch[]>((resolve) => { respond = resolve; }));
+    render(
+      <>
+        <PatientTypeahead selectedPatient={null} onSelect={() => undefined} fetchPatients={fetchFn} />
+        <p>Elsewhere</p>
+      </>,
+    );
+    await typeAndSettle(user, screen.getByRole('combobox'), 'Ja');
+    expect(fetchFn).toHaveBeenCalledOnce();
+    await user.click(screen.getByText('Elsewhere'));
+    await act(async () => { respond(patients(3)); await Promise.resolve(); });
+    expect(screen.getByText('3 patients found')).toBeInTheDocument();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
   it('focusing the input re-opens the listbox if results already exist', async () => {
