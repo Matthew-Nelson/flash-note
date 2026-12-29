@@ -13,7 +13,7 @@ Business formation, insurance, tax, and marketing tasks are not tracked in this 
 | `web/` (the app) | By hand: run CI and E2E on `main` ([commands](#release-checks)), then run [Deploy Pilot](../.github/workflows/deploy-pilot.yml) from `main` and approve it. |
 | `site/` (`flashnote.co`) | Automatically, when a change under `site/` reaches `main`. Cloudflare Workers Builds runs it. The trigger is set in Cloudflare, on the `flashnote-site` Worker, not in this repo. It needs the Cloudflare Workers & Pages GitHub app to have access to this repository. |
 | `edge/` (`pilot.flashnote.co`) | By hand, after merging. See below. |
-| `extension/` | Not published yet. The pilot refuses to be framed until the `PILOT_EXTENSION_ID` variable is set in the `pilot` environment and the app is redeployed. |
+| `extension/` | By hand, through the Chrome Web Store. Not published yet. See [Browser extension](#browser-extension). |
 
 To deploy a change to `edge/`, log in to Wrangler and run this from an up-to-date `main`:
 
@@ -75,6 +75,50 @@ Sessions do not carry over from the `run.app` address, so testers sign in again.
 To replace the secret, set `edge-secrets` to `old,new` and run Deploy Pilot, change the Worker's `EDGE_SECRET` to the new one, then set `edge-secrets` to the new one alone and deploy again. If the secrets stop matching at any point, visitors arriving through the Worker share a few IP buckets, so the login limits can block all of them.
 
 To go back to `run.app`, set `web_url` in the workflow to the service URL and run Deploy Pilot, then point the links in `site/public/index.html` back to it. The Worker keeps forwarding until you delete it in Cloudflare. Deleting it stops pilot traffic through Cloudflare, and breaks links in emails already sent with the new address.
+
+### Browser extension
+
+The extension only frames the app, so most changes to the panel are a web deploy. A store release is needed when something under `extension/` changes. The extension holds no secrets, and its ID is public.
+
+The pilot refuses to be framed unless the `PILOT_EXTENSION_ID` variable is set in the GitHub `pilot` environment and the app has been deployed since. To see which extension the live pilot allows, where `'none'` means no extension:
+
+```sh
+curl -sI https://pilot.flashnote.co/login | grep -io "frame-ancestors [^;]*"
+```
+
+To package it, run this from an up-to-date `main`. The build targets the pilot when it is given no address, and Google requires `manifest.json` at the top of the ZIP file. An old ZIP file is deleted first, because `zip` would add to it:
+
+```sh
+node extension/build.mjs
+rm -f extension/flashnote-extension.zip
+(cd extension/dist && zip -r ../flashnote-extension.zip .)
+```
+
+#### First release
+
+Do these in order. Google's reviewer opens the live pilot, so it must already allow the extension when you submit.
+
+- [ ] Add icons to `extension/src` and list them in `manifest.json`. There are none yet.
+- [ ] Package the extension and upload it to the [developer dashboard](https://chrome.google.com/webstore/devconsole) as a draft, without submitting it. This gives it its permanent ID. We have not uploaded one yet, so if the dashboard refuses the manifest's `key`, remove it from the uploaded copy only.
+- [ ] Copy the public key from the dashboard's Package tab into `key` in `extension/src/manifest.json`, so that local copies have [the same ID](https://developer.chrome.com/docs/extensions/reference/manifest/key). Change the ID in `web/.env.example` to match. The e2e tests work it out from `key`.
+- [ ] Set the variable with `gh variable set PILOT_EXTENSION_ID --env pilot --body <id>`, then run the [release checks](#release-checks) and Deploy Pilot. The command above shows the new ID.
+- [ ] Load the packaged build unpacked. Against the live pilot, sign in, generate and copy a fictional note, and sign out in a tab while the panel is open.
+- [ ] Fill in the listing. Describe writing notes beside the EMR, because Google rejects an extension whose only purpose is to open a web page. Justify `sidePanel` and the site permission. The privacy policy link needs a finished policy, and the live page is [a placeholder](#legal-and-compliance).
+- [ ] Give the reviewer a pilot account in the Test instructions tab. Never put its password in this repository. Check that the account won't expire during the review.
+- [ ] Set visibility to Unlisted, so that only people with the link can install it. [The review is the same](https://developer.chrome.com/docs/webstore/cws-dashboard-distribution) for every setting.
+- [ ] Submit with automatic publishing off. An approved version must be published [within 30 days](https://developer.chrome.com/docs/webstore/publish), or it has to be reviewed again.
+- [ ] Publish, install it from the store link, and repeat the check above.
+
+#### Later releases
+
+1. Raise `version` in `extension/src/manifest.json`. The store accepts only a higher number.
+2. Deploy the web app first if both changed. Installed copies update later, so the app must keep working with the version before.
+3. Package, upload, and submit. If the update asks for more permissions, Chrome turns the extension off for each person [until they accept](https://developer.chrome.com/docs/webstore/update).
+
+#### Undoing a release
+
+- **A bad extension version:** [roll back](https://developer.chrome.com/docs/webstore/rollback) in the dashboard. It needs a new version number but no review.
+- **Turn the panel off for everyone:** run `gh variable delete PILOT_EXTENSION_ID --env pilot`, then Deploy Pilot. Ordinary tabs keep working.
 
 ### Rehearsal with a fictional case
 
