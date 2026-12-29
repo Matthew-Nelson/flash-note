@@ -46,7 +46,7 @@ web/src/
   instrumentation*.ts     # Server onRequestError logging; client error capture
 web/tests/e2e/            # Playwright suite
 web/design-system/        # Design tokens and component classes
-web/scripts/              # Pilot operator CLI, model check, icon generation
+web/scripts/              # Pilot operator CLI and model check
 edge/                     # Cloudflare Worker that serves the pilot at pilot.flashnote.co
 site/                     # Static page for flashnote.co, deployed separately from web/
 ```

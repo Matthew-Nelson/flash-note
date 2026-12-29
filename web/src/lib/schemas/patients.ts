@@ -35,7 +35,4 @@ export const patientSearchSchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
-export type CreatePatientInput = z.infer<typeof createPatientSchema>;
-export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;
 export type UpdatePatientContextInput = z.infer<typeof updatePatientContextSchema>;
-export type PatientSearchInput = z.infer<typeof patientSearchSchema>;

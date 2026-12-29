@@ -9,7 +9,7 @@ export type TokenType = 'email_verification' | 'password_reset';
 
 /**
  * Full server-side User type (camelCase).
- * Includes sensitive fields (passwordHash, lockout state) that the client User type omits.
+ * Carries sensitive fields (passwordHash, lockout state), so it must never reach the client.
  */
 export interface User {
   id: string;

@@ -76,8 +76,8 @@ test.describe('Cross-account access', () => {
     await expect(page.getByRole('textbox', { name: /^Patient/ })).toHaveValue('');
 
     // The page also drops the id, so the generation request never carries it
-    // and the note isn't tied to the owner's patient. Server-side refusal of a
-    // foreign patientId is covered in actions/notes.test.ts (generate and save).
+    // and the note isn't tied to the owner's patient. The missing-patient cases in
+    // notes.generate.test.ts and notes.mutations.test.ts cover the action refusals.
     await fill(page.getByLabel('Session Notes'), 'Pt reports knee pain');
     const generateRequest = page.waitForRequest(
       (req) => req.method() === 'POST' && new URL(req.url()).pathname === '/dashboard/notes/new',

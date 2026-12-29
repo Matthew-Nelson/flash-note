@@ -13,7 +13,6 @@ export {
 export type {
   LoginInput,
   RegisterInput,
-  ResetPasswordInput,
 } from './auth';
 
 export {
@@ -33,13 +32,7 @@ export {
   updateSectionStyleSchema,
 } from './notes';
 
-export type {
-  GenerateNoteInput,
-  NotesListParams,
-  SaveNoteInput,
-  UpdateNoteSectionsInput,
-  UpdateSectionStyleInput,
-} from './notes';
+export type { GenerateNoteInput } from './notes';
 
 export {
   pronounSchema,
@@ -50,9 +43,4 @@ export {
   patientSearchSchema,
 } from './patients';
 
-export type {
-  CreatePatientInput,
-  UpdatePatientInput,
-  UpdatePatientContextInput,
-  PatientSearchInput,
-} from './patients';
+export type { UpdatePatientContextInput } from './patients';
