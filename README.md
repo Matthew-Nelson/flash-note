@@ -57,6 +57,7 @@ cd web
 pnpm dev          # Start dev server
 pnpm build        # Production build
 pnpm test         # Run unit tests
+pnpm typecheck    # Check TypeScript without running tests
 pnpm check        # Lint, type check, and test with coverage
 pnpm test:e2e     # Playwright e2e (uses its own flashnote_e2e database)
 pnpm db:migrate   # Run database migrations
