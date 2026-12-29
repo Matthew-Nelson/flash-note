@@ -80,7 +80,7 @@ The side panel already shows the real app with the web login. Recording inside i
 - **Updates wait.** The extension listens for `onUpdateAvailable` and reloads only when nothing is recording or waiting.
 - **Audio needs no access to the EMR page.**
 
-**Tested** on 2026-12-29 with a throwaway copy of the extension and a stand-in server, in Chromium 153: the framed page recorded, uploaded with an `HttpOnly`, `SameSite=Lax` cookie, and heard sign-out, including with third-party cookies blocked. Only the extension held the microphone permission. These were recordings of a few seconds, so long ones are still to be proved in phase 0.
+**Tested** on 2026-12-29 with a throwaway copy of the extension and a stand-in server, in Chromium 153: the framed page recorded, uploaded with an `HttpOnly`, `SameSite=Lax` cookie, and heard sign-out, including with third-party cookies blocked. Only the extension held the microphone permission. A seven-minute recording also kept its full length, with no slowed timers. An hour is still to be proved in phase 0.
 
 ## Full visits
 
