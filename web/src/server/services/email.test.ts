@@ -49,7 +49,7 @@ describe('email service', () => {
       await sendVerificationEmail('user@example.com', 'abc+/=123');
 
       const call = mockSend.mock.calls[0][0] as Record<string, string>;
-      expect(call.html).toContain('https://app.flashnote.test/verify-email?token=abc%2B%2F%3D123');
+      expect(call.html).toContain('https://app.flashnote.test/verify-email#token=abc%2B%2F%3D123');
     });
   });
 
@@ -78,7 +78,7 @@ describe('email service', () => {
     await send('user@example.com', 'abc+/=123');
 
     const call = mockSend.mock.calls[0][0] as Record<string, string>;
-    const url = `https://app.flashnote.test/${path}?token=abc%2B%2F%3D123`;
+    const url = `https://app.flashnote.test/${path}#token=abc%2B%2F%3D123`;
     const html = new DOMParser().parseFromString(call.html, 'text/html');
     const [action, fallback] = html.querySelectorAll<HTMLAnchorElement>('a');
 

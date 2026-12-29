@@ -1,16 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button, Input, Alert, LoadingSpinner } from '@/components/ui';
 import { resetPasswordSchema } from '@/lib/schemas';
 import { AuthLayout } from '@/components/auth';
 import { validateResetTokenAction, resetPasswordAction } from '@/actions/auth';
+import { useLinkToken } from '@/hooks/use-link-token';
 
-function ResetPasswordContent() {
-  const searchParams = useSearchParams();
-  const token = searchParams.get('token');
+function ResetPasswordContent({ token }: { token: string | null }) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [status, setStatus] = useState<'validating' | 'ready' | 'submitting' | 'success' | 'invalid' | 'unchecked'>(
@@ -100,20 +98,7 @@ function ResetPasswordContent() {
     }
   };
 
-  if (status === 'validating') {
-    return (
-      <div className="min-h-screen bg-fn-bg-secondary flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-        <div className="sm:mx-auto sm:w-full sm:max-w-md">
-          <div className="text-center" role="status">
-            <div className="flex justify-center">
-              <LoadingSpinner />
-            </div>
-            <p className="mt-4 text-fn-text-secondary">Validating reset link...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (status === 'validating') return <ValidatingLink />;
 
   if (status === 'invalid') {
     return (
@@ -228,21 +213,23 @@ function ResetPasswordContent() {
   );
 }
 
-export default function ResetPasswordPage() {
+function ValidatingLink() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-fn-bg-secondary flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-        <div className="sm:mx-auto sm:w-full sm:max-w-md">
-          <div className="text-center">
-            <div className="flex justify-center">
-              <div className="loading-spinner" />
-            </div>
-            <p className="mt-4 text-fn-text-secondary">Loading...</p>
-          </div>
+    <AuthLayout title="Create a new password">
+      <div className="text-center" role="status">
+        <div className="flex justify-center">
+          <LoadingSpinner />
         </div>
+        <p className="mt-4 text-fn-text-secondary">Validating reset link...</p>
       </div>
-    }>
-      <ResetPasswordContent />
-    </Suspense>
+    </AuthLayout>
   );
+}
+
+export default function ResetPasswordPage() {
+  const token = useLinkToken();
+
+  if (token === undefined) return <ValidatingLink />;
+
+  return <ResetPasswordContent key={token} token={token} />;
 }

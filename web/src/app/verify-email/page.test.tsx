@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import VerifyEmailPage from './page';
 
 const mockVerifyEmailAction = vi.hoisted(() => vi.fn());
@@ -17,9 +17,7 @@ const mockPush = vi.fn();
 
 describe('VerifyEmailPage', () => {
   beforeEach(() => {
-    vi.mocked(useSearchParams).mockReturnValue(
-      new URLSearchParams('token=verify-token') as ReturnType<typeof useSearchParams>
-    );
+    window.location.hash = '#token=verify-token';
     vi.mocked(useRouter).mockReturnValue({
       push: mockPush,
       replace: vi.fn(),
@@ -36,9 +34,7 @@ describe('VerifyEmailPage', () => {
   });
 
   it('should show error when no token provided', async () => {
-    vi.mocked(useSearchParams).mockReturnValue(
-      new URLSearchParams() as ReturnType<typeof useSearchParams>
-    );
+    window.location.hash = '';
 
     render(<VerifyEmailPage />);
     await waitFor(() => {

@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useSearchParams } from 'next/navigation';
 import ResetPasswordPage from './page';
 
 const mockValidateResetTokenAction = vi.hoisted(() => vi.fn());
@@ -15,17 +14,13 @@ vi.mock('@/actions/auth', () => ({
 describe('ResetPasswordPage', () => {
   beforeEach(() => {
     // Default: provide a valid token so the form renders
-    vi.mocked(useSearchParams).mockReturnValue(
-      new URLSearchParams('token=valid-token') as ReturnType<typeof useSearchParams>
-    );
+    window.location.hash = '#token=valid-token';
     // Mock token validation to succeed
     mockValidateResetTokenAction.mockResolvedValueOnce({ success: true, data: { valid: true } });
   });
 
   it('should show invalid state when no token', async () => {
-    vi.mocked(useSearchParams).mockReturnValue(
-      new URLSearchParams() as ReturnType<typeof useSearchParams>
-    );
+    window.location.hash = '';
     mockValidateResetTokenAction.mockReset();
 
     render(<ResetPasswordPage />);
@@ -35,9 +30,7 @@ describe('ResetPasswordPage', () => {
   });
 
   it('should render AuthLayout elements in invalid state', async () => {
-    vi.mocked(useSearchParams).mockReturnValue(
-      new URLSearchParams() as ReturnType<typeof useSearchParams>
-    );
+    window.location.hash = '';
     mockValidateResetTokenAction.mockReset();
 
     render(<ResetPasswordPage />);
