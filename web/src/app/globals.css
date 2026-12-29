@@ -63,6 +63,11 @@ mark {
   outline-color: #d2edaa;
 }
 
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--fn-primary);
+}
+
 @media screen and (max-width: 640px) {
   .input-field {
     font-size: 1rem;
@@ -78,7 +83,6 @@ mark {
 
   /* Hide all UI chrome */
   nav,
-  header,
   aside,
   footer,
   [role="group"][aria-label*="Rate"],
@@ -106,7 +110,18 @@ mark {
     background: white !important;
   }
 
-  /* SOAP sections: remove colored accent bars, use bold headers */
+  /* Saved notes: keep a heading with its text, but let the text break across pages. A
+     section longer than a page would otherwise leave the page before it almost empty. */
+  header {
+    break-after: avoid;
+  }
+
+  /* An empty one between a heading and its text would allow a break there */
+  [aria-live]:empty {
+    display: none;
+  }
+
+  /* Draft SOAP sections: remove colored accent bars, use bold headers */
   section[aria-labelledby^="section-heading-"] {
     page-break-inside: avoid;
     border-left: none !important;

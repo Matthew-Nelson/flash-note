@@ -125,6 +125,31 @@ describe('ConfirmDialog', () => {
     expect(document.activeElement).toBe(cancel);
   });
 
+  // Clicking text focuses no control, and neither does clicking a button in Safari
+  it('Tab after a click on the text goes to the first control, not the page behind', async () => {
+    const user = userEvent.setup();
+    render(<><button>Behind</button><ConfirmDialog {...baseProps()} /></>);
+    await user.click(screen.getByRole('heading', { name: 'Archive patient?' }));
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Keep patient' })).toHaveFocus();
+  });
+
+  it('Tab stays off the page behind while loading, when every control is disabled', async () => {
+    const user = userEvent.setup();
+    render(<><ConfirmDialog {...baseProps({ loading: true })} /><button>Behind</button></>);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Behind' })).not.toHaveFocus();
+  });
+
+  it('closing returns focus to the control that opened it', () => {
+    const { rerender } = render(<><button>Open</button><ConfirmDialog {...baseProps({ open: false })} /></>);
+    screen.getByRole('button', { name: 'Open' }).focus();
+    rerender(<><button>Open</button><ConfirmDialog {...baseProps()} /></>);
+    expect(screen.getByRole('button', { name: 'Keep patient' })).toHaveFocus();
+    rerender(<><button>Open</button><ConfirmDialog {...baseProps({ open: false })} /></>);
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
+  });
+
   it('body overflow is locked while open and restored after unmount', () => {
     document.body.style.overflow = 'auto';
     const { unmount } = render(<ConfirmDialog {...baseProps()} />);

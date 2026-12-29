@@ -131,7 +131,7 @@ const SOAP_SECTIONS = [
  */
 export async function createNote(
   userId: string,
-  note: { subjective: string; patientId?: string },
+  note: { subjective: string; patientId?: string; visitDate?: string },
 ): Promise<{ id: string }> {
   const content = SOAP_SECTIONS.map((section) => ({
     ...section,
@@ -141,10 +141,10 @@ export async function createNote(
   try {
     await client.query('BEGIN');
     const result = await client.query<{ id: string }>(
-      `INSERT INTO clinical_notes (user_id, patient_id, template_id, note_type, content, quick_notes, modality)
-       VALUES ($1, $2, $3, 'daily_note', $4::jsonb, $5, 'in_person')
+      `INSERT INTO clinical_notes (user_id, patient_id, template_id, note_type, content, quick_notes, modality, visit_date)
+       VALUES ($1, $2, $3, 'daily_note', $4::jsonb, $5, 'in_person', $6)
        RETURNING id`,
-      [userId, note.patientId ?? null, SOAP_TEMPLATE_ID, JSON.stringify(content), 'e2e shorthand'],
+      [userId, note.patientId ?? null, SOAP_TEMPLATE_ID, JSON.stringify(content), 'e2e shorthand', note.visitDate ?? null],
     );
     const row = result.rows[0];
     if (!row) throw new Error('createNote: INSERT returned no row');

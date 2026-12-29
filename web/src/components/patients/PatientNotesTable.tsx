@@ -52,7 +52,7 @@ export function PatientNotesTable({
 
   return (
     <Card>
-      <CardContent className="p-0">
+      <CardContent className="p-0 overflow-x-auto">
         <table className="w-full">
           <caption className="sr-only">Notes for this patient</caption>
           <thead>

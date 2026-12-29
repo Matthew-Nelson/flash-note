@@ -17,7 +17,7 @@ export function TopBar({ title, backHref, hasPageHeading, children }: TopBarProp
   const { openSidebar } = useSidebar();
 
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 py-4 border-b border-fn-border bg-fn-bg-card">
+    <header className="print:hidden sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 py-4 border-b border-fn-border bg-fn-bg-card">
       <div className="flex items-center gap-1 sm:gap-3">
         {/* Hamburger — visible on mobile only */}
         <button

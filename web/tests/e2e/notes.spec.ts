@@ -539,6 +539,43 @@ test.describe('Saved notes', () => {
     await expect(page.getByText(original)).toHaveCount(0);
   });
 
+  test('a printed note names the patient, the visit and each section', { tag: '@webkit' }, async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'note-print' });
+    const patient = await createPatient(user.id, { firstName: 'Fictional', lastName: 'Printout' });
+    const note = await createNote(user.id, { subjective: 'Knee pain 2/10.', patientId: patient.id, visitDate: '2026-04-17' });
+    await page.goto(`/dashboard/notes/${note.id}`);
+    await expect(page.getByRole('heading', { name: /Fictional Printout/ })).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(page.getByRole('heading', { name: /Fictional Printout/ })).toBeVisible();
+    await expect(page.getByText('Visit 4/17/2026')).toBeVisible();
+    for (const section of ['Subjective', 'Objective', 'Assessment', 'Plan']) {
+      await expect(page.getByRole('heading', { name: section, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole('link', { name: 'Go back' })).toBeHidden();
+    await expect(page.getByRole('button')).toHaveCount(0);
+  });
+
+  test('Tab stays in a dialog opened over an open editor', { tag: '@webkit' }, async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'dialog-tab' });
+    const note = await createNote(user.id, { subjective: 'Knee pain 2/10.' });
+    await page.goto(`/dashboard/notes/${note.id}`);
+    await page.getByRole('button', { name: 'Edit Subjective section' }).click();
+    await page.getByRole('button', { name: 'Archive note' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Archive this note?' });
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+    const archive = dialog.getByRole('button', { name: 'Archive' });
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(archive).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(cancel).toBeFocused();
+    await dialog.getByRole('heading').click();
+    await page.keyboard.press('Shift+Tab');
+    await expect(archive).toBeFocused();
+  });
+
   test('archiving a note removes it from the list', async ({ page }) => {
     const user = await signInNewUser(page, { label: 'notes-archive' });
     const marker = uniqueWord('archive');

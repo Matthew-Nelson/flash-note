@@ -25,7 +25,7 @@ interface ConfirmDialogProps {
  * Destructive confirmations:
  *  - role="dialog", aria-modal="true", aria-labelledby on heading
  *  - Initial focus MUST go to Cancel button (safer default), NOT the destructive CTA
- *  - Tab cycles within modal (focus trap)
+ *  - Tab cycles within modal (focus trap); closing returns focus to where it was
  *  - Escape closes (equivalent to Cancel)
  *  - Backdrop click closes (equivalent to Cancel); both are ignored while loading
  *  - Body scroll locked while open
@@ -59,6 +59,15 @@ export function ConfirmDialog({
 
   useEffect(() => {
     if (!open) return;
+    const opener = document.activeElement;
+    return (): void => {
+      // Unless the page has already moved focus somewhere better
+      if (opener instanceof HTMLElement && document.activeElement === document.body) opener.focus();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
 
     // Lock body scroll while modal is open.
     const prevOverflow = document.body.style.overflow;
@@ -74,24 +83,21 @@ export function ConfirmDialog({
         onCancelRef.current();
         return;
       }
-      if (e.key !== 'Tab') return;
+      if (e.key !== 'Tab' || e.ctrlKey || e.metaKey) return;
 
-      // Focus trap: cycle within the dialog.
+      // Focus trap: move focus here for every Tab. Safari's own Tab skips buttons, and
+      // focus may be on no control at all, after a click on the text or while loading.
       const root = dialogRef.current;
       if (!root) return;
-      const focusables = root.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      );
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
+      e.preventDefault();
+      const focusables = [
+        ...root.querySelectorAll<HTMLElement>(
+          'button:enabled, [href], input:enabled, select:enabled, textarea:enabled, [tabindex]:not([tabindex="-1"])',
+        ),
+      ];
+      const current = focusables.findIndex((element) => element === document.activeElement);
+      const next = e.shiftKey ? current - 1 : current + 1;
+      (focusables.at(next < 0 ? -1 : next % focusables.length) ?? root).focus();
     };
     window.addEventListener('keydown', handleKey);
     return (): void => {
@@ -133,7 +139,8 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={bodyId}
-        className="relative w-full max-w-md rounded-fn-base bg-white p-6 shadow-lg"
+        tabIndex={-1}
+        className="outline-none relative w-full max-w-md rounded-fn-base bg-white p-6 shadow-lg"
       >
         <h2
           id={titleId}
