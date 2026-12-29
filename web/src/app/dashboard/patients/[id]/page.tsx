@@ -1,10 +1,11 @@
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
-import { getSession } from '@/server/lib/get-session';
+import { getDashboardSession } from '@/server/lib/dashboard-session';
 import { findClinicalNotesByScope, findPatientById } from '@/server/dal';
 import { auditService } from '@/server/services/audit';
-import { auditRecordUnavailable } from '@/server/lib/record-unavailable';
+import { auditAccessDenied } from '@/server/lib/audit-access-denied';
+import { limitRecordViews } from '@/server/lib/limit-record-views';
 import { getRequestContext } from '@/server/lib/request-context';
 import { AuditAction } from '@/server/types';
 import { TopBar } from '@/components/TopBar';
@@ -21,19 +22,19 @@ interface Props {
 }
 
 export default async function PatientDetailPage({ params }: Props) {
-  const session = await getSession();
-  if (!session) redirect('/login?reason=session_expired');
+  const session = await getDashboardSession();
 
   const { id } = await params;
   const idParsed = patientIdSchema.safeParse(id);
   if (!idParsed.success) notFound();
 
+  await limitRecordViews(session.userId);
   const patient = await findPatientById(
     { type: 'user', userId: session.userId },
     idParsed.data,
   );
   if (!patient) {
-    await auditRecordUnavailable(session.userId, { source: 'patient_page', patientId: idParsed.data });
+    await auditAccessDenied(session.userId, { source: 'patient_page', patientId: idParsed.data });
     notFound();
   }
 

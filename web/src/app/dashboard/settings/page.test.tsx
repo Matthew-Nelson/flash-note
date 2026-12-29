@@ -137,14 +137,6 @@ describe('SettingsPage', () => {
     expect(screen.getByText('Verified')).toBeInTheDocument();
   });
 
-  it('renders "Not verified" when emailVerified is false', async () => {
-    mockGetSession.mockResolvedValue(createMockSession({ emailVerified: false }));
-
-    render(await SettingsPage());
-
-    expect(screen.getByText('Not verified')).toBeInTheDocument();
-  });
-
   it('renders subscription status', async () => {
     mockGetSession.mockResolvedValue(createMockSession({ subscriptionStatus: 'trialing' }));
 

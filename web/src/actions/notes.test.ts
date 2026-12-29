@@ -61,7 +61,6 @@ vi.mock('@/server/lib/request-context', () => ({
 
 vi.mock('@/server/lib/rate-limit', () => ({
   checkRateLimit: mockCheckRateLimit,
-  rateLimitKey: (ip: string, id?: string) => id ? `${ip}:${id}` : ip,
   generateRateLimit: 'mock-limiter',
   apiRateLimit: 'mock-api-limiter',
 }));
@@ -367,9 +366,9 @@ describe('generateNoteAction', () => {
     expect(mockGenerateNote).not.toHaveBeenCalled();
   });
 
-  it('uses IP:userId compound key for rate limiting', async () => {
+  it('limits by user, whatever address the request comes from', async () => {
     await generateNoteAction(makeFormData());
-    expect(mockCheckRateLimit).toHaveBeenCalledWith('mock-limiter', '127.0.0.1:user-1');
+    expect(mockCheckRateLimit).toHaveBeenCalledWith('mock-limiter', 'user-1');
   });
 
   // --- Successful generation ---
@@ -670,7 +669,7 @@ describe('generateNoteAction', () => {
   it('checks subscription before rate limit', async () => {
     mockCheckSubscriptionAccess.mockResolvedValue({ allowed: false, reason: 'trial_expired' });
     await generateNoteAction(makeFormData());
-    expect(mockCheckRateLimit).not.toHaveBeenCalled();
+    expect(mockCheckRateLimit).not.toHaveBeenCalledWith('mock-limiter', expect.anything());
   });
 
   // --- Modality and duration fields ---
@@ -1478,6 +1477,7 @@ describe('before a pilot account confirms fictional patients only', () => {
   ])('%s is refused and audited without touching the database', async (_name, call) => {
     mockGetSession.mockResolvedValue(createMockSession({ mustConfirmFictionalOnly: true }));
     mockGetRequestContext.mockResolvedValue({ ipAddress: '127.0.0.1', userAgent: 'TestAgent/1.0' });
+    mockCheckRateLimit.mockResolvedValue({ success: true });
 
     expect(await call()).toEqual({ success: false, error: 'fictional_only_unconfirmed' });
     expect(mockFindClinicalNotesByScope).not.toHaveBeenCalled();

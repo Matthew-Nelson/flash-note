@@ -31,9 +31,9 @@ import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
 import { UnsupportedTemplateError } from '@/server/services/note-generation/unsupported-template-error';
 import { guardAction, refuseOverLimit } from '@/server/lib/action-guard';
 import { logger } from '@/server/lib/logger';
+import { auditAccessDenied } from '@/server/lib/audit-access-denied';
 import { getRequestContext } from '@/server/lib/request-context';
 import {
-  rateLimitKey,
   generateRateLimit,
 } from '@/server/lib/rate-limit';
 import { checkSubscriptionAccess } from '@/server/services/subscription';
@@ -90,29 +90,18 @@ export async function generateNoteAction(
   if (!guard.success) return guard;
   const session = guard.data;
 
-  // Get request context early — needed for audit logging and rate limiting
   const context = await getRequestContext();
 
   // 4. Subscription check
   const subscriptionResult = config.PILOT_MODE ? { allowed: true } as const : await checkSubscriptionAccess(session);
   if (!subscriptionResult.allowed) {
     // HIPAA: log ACCESS_DENIED for subscription gate failures
-    await auditService.log({
-      userId: session.userId,
-      action: AuditAction.ACCESS_DENIED,
-      status: 'FAILURE',
-      metadata: { reason: subscriptionResult.reason, resource: 'note_generation' },
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-    });
+    await auditAccessDenied(session.userId, { reason: subscriptionResult.reason, resource: 'note_generation' });
     return { success: false, error: subscriptionResult.reason };
   }
 
-  // 5. Rate limit (context already obtained above)
-  const refusal = await refuseOverLimit(
-    generateRateLimit,
-    rateLimitKey(context.ipAddress ?? 'unknown', session.userId)
-  );
+  // 5. Rate limit
+  const refusal = await refuseOverLimit(generateRateLimit, session.userId);
   if (refusal) return refusal;
 
   // 6. Load template with per-user style overrides.
@@ -234,14 +223,16 @@ export async function generateNoteAction(
     const errorCode = mapLLMErrorCode(error);
 
     // Log with structured context (no PHI — never log quickNotes, patientContext, or raw error messages)
-    if (!(error instanceof PilotGenerationDenied)) {
-      logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_generate_note', errorType: errorCode, userId: session.userId, noteType, isLLMError: error instanceof LLMError }, 'Note generation failed');
+    if (error instanceof PilotGenerationDenied) {
+      await auditAccessDenied(session.userId, { noteType, errorCode });
+      return { success: false, error: errorCode };
     }
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_generate_note', errorType: errorCode, userId: session.userId, noteType, isLLMError: error instanceof LLMError }, 'Note generation failed');
 
     // Audit failure (errors swallowed internally by auditService.log)
     await auditService.log({
       userId: session.userId,
-      action: error instanceof PilotGenerationDenied ? AuditAction.ACCESS_DENIED : AuditAction.NOTE_GENERATED,
+      action: AuditAction.NOTE_GENERATED,
       status: 'FAILURE',
       metadata: { noteType, errorCode },
       ipAddress: context.ipAddress,

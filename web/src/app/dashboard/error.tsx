@@ -6,6 +6,7 @@ import { SIGN_OUT_UNCONFIRMED_MESSAGE, toRequestFailure } from '@/lib/request-fa
 import { signOut } from '@/lib/sign-out';
 import { reportErrorBoundary } from '@/lib/telemetry';
 import { clearClipboard } from '@/lib/utils/clear-clipboard';
+import { RECORD_VIEW_LIMIT_DIGEST, RECORD_VIEW_LIMIT_MESSAGE } from '@/lib/record-view-limit';
 import { Alert, Button } from '@/components/ui';
 
 export default function DashboardError({
@@ -18,10 +19,19 @@ export default function DashboardError({
   const [isPending, startTransition] = useTransition();
   const [failed, setFailed] = useState(false);
 
-  const unavailable = error.digest === SESSION_UNAVAILABLE_DIGEST;
+  let title = 'Something went wrong';
+  let message = 'We encountered an unexpected error. Please try again or contact support if the problem persists.';
+  if (error.digest === SESSION_UNAVAILABLE_DIGEST) {
+    title = 'Temporarily unavailable';
+    message = SERVICE_UNAVAILABLE_MESSAGE;
+  } else if (error.digest === RECORD_VIEW_LIMIT_DIGEST) {
+    title = 'Too many records opened';
+    message = RECORD_VIEW_LIMIT_MESSAGE;
+  }
 
   useEffect(() => {
-    reportErrorBoundary(error, error.digest);
+    // Reaching the limit is expected, and the server has already logged it
+    if (error.digest !== RECORD_VIEW_LIMIT_DIGEST) reportErrorBoundary(error, error.digest);
   }, [error]);
 
   function handleSignOut() {
@@ -39,12 +49,10 @@ export default function DashboardError({
     <main id="main-content" tabIndex={-1} className="flex items-center justify-center py-32">
       <div className="text-center max-w-md px-6">
         <h1 className="text-2xl font-bold text-fn-text-primary mb-4">
-          {unavailable ? 'Temporarily unavailable' : 'Something went wrong'}
+          {title}
         </h1>
         <p className="text-fn-text-secondary mb-6">
-          {unavailable
-            ? SERVICE_UNAVAILABLE_MESSAGE
-            : 'We encountered an unexpected error. Please try again or contact support if the problem persists.'}
+          {message}
         </p>
         <div className="flex flex-col items-center gap-3">
           <Button onClick={retry}>

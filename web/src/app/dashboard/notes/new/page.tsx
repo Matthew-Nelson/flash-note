@@ -1,10 +1,10 @@
-import { redirect } from 'next/navigation';
-
-import { getSession } from '@/server/lib/get-session';
+import { getDashboardSession } from '@/server/lib/dashboard-session';
 import { findPatientById } from '@/server/dal';
 import { TopBar } from '@/components/TopBar';
 import { NoteGenerationForm } from '@/components/notes';
 import { auditService } from '@/server/services/audit';
+import { auditAccessDenied } from '@/server/lib/audit-access-denied';
+import { limitRecordViews } from '@/server/lib/limit-record-views';
 import { getRequestContext } from '@/server/lib/request-context';
 import { AuditAction } from '@/server/types';
 import { patientIdSchema } from '@/lib/schemas/patients';
@@ -24,24 +24,25 @@ interface Props {
  * patient.context as the server-authoritative generation-time snapshot.
  */
 export default async function NewNotePage({ searchParams }: Props) {
-  const session = await getSession();
-  if (!session) redirect('/login?reason=session_expired');
+  const session = await getDashboardSession();
 
   const sp = await searchParams;
   // An invalid or repeated ?patientId= is ignored rather than 404ing: the
   // param only preselects a patient, and the page works without one.
   const patientId = patientIdSchema.safeParse(sp.patientId);
+  if (patientId.success) await limitRecordViews(session.userId);
   const selectedPatient = patientId.success
     ? await findPatientById({ type: 'user', userId: session.userId }, patientId.data)
     : null;
 
-  if (patientId.success) {
+  if (selectedPatient) {
     const { ipAddress, userAgent } = await getRequestContext();
     await auditService.log({
-      userId: session.userId, action: selectedPatient ? AuditAction.PATIENT_VIEWED : AuditAction.ACCESS_DENIED,
-      status: selectedPatient ? 'SUCCESS' : 'FAILURE',
-      metadata: { source: 'new_note', patientId: patientId.data }, ipAddress, userAgent,
+      userId: session.userId, action: AuditAction.PATIENT_VIEWED, status: 'SUCCESS',
+      metadata: { source: 'new_note', patientId: selectedPatient.id }, ipAddress, userAgent,
     });
+  } else if (patientId.success) {
+    await auditAccessDenied(session.userId, { source: 'new_note', patientId: patientId.data });
   }
 
   return (

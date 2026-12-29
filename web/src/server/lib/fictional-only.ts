@@ -1,25 +1,15 @@
 import 'server-only';
 
-import { getRequestContext } from '@/server/lib/request-context';
-import { auditService } from '@/server/services/audit';
-import { AuditAction } from '@/server/types';
+import { auditAccessDenied } from '@/server/lib/audit-access-denied';
 import type { SessionData } from '@/server/types';
 
 /**
- * One of the checks in `guardAction`. The dashboard layout already redirects
- * these testers, but an action can be called without it.
+ * One of the checks in `guardAction`. Dashboard pages redirect
+ * these testers, but an action can be called without one.
  */
 export async function isFictionalOnlyUnconfirmed(session: SessionData, resource: string): Promise<boolean> {
   if (!session.mustConfirmFictionalOnly) return false;
 
-  const { ipAddress, userAgent } = await getRequestContext();
-  await auditService.log({
-    userId: session.userId,
-    action: AuditAction.ACCESS_DENIED,
-    status: 'FAILURE',
-    metadata: { reason: 'fictional_only_unconfirmed', resource },
-    ipAddress,
-    userAgent,
-  });
+  await auditAccessDenied(session.userId, { reason: 'fictional_only_unconfirmed', resource });
   return true;
 }

@@ -83,7 +83,7 @@ describe('rate limits while Redis is unavailable', () => {
     expect(inspect(thrown)).toContain('Rate limit check failed');
     expect(inspect(thrown)).not.toContain(KEY);
     expect(mockLoggerError).toHaveBeenCalledExactlyOnceWith(
-      { source: 'rate_limit', errorType: 'rate_limit_check_failed', limiter: 'api', requestAllowed: false, errorName: 'Error' },
+      { source: 'rate_limit', errorType: 'rate_limit_check_failed', limiter: 'api', errorName: 'Error' },
       expect.any(String)
     );
     expect(JSON.stringify(mockLoggerError.mock.calls)).not.toContain(KEY);

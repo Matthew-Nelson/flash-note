@@ -48,8 +48,8 @@ vi.mock('@/server/lib/request-context', () => ({
 
 vi.mock('@/server/lib/rate-limit', () => ({
   checkRateLimit: mockCheckRateLimit,
-  rateLimitKey: (ip: string, id?: string) => (id ? `${ip}:${id}` : ip),
   generateRateLimit: 'mock-limiter',
+  apiRateLimit: 'mock-api-limiter',
 }));
 
 // Mock DAL for org subscription — real checkSubscriptionAccess calls this

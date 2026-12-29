@@ -99,7 +99,7 @@ export const orgJoinRateLimit = createLimiter(5, '15 m', 'org_join', 'fail-close
 
 // --- Non-auth rate limiters ---
 
-/** 30 requests per 1 min, keyed by IP:userId */
+/** 30 requests per 1 min, keyed by userId */
 export const generateRateLimit = createLimiter(30, '1 m', 'generate', 'fail-open');
 
 /** 5 requests per 1 hour, keyed by userId */
@@ -142,7 +142,8 @@ export async function checkRateLimit(
         source: 'rate_limit',
         errorType: 'rate_limit_check_failed',
         limiter: limiter.name,
-        requestAllowed: false,
+        // A fail-open caller decides for itself what to do with the error
+        ...(!allowOnOutage && { requestAllowed: false }),
         errorName: error instanceof Error ? error.name : 'unknown',
       },
       'Rate limit check failed'
@@ -183,7 +184,7 @@ export async function isFirstRefusal(limiter: AuthRateLimiter, network: string):
 
 /**
  * Build a compound rate limit key.
- * Used for IP:email (login) or IP:userId (generate) keys.
+ * Used for IP:email (login) keys.
  */
 export function rateLimitKey(ip: string, identifier?: string): string {
   if (!identifier) return ip;

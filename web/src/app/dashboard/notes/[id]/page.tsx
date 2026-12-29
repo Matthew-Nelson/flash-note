@@ -1,9 +1,10 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
-import { getSession } from '@/server/lib/get-session';
+import { getDashboardSession } from '@/server/lib/dashboard-session';
 import { findClinicalNoteById, findVersionsByNoteId } from '@/server/dal';
 import { auditService } from '@/server/services/audit';
-import { auditRecordUnavailable } from '@/server/lib/record-unavailable';
+import { auditAccessDenied } from '@/server/lib/audit-access-denied';
+import { limitRecordViews } from '@/server/lib/limit-record-views';
 import { getRequestContext } from '@/server/lib/request-context';
 import { AuditAction } from '@/server/types';
 import { noteIdSchema } from '@/lib/schemas/notes';
@@ -26,8 +27,7 @@ interface Props {
  * Rule 8: session validated here — proxy.ts only does optimistic cookie check.
  */
 export default async function NoteDetailPage({ params }: Props) {
-  const session = await getSession();
-  if (!session) redirect('/login?reason=session_expired');
+  const session = await getDashboardSession();
 
   const { id } = await params;
   const idParsed = noteIdSchema.safeParse(id);
@@ -35,9 +35,10 @@ export default async function NoteDetailPage({ params }: Props) {
 
   const scope = { type: 'user' as const, userId: session.userId };
 
+  await limitRecordViews(session.userId);
   const note = await findClinicalNoteById(scope, idParsed.data);
   if (!note) {
-    await auditRecordUnavailable(session.userId, { source: 'note_page', noteId: idParsed.data });
+    await auditAccessDenied(session.userId, { source: 'note_page', noteId: idParsed.data });
     notFound();
   }
 

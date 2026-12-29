@@ -37,6 +37,17 @@ describe('instrumentation', () => {
       );
     });
 
+    it('logs a reached view limit as a warning', async () => {
+      const { onRequestError } = await import('./instrumentation');
+
+      const err = Object.assign(new Error('limit'), { digest: 'RECORD_VIEW_LIMIT' });
+      const request = { method: 'GET', path: '/dashboard/notes/1', headers: {} };
+      await onRequestError(err, request, { routeType: 'render', routePath: '/dashboard/notes/[id]' } as never);
+
+      expect(mockLogger.warn).toHaveBeenCalledOnce();
+      expect(mockLogger.error).not.toHaveBeenCalled();
+    });
+
     it('drops the query string from the logged URL', async () => {
       const { onRequestError } = await import('./instrumentation');
 

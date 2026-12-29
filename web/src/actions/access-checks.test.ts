@@ -52,7 +52,7 @@ const ACTIONS: Record<string, GuardedAction> = {
     call: () => notes.generateNoteAction(toFormData({ noteType: 'daily_note', quickNotes: 'Fictional knee pain improved.' })),
     resource: 'note_generation',
     limiter: generateRateLimit,
-    limitKey: (userId) => `203.0.113.7:${userId}`,
+    limitKey: (userId) => userId,
   },
   saveNoteAction: guarded('note', 'save-note', () => notes.saveNoteAction(toFormData({
     templateId: ID, noteType: 'daily_note', visitDate: '2026-01-05', quickNotes: 'Fictional knee pain.',

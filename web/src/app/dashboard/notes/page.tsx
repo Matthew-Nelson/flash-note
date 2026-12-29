@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 
-import { getSession } from '@/server/lib/get-session';
+import { getDashboardSession } from '@/server/lib/dashboard-session';
 import { findClinicalNotesByScope } from '@/server/dal';
 import { logger } from '@/server/lib/logger';
 import { notesListParamsSchema } from '@/lib/schemas';
@@ -37,8 +37,7 @@ interface Props {
  * shows.
  */
 export default async function NotesPage({ searchParams }: Props) {
-  const session = await getSession();
-  if (!session) redirect('/login?reason=session_expired');
+  const session = await getDashboardSession();
 
   const { page, noteType, patientId } = notesListParamsSchema.parse(
     await searchParams
