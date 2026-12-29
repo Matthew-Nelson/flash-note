@@ -32,11 +32,19 @@ interface ClientNoteDetailProps {
  *   - Wires usePhiCleanup so archive dialog state is cleared on logout /
  *     route change (Rule 4). Each EditableNoteSection clears its own draft.
  */
-export function ClientNoteDetail({ note, versions }: ClientNoteDetailProps) {
+export function ClientNoteDetail(loaded: ClientNoteDetailProps) {
   const router = useRouter();
+  const [{ note, versions }, setLatest] = useState(loaded);
   const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(
     new Date(note.updatedAt).toISOString(),
   );
+  // A refresh brings its text and token together. One that was requested before the
+  // last save can arrive after it, and must not bring the older text back.
+  const loadedAt = new Date(loaded.note.updatedAt).toISOString();
+  if (loaded.note !== note && loadedAt >= expectedUpdatedAt) {
+    setLatest(loaded);
+    setExpectedUpdatedAt(loadedAt);
+  }
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -56,7 +64,8 @@ export function ClientNoteDetail({ note, versions }: ClientNoteDetailProps) {
   usePhiCleanup(cleanupRef);
 
   function handleSaved(newUpdatedAt: string) {
-    setExpectedUpdatedAt(newUpdatedAt);
+    // A refresh during the save may already have brought a later one
+    setExpectedUpdatedAt((current) => (newUpdatedAt > current ? newUpdatedAt : current));
     // Refresh server data so VersionHistory repopulates for the edited section.
     router.refresh();
   }

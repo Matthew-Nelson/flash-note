@@ -1,7 +1,7 @@
 'use client';
 
 import { useDraftGuard } from '@/hooks/use-draft-guard';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { updateNoteSectionsAction } from '@/actions/notes';
 import { useEditFocus } from '@/hooks/use-edit-focus';
@@ -37,8 +37,9 @@ export interface EditableNoteSectionProps {
  * Conflict UX: when updateNoteSectionsAction returns
  * 'conflict', we render an inline alert (role="alert" aria-live="assertive")
  * with two actions — Refresh (reloads server state) and Copy my changes
- * (navigator.clipboard.writeText on the edit buffer so the clinician can
- * paste into the refreshed note).
+ * (navigator.clipboard.writeText on the edit buffer). A refresh that finds the
+ * note keeps unsaved text. If this section's own text changed, the latest is
+ * shown beside it, so that replacing it is the clinician's choice.
  */
 export function EditableNoteSection({
   noteId,
@@ -48,37 +49,55 @@ export function EditableNoteSection({
   onSaved,
   onRefreshRequested,
 }: EditableNoteSectionProps) {
-  // Track upstream content with a key so we can reset draft when the parent
-  // refreshes (router.refresh after successful save).
   const [tracked, setTracked] = useState({
+    // The last section from the parent. After a save, `upstream` is ahead of it until
+    // the parent refreshes.
+    received: section,
+    receivedAt: expectedUpdatedAt,
     upstream: section.content,
     draft: section.content,
     mode: 'read' as 'read' | 'edit',
+    changedElsewhere: false,
   });
-  // Sync pattern: when section.content changes, reset tracked state.
   // Using a render-time compare + setState is the React-approved reset idiom.
-  if (tracked.upstream !== section.content) {
-    setTracked({ upstream: section.content, draft: section.content, mode: 'read' });
+  // Compares the object, not its text: text put back elsewhere after a save here equals
+  // what was received before it, and would otherwise stay hidden.
+  if (tracked.received !== section) {
+    const latest = section.content;
+    const hasUnsavedText =
+      tracked.mode === 'edit' && tracked.draft !== tracked.upstream && tracked.draft !== latest;
+    setTracked({
+      received: section,
+      receivedAt: expectedUpdatedAt,
+      upstream: latest,
+      draft: hasUnsavedText ? tracked.draft : latest,
+      mode: tracked.mode,
+      changedElsewhere: hasUnsavedText && (tracked.changedElsewhere || latest !== tracked.upstream),
+    });
   }
   const mode = tracked.mode;
-  const { textRef, editRef } = useEditFocus(mode === 'edit');
+  const [isSaving, setIsSaving] = useState(false);
+  const { textRef, editRef } = useEditFocus(mode === 'edit', isSaving);
   const setMode = (m: 'read' | 'edit') => setTracked((t) => ({ ...t, mode: m }));
   const draft = tracked.draft;
   const setDraft = (value: string) => setTracked((t) => ({ ...t, draft: value }));
   const originalContent = tracked.upstream;
 
   const [errorCode, setErrorCode] = useState<string | null>(null);
-  const [conflict, setConflict] = useState(false);
+  // The token a save was refused with. Once the note has another, from a refresh or
+  // from saving another section, this one can be saved again.
+  const [refusedToken, setRefusedToken] = useState<string | null>(null);
+  const conflict = refusedToken === expectedUpdatedAt;
+  const canSaveAgain = refusedToken !== null && !conflict;
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
 
   const isDirty = mode === 'edit' && draft !== originalContent;
 
   // Rule 4: discard the unsaved draft on logout / route change.
   function clearDraft() {
-    setTracked((t) => ({ ...t, draft: t.upstream, mode: 'read' }));
+    setTracked((t) => ({ ...t, draft: t.upstream, mode: 'read', changedElsewhere: false }));
     setErrorCode(null);
-    setConflict(false);
+    setRefusedToken(null);
     setSavedMessage(null);
   }
   const cleanupRef = useRef(clearDraft);
@@ -92,36 +111,42 @@ export function EditableNoteSection({
   function handleEdit() {
     setMode('edit');
     setErrorCode(null);
-    setConflict(false);
+    setRefusedToken(null);
   }
 
   function handleDiscard() {
-    setDraft(originalContent);
-    setMode('read');
+    setTracked((t) => ({ ...t, draft: t.upstream, mode: 'read', changedElsewhere: false }));
     setErrorCode(null);
-    setConflict(false);
+    setRefusedToken(null);
   }
 
-  function handleSave() {
+  async function handleSave() {
     setErrorCode(null);
-    setConflict(false);
+    setRefusedToken(null);
     setSavedMessage(null);
-    startTransition(async () => {
-      const fd = new FormData();
-      fd.set('noteId', noteId);
-      fd.set('expectedUpdatedAt', expectedUpdatedAt);
-      fd.set('sections', JSON.stringify({ [section.sectionId]: draft }));
-      const result = await trackSave(updateNoteSectionsAction(fd)).catch(toRequestFailure('request_failed'));
-      if (result.success) {
-        setTracked({ upstream: draft, draft, mode: 'read' });
-        setSavedMessage('Section saved.');
-        onSaved?.(new Date(result.data.note.updatedAt).toISOString());
-      } else if (result.error === 'conflict') {
-        setConflict(true);
-      } else {
-        setErrorCode(result.error);
-      }
-    });
+    // Not a transition: one would stay pending, with the editor disabled, until the
+    // refresh that onSaved starts has finished.
+    setIsSaving(true);
+    const fd = new FormData();
+    fd.set('noteId', noteId);
+    fd.set('expectedUpdatedAt', expectedUpdatedAt);
+    fd.set('sections', JSON.stringify({ [section.sectionId]: draft }));
+    const result = await trackSave(updateNoteSectionsAction(fd)).catch(toRequestFailure('request_failed'));
+    setIsSaving(false);
+    if (result.success) {
+      const savedAt = new Date(result.data.note.updatedAt).toISOString();
+      setTracked((t) => {
+        // A refresh during the save can bring text saved elsewhere after it. Keep that.
+        const latest = t.receivedAt > savedAt ? t.upstream : draft;
+        return { ...t, upstream: latest, draft: latest, mode: 'read', changedElsewhere: false };
+      });
+      setSavedMessage('Section saved.');
+      onSaved?.(savedAt);
+    } else if (result.error === 'conflict') {
+      setRefusedToken(expectedUpdatedAt);
+    } else {
+      setErrorCode(result.error);
+    }
   }
 
   async function handleCopyChanges() {
@@ -135,6 +160,8 @@ export function EditableNoteSection({
   }
 
   function handleRefresh() {
+    // The Refresh button goes away with the alert
+    textRef.current?.focus();
     onRefreshRequested?.();
   }
 
@@ -160,12 +187,10 @@ export function EditableNoteSection({
         )}
       </header>
 
-      {/* Conflict alert — Alert itself has role="alert"; we add
-          aria-live="assertive" on the wrapping div so screen readers
-          immediately announce even if the Alert unmounts/remounts. */}
-      {conflict && (
-        <div aria-live="assertive" className="mb-3">
-          <Alert variant="error">
+      {/* Always present, so that what appears in it is announced (Rule 13) */}
+      <div aria-live="assertive">
+        {conflict && (
+          <Alert variant="error" className="mb-3">
             <div>
               <p className="font-semibold mb-2">
                 This note was modified elsewhere. Refresh to see the latest version.
@@ -180,15 +205,25 @@ export function EditableNoteSection({
               </div>
             </div>
           </Alert>
-        </div>
-      )}
-
-      {/* Generic error */}
-      {errorCode && !conflict && (
-        <div aria-live="assertive" className="mb-3">
-          <Alert variant="error">{mapNoteError(errorCode)}</Alert>
-        </div>
-      )}
+        )}
+        {tracked.changedElsewhere && !conflict && (
+          <Alert variant="error" className="mb-3">
+            <p className="font-semibold mb-2">
+              {canSaveAgain && 'Your text isn’t saved yet. '}
+              This section was changed elsewhere. Saving will replace this latest text:
+            </p>
+            <p className="whitespace-pre-wrap">{originalContent}</p>
+          </Alert>
+        )}
+        {canSaveAgain && isDirty && !tracked.changedElsewhere && (
+          <Alert variant="warning" className="mb-3">
+            This section isn’t saved yet. The rest of the note has changed, so check it, then save again.
+          </Alert>
+        )}
+        {errorCode && !conflict && (
+          <Alert variant="error" className="mb-3">{mapNoteError(errorCode)}</Alert>
+        )}
+      </div>
 
       {/* Save confirmation (polite) */}
       <div aria-live="polite" className="sr-only">
@@ -197,7 +232,7 @@ export function EditableNoteSection({
 
       {mode === 'read' ? (
         <div className="whitespace-pre-wrap text-fn-base text-fn-text-primary">
-          {section.content}
+          {originalContent}
         </div>
       ) : (
         <div>
@@ -212,25 +247,25 @@ export function EditableNoteSection({
             rows={8}
             maxLength={10000}
             className="input-field w-full px-3 py-2 resize-y"
-            disabled={isPending}
+            disabled={isSaving}
           />
           <div className="mt-2 flex gap-2 justify-end">
             <Button
               variant="secondary"
               size="sm"
               onClick={handleDiscard}
-              disabled={isPending}
+              disabled={isSaving}
             >
               Discard changes
             </Button>
             <Button
               variant="primary"
               size="sm"
-              onClick={handleSave}
-              loading={isPending}
-              aria-busy={isPending}
+              onClick={() => void handleSave()}
+              loading={isSaving}
+              aria-busy={isSaving}
             >
-              {isPending ? 'Saving…' : 'Save section'}
+              {isSaving ? 'Saving…' : 'Save section'}
             </Button>
           </div>
         </div>

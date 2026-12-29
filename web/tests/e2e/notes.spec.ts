@@ -297,12 +297,54 @@ test.describe('Note generation', () => {
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('Discharge next visit.');
     await plan.getByRole('button', { name: 'Save section' }).press('Enter');
-    // The page refreshes after a save, and the section can't be edited until it has
-    await expect(plan.getByRole('button', { name: 'History (2 edits)' })).toBeVisible();
+    await expect(plan.getByText('Discharge next visit.')).toBeVisible();
     await expect(edit).toBeFocused();
     await edit.press('Enter');
     await plan.getByRole('button', { name: 'Discard changes' }).press('Enter');
     await expect(edit).toBeFocused();
+  });
+
+  test('after a conflict, refreshing keeps the unsaved text and lets it be saved', async ({ context, page }) => {
+    const user = await signInNewUser(page, { label: 'edit-conflict' });
+    const note = await createNote(user.id, { subjective: 'Knee pain.' });
+    const other = await context.newPage();
+    for (const tab of [page, other]) await tab.goto(`/dashboard/notes/${note.id}`);
+
+    async function edit(tab: Page, title: string, text: string) {
+      const section = tab.getByRole('region', { name: title });
+      await section.getByRole('button', { name: `Edit ${title} section` }).click();
+      await fill(section.getByRole('textbox'), text);
+      return section;
+    }
+    async function saveElsewhere(title: string, text: string) {
+      const section = await edit(other, title, text);
+      await section.getByRole('button', { name: 'Save section' }).click();
+      await expect(section.getByText(text)).toBeVisible();
+    }
+
+    // Another section changed: the refresh is enough
+    const mine = await edit(page, 'Subjective', 'Knee pain 2/10.');
+    await saveElsewhere('Plan', 'Discharge next visit.');
+    await mine.getByRole('button', { name: 'Save section' }).click();
+    await mine.getByRole('button', { name: 'Refresh' }).click();
+    await expect(page.getByText('Discharge next visit.')).toBeVisible();
+    await expect(mine.getByRole('alert')).toContainText('This section isn’t saved yet.');
+    await expect(mine.getByRole('textbox')).toHaveValue('Knee pain 2/10.');
+    await mine.getByRole('button', { name: 'Save section' }).click();
+    await expect(mine.getByRole('textbox')).toHaveCount(0);
+    await expect(mine.getByText('Knee pain 2/10.')).toBeVisible();
+
+    // The same section changed: the other text is shown before it is replaced
+    await edit(page, 'Subjective', 'My version.');
+    await other.reload();
+    await saveElsewhere('Subjective', 'Their version.');
+    await mine.getByRole('button', { name: 'Save section' }).click();
+    await mine.getByRole('button', { name: 'Refresh' }).click();
+    await expect(mine.getByRole('alert')).toContainText('Their version.');
+    await expect(mine.getByRole('textbox')).toHaveValue('My version.');
+    await mine.getByRole('button', { name: 'Save section' }).click();
+    await expect(mine.getByText('My version.')).toBeVisible();
+    await expect(mine.getByRole('button', { name: 'History (3 edits)' })).toBeVisible();
   });
 
   test('the saved note shows the additional context the draft was written from', async ({ page }) => {
