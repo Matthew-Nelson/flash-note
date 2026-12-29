@@ -22,6 +22,19 @@ All testing uses fictional, role-played visits. [Before real patients](#before-r
 - **Recording is always visible,** with pause, stop, and discard. It stops at a maximum length or after a long silence. One recording runs at a time for each user.
 - **Sign-out clears audio at once.** An outage (`503`) never does.
 
+## Lost connections and interrupted recordings
+
+These are different problems. A lost connection delays the text. An interrupted microphone loses the words.
+
+| What happens | Result |
+|---|---|
+| Wi-Fi drops, page stays open | Recording continues. Files wait in memory and upload when it returns |
+| Wi-Fi is still down at the end of the visit | The page says how many minutes are waiting and warns before closing |
+| Page, browser, or device closes while files wait | Those minutes are lost, because unsent audio is never on disk. Earlier full-visit text is on the server |
+| Phone call, locked screen, or switching apps on a phone or tablet | The microphone may stop. FlashNote shows this at once, marks the missing time, and offers a dictated recap |
+
+**Computers are for full visits; phones and tablets are for dictation.** The extension runs in desktop Chrome only. On a phone or tablet the web app keeps the screen on while recording, and treats a muted or ended microphone as an interruption. Developer reports say iOS Safari suspends recording when the screen locks or the page leaves the foreground, so phase 0 tests it on a real device. Reliable full visits on a phone would probably need a native app, which is not planned.
+
 ## Server
 
 | Route | Phase | Purpose |
@@ -88,6 +101,7 @@ A throwaway extension and scripts, kept outside this repo. **Write the accuracy 
 
 - [ ] Record for an hour with the panel closed and another tab in front. Every file plays, and nothing is lost at the joins
 - [ ] Record what happens on sleep, screen lock, a change of microphone, and a Chrome restart
+- [ ] On an iPhone and an iPad, record through a lost connection, a locked screen, a phone call, and an app switch
 - [ ] Ask for the microphone from the permission page, then use it from the offscreen document
 - [ ] Connect, hand off, and sign out by page messaging, on a production build with its content security policy
 - [ ] Transcribe scripted visits with `gemini-3.5-transcribe` and the default Flash-Lite model, with and without a physical therapy word list. Count wrong numbers, sides, and negations
@@ -103,6 +117,7 @@ The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/
 - [ ] Recorder in `web/`, tested with failed and out-of-order uploads
 - [ ] Transcription route and service, plus a mock for `USE_MOCK_AI`
 - [ ] Listening UI in the note form, inserting text at the cursor without exceeding the limit
+- [ ] Lost connections and interrupted microphones handled as described above, on computers, phones, and tablets
 - [ ] Numbers, sides, and negations highlighted for checking
 - [ ] `Permissions-Policy` allows the microphone for our own pages (`web/next.config.ts`)
 
@@ -127,8 +142,6 @@ The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/
 - [ ] Fact extraction, tested with invented quotes, changed numbers, and spoken instructions to the model
 - [ ] Recap, review list, and waiting-for-review list
 - [ ] Resume after a crash
-
-The web version is for computers only at first. Phones may stop recording when the screen locks.
 
 **Done when** full visits meet the accuracy bar, and reviewers catch errors we plant on purpose.
 
