@@ -6,15 +6,17 @@ import { SIGN_OUT_UNCONFIRMED_MESSAGE, toRequestFailure } from '@/lib/request-fa
 import { signOut } from '@/lib/sign-out';
 import { clearClipboard } from '@/lib/utils/clear-clipboard';
 
-export function LogoutButton() {
+/** `inSidebar` fills the dark sidebar's width with an outline. */
+export function LogoutButton({ inSidebar = false }: { inSidebar?: boolean }) {
   const [isPending, startTransition] = useTransition();
   const [failed, setFailed] = useState(false);
 
   return (
     <>
       <Button
-        variant="secondary"
+        variant={inSidebar ? 'sidebar' : 'secondary'}
         size="sm"
+        className={inSidebar ? 'w-full' : undefined}
         disabled={isPending}
         onClick={() => {
           setFailed(false);

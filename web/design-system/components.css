@@ -79,6 +79,28 @@
   background-color: var(--fn-card-bg);
 }
 
+/* Outline Button - For the dark sidebar */
+.btn-sidebar {
+  color: var(--fn-sidebar-text);
+  background-color: transparent;
+  border: 1px solid var(--fn-sidebar-text);
+  border-radius: var(--fn-radius-base);
+  font-weight: var(--fn-font-medium);
+  transition: background-color var(--fn-transition-base) var(--fn-ease-default),
+              color var(--fn-transition-base) var(--fn-ease-default);
+  cursor: pointer;
+}
+
+.btn-sidebar:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--fn-sidebar-text-active);
+}
+
+.btn-sidebar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Ghost Button - Transparent with slate hover */
 .btn-ghost {
   color: var(--fn-text-secondary);
