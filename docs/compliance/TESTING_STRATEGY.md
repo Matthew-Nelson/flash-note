@@ -114,6 +114,8 @@ Provider: v8. Measured scope: `src/lib/**`, `src/components/**`, `src/server/**`
 
 Thresholds (lines, functions, branches, statements): **95 / 95 / 95 / 95**. Vitest exits non-zero when any is below threshold.
 
+Local `pnpm test:coverage` prints coverage totals. Open `coverage/index.html` for file details. CI and `pnpm test:ci` also print the file table.
+
 Enforcement points:
 
 - CI runs `pnpm test:ci`, which includes `--coverage`, so thresholds fail the job.
