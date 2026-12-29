@@ -1,6 +1,6 @@
 # FlashNote Roadmap
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-28
 
 [GitHub Issues](https://github.com/Matthew-Nelson/flash-note/issues) tracks actionable work. The [pilot milestone](https://github.com/Matthew-Nelson/flash-note/milestone/1) lists work required for the fictional-data evaluation. The [launch checklist](./LAUNCH_CHECKLIST.md) records operator procedures and release verification.
 
@@ -15,7 +15,7 @@ What is built in this branch:
 - **Auth.** Email/password signup with invite-code gating, email verification, password reset, opaque-token cookie sessions (24h idle, 7-day absolute), progressive lockout, and Upstash rate limiting.
 - **Note generation.** Gemini via the existing provider; production config enforces Vertex AI with ADC. Template-driven prompts with explicit Gemini safety settings. A check for degrees, strength grades, minutes and percentages missing from the input, listed on the review screen. Patient context injected into generation. SOAP cards with inline editing and per-section copy. Only SOAP notes can be generated for now: a template with any other section is refused before the model is called. A custom template builder stays under [Ideas](#ideas-not-scheduled).
 - **PHI storage.** Patients (create, edit, archive, persistent context). Clinical notes with append-only versions. Note templates. Per-user style preferences. Notes list with literal text search over note content (#118). A generated note is reviewed in place of the form and saved, then opens on its own page.
-- **Pilot mode.** Email-bound invites, seven-day grants with revocation, per-user and shared generation limits with an operator pause, an operator CLI, and a manual Cloud Run deploy workflow. Deployed to Cloud Run and Neon on 2026-12-26. The first end-to-end rehearsal passed that day, with a few checks still open ([checklist](./LAUNCH_CHECKLIST.md#fictional-data-pilot)). No outside testers have been invited. New recruiter accounts start with two fictional visits (#178); this was merged on 2026-12-26 after that deployment and is not on the pilot yet.
+- **Pilot mode.** Email-bound invites, seven-day grants with revocation, per-user and shared generation limits with an operator pause, an operator CLI, and a manual Cloud Run deploy workflow. First deployed to Cloud Run and Neon on 2026-12-26 and last updated on 2026-12-28, with a few checks still open ([checklist](./LAUNCH_CHECKLIST.md#fictional-data-pilot)). No outside testers have been invited. New recruiter accounts start with two fictional visits (#178), which has not been checked on the pilot yet.
 - **Billing.** Stripe checkout, customer portal, and webhooks with idempotency and retry-safe rollback. Trial expiry enforced.
 - **Logging.** Pino with the GCP config, PHI redaction paths, and a client telemetry endpoint (`/api/telemetry`). Sentry has been removed.
 - **UI.** Sidebar dashboard layout and redesigned auth and marketing pages. Polish pass done: 44px touch targets, print stylesheet, reduced motion, 375px layouts.
@@ -30,7 +30,7 @@ The invite-only, fictional-data pilot is FlashNote's only planned deployment. Pr
 
 ### Private evaluation
 
-Use named, expiring accounts in the synthetic-only Cloud Run environment. Before inviting a PT, finish the [fictional-patients-only acknowledgement](https://github.com/Matthew-Nelson/flash-note/issues/182). Learn [note accuracy](https://github.com/Matthew-Nelson/flash-note/issues/158) from the PT's feedback while they use the pilot, with few, easy requests. The AI can misread very terse shorthand, such as a number with no unit, so PTs are told to check every number and unit. Before giving recruiters their own accounts, confirm the seeded cases on the deployed pilot ([checklist](./LAUNCH_CHECKLIST.md#before-recruiter-demos)). Use invite redemption, quota hits, and repeat note completion to evaluate the pilot. Keep usage reporting and logs free of note content.
+Use named, expiring accounts in the synthetic-only Cloud Run environment. Before inviting a PT, finish the [remaining checks](./LAUNCH_CHECKLIST.md#before-inviting-a-physical-therapist). Learn [note accuracy](https://github.com/Matthew-Nelson/flash-note/issues/158) from the PT's feedback while they use the pilot, with few, easy requests. The AI can misread very terse shorthand, such as a number with no unit, so PTs are told to check every number and unit. Before giving recruiters their own accounts, confirm the seeded cases on the deployed pilot ([checklist](./LAUNCH_CHECKLIST.md#before-recruiter-demos)). Use invite redemption, quota hits, and repeat note completion to evaluate the pilot. Keep usage reporting and logs free of note content.
 
 ### Recruiter access and spend decisions
 
