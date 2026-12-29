@@ -92,7 +92,7 @@ These are requirements, not guidelines. Code and docs cite them by number, so ne
 
 ### Rule 1: Multi-Step Security Operations MUST Use Database Transactions
 
-Writes that must succeed or fail together MUST run in `withTransaction` (`web/src/server/db/transaction.ts`), using the `client` it passes in. Sequential `pool.query()` calls guarantee nothing. Any throw rolls back and is rethrown; for an expected refusal, throw `new TransactionAbort('error_code')`.
+Writes that must succeed or fail together MUST run in `withTransaction` (`web/src/server/db/transaction.ts`), using the `client` it passes in. Sequential `pool.query()` calls guarantee nothing. Any throw rolls back and is rethrown. For an expected refusal, throw the service’s [typed TransactionAbort subclass](#error-codes) when available. Otherwise throw `new TransactionAbort('error_code')`.
 
 This covers any multi-table write, including sign-in, registration, and password reset, which must update the password, delete every session, and reset the lockout together. Two paths keep their own transaction on one client: `withBillingTransaction` (`web/src/server/dal/users.ts`) and the pilot generation reservation (`web/src/server/dal/pilot-generation.ts`).
 
