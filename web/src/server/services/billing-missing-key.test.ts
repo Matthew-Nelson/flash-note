@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
-// Separate file: the config mock must omit STRIPE_SECRET_KEY, which the main
-// billing.test.ts provides at module scope.
+// Separate file: the config mock must omit STRIPE_SECRET_KEY, which the shared
+// billing-service-setup.ts provides at module scope.
 vi.mock('@/server/db/config', () => ({
   config: {
     STRIPE_SECRET_KEY: undefined,
