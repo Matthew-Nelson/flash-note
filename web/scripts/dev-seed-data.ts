@@ -28,8 +28,9 @@ export interface SeedPatient {
 }
 
 /**
- * Every person here is invented. Like the recruiter cases, a note states only
- * what its own shorthand or patient context records. Notes are oldest first.
+ * Every person here is invented. Like the recruiter cases, a draft in `soap`
+ * states only what its own shorthand or patient context records; `reviewedPlan`
+ * is the clinician's and may add to it. Notes are oldest first.
  */
 export const SEED_PATIENTS: SeedPatient[] = [
   {

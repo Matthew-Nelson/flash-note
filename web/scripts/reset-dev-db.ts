@@ -100,7 +100,8 @@ async function seed() {
       noteType, templateId: SOAP_TEMPLATE_ID, patientId, quickNotes, patientContext, sections: draft,
     });
     const note = await saveNote(session, {}, saveNoteSchema.parse({
-      visitDate: daysFromNow(-seedNote.daysAgo).toISOString().slice(0, 10),
+      // The local date, as the form sends it: UTC is already tomorrow on a US evening. en-CA is YYYY-MM-DD.
+      visitDate: daysFromNow(-seedNote.daysAgo).toLocaleDateString('en-CA'),
       templateId: SOAP_TEMPLATE_ID,
       patientId,
       noteType,
@@ -137,6 +138,7 @@ async function seed() {
       }
     }
     // Lists sort by when a note was saved, so save in visit order across patients.
+    // The sample case is saved with its account, so its two notes are always last.
     saves.sort((a, b) => b.daysAgo - a.daysAgo);
     for (const { save } of saves) await save();
     for (const id of archivedIds) await archivePatientRecord(active, {}, id);
@@ -148,7 +150,8 @@ async function seed() {
 async function main() {
   await recreateDatabase();
   await seed();
-  console.log(`\n${DB_NAME} is ready. Password for every account: ${PASSWORD}`);
+  console.log(`\n${DB_NAME} is ready. The app uses it only if DATABASE_URL is ${DATABASE_URL}`);
+  console.log(`Password for every account: ${PASSWORD}`);
   console.log('  test@example.com     active subscription, patients and notes');
   console.log('  new@example.com      14-day trial, no records');
   console.log('  expired@example.com  trial ended, no records');
