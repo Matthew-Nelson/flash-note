@@ -137,3 +137,100 @@ describe('signOut', () => {
     save.resolve({ success: true });
   });
 });
+
+describe('sign-out in another window', () => {
+  /** Delivers to every other channel of the same name, as browsers do, but not to the sender. */
+  class FakeChannel extends EventTarget {
+    static open: FakeChannel[] = [];
+    constructor(readonly name: string) {
+      super();
+      FakeChannel.open.push(this);
+    }
+    postMessage(data: unknown) {
+      for (const channel of FakeChannel.open) {
+        if (channel !== this && channel.name === this.name) channel.dispatchEvent(new MessageEvent('message', { data }));
+      }
+    }
+  }
+
+  /** Each window loads its own copy of the module. */
+  const openWindow = async () => {
+    vi.resetModules();
+    return import('./sign-out');
+  };
+
+  beforeEach(() => {
+    FakeChannel.open = [];
+    vi.stubGlobal('BroadcastChannel', FakeChannel);
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('location', { replace });
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+  });
+
+  it('clears and redirects the other windows, not the one that signed out', async () => {
+    const [here, there] = [await openWindow(), await openWindow()];
+    const [clearHere, clearThere] = [vi.fn(), vi.fn(() => expect(replace).not.toHaveBeenCalled())];
+    here.followSignOutElsewhere(clearHere);
+    there.followSignOutElsewhere(clearThere);
+
+    void here.signOut(Promise.resolve(true));
+
+    // Once for each window
+    await vi.waitFor(() => expect(replace.mock.calls).toEqual([['/login'], ['/login']]));
+    expect(clearThere).toHaveBeenCalledOnce();
+    expect(clearHere).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['fails', { success: false }, SAVE_UNCONFIRMED],
+    ['succeeds', { success: true }, '/login'],
+  ])('clears at once, then waits for a save in progress, which %s', async (_how, result, target) => {
+    const here = await openWindow();
+    const there = await openWindow();
+    const { trackSave } = await import('./pending-saves');
+    const save = Promise.withResolvers<{ success: boolean }>();
+    void trackSave(save.promise);
+    const clear = vi.fn();
+    there.followSignOutElsewhere(clear);
+
+    void here.signOut(Promise.resolve(true));
+    await vi.waitFor(() => expect(clear).toHaveBeenCalledOnce());
+    expect(replace.mock.calls).toEqual([['/login']]); // Only the window that signed out
+
+    save.resolve(result);
+    await vi.waitFor(() => expect(replace.mock.calls).toEqual([['/login'], [target]]));
+  });
+
+  it('says nothing when the session may still be live', async () => {
+    const [here, there] = [await openWindow(), await openWindow()];
+    const clear = vi.fn();
+    there.followSignOutElsewhere(clear);
+    fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
+
+    await expect(here.signOut(Promise.resolve(true))).rejects.toThrow();
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it('stops listening when unsubscribed', async () => {
+    const [here, there] = [await openWindow(), await openWindow()];
+    const clear = vi.fn();
+    there.followSignOutElsewhere(clear)();
+
+    void here.signOut(Promise.resolve(true));
+
+    await vi.waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it('still finishes signing out, and reports it, when the other windows cannot be told', async () => {
+    const sendBeacon = vi.fn();
+    vi.stubGlobal('navigator', { sendBeacon });
+    const here = await openWindow();
+    vi.spyOn(FakeChannel.prototype, 'postMessage').mockImplementation(() => { throw new Error('Channel closed'); });
+
+    void here.signOut(Promise.resolve(true));
+
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith('/login'));
+    expect(sendBeacon).toHaveBeenCalledOnce();
+  });
+});

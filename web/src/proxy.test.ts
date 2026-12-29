@@ -85,6 +85,42 @@ describe('Proxy', () => {
       expect(csp).toContain("img-src 'self' data: blob:");
     });
 
+    describe('framing by the browser extension', () => {
+      const EXTENSION_ID = 'abcdefghijklmnopabcdefghijklmnop';
+      const framing = (response: Response) =>
+        response.headers.get('Content-Security-Policy')?.match(/frame-ancestors [^;]*/)?.[0];
+
+      it('allows only the configured extension', () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        vi.stubEnv('EXTENSION_ID', EXTENSION_ID);
+        expect(framing(proxy(createRequest('https://flashnote.co/login'))))
+          .toBe(`frame-ancestors chrome-extension://${EXTENSION_ID}`);
+      });
+
+      it.each([
+        ['empty', ''],
+        ['a wildcard', '*'],
+        ['too short', 'abc'],
+        ['outside the ID alphabet', 'z'.repeat(32)],
+        ['an ID with another source after it', `${EXTENSION_ID} https://evil.example`],
+        ['an ID with another directive after it', `${EXTENSION_ID}; script-src *`],
+        ['an ID with a newline after it', `${EXTENSION_ID}\n`],
+      ])('blocks all framing when the ID is %s', (_what, id) => {
+        vi.stubEnv('NODE_ENV', 'production');
+        vi.stubEnv('EXTENSION_ID', id);
+        expect(framing(proxy(createRequest('https://flashnote.co/login')))).toBe("frame-ancestors 'none'");
+      });
+
+      it('enforces the rule in development, where the rest of the policy only reports', () => {
+        vi.stubEnv('NODE_ENV', 'development');
+        vi.stubEnv('EXTENSION_ID', EXTENSION_ID);
+        const response = proxy(createRequest('https://flashnote.co/login'));
+        expect(response.headers.get('Content-Security-Policy'))
+          .toBe(`frame-ancestors chrome-extension://${EXTENSION_ID}`);
+        expect(response.headers.has('Content-Security-Policy-Report-Only')).toBe(true);
+      });
+    });
+
     it('uses a UUID-formatted nonce in the CSP header', () => {
       vi.stubEnv('NODE_ENV', 'production');
       const response = proxy(createRequest('https://flashnote.co/'));

@@ -13,6 +13,7 @@ Business formation, insurance, tax, and marketing tasks are not tracked in this 
 | `web/` (the app) | By hand: run CI and E2E on `main` ([commands](#release-checks)), then run [Deploy Pilot](../.github/workflows/deploy-pilot.yml) from `main` and approve it. |
 | `site/` (`flashnote.co`) | Automatically, when a change under `site/` reaches `main`. Cloudflare Workers Builds runs it. The trigger is set in Cloudflare, on the `flashnote-site` Worker, not in this repo. It needs the Cloudflare Workers & Pages GitHub app to have access to this repository. |
 | `edge/` (`pilot.flashnote.co`) | By hand, after merging. See below. |
+| `extension/` | Not published yet. The pilot refuses to be framed until the `PILOT_EXTENSION_ID` variable is set in the `pilot` environment and the app is redeployed. |
 
 To deploy a change to `edge/`, log in to Wrangler and run this from an up-to-date `main`:
 

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { E2E_BASE_URL, E2E_BUILT, E2E_DATABASE_URL, E2E_PORT } from './tests/e2e/setup/env';
+import { E2E_BASE_URL, E2E_BUILT, E2E_DATABASE_URL, E2E_PORT, EXTENSION_ID } from './tests/e2e/setup/env';
 
 const OUTAGE_SPEC = /outage\.spec\.ts/;
 
@@ -102,6 +102,7 @@ export default defineConfig({
       DATABASE_URL: E2E_DATABASE_URL,
       E2E_DATABASE_URL,
       WEB_URL: E2E_BASE_URL,
+      EXTENSION_ID,
       USE_MOCK_AI: 'true',
       REGISTRATION_MODE: 'open',
       // No proxy in front of the dev server

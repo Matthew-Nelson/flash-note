@@ -1,8 +1,10 @@
 'use client';
 
 import { DraftContext } from '@/hooks/use-draft-guard';
+import { followSignOutElsewhere } from '@/lib/sign-out';
 import { usePathname } from 'next/navigation';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Sidebar } from './Sidebar';
 
 // Tailwind's `lg`, where the drawer gives way to the static sidebar
@@ -42,6 +44,13 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
     focusTarget.current = target;
     setSidebarOpen(false);
   }
+
+  // Rule 4: the session is gone for every window, so none may keep showing patient data
+  useEffect(() => followSignOutElsewhere(() => {
+    // Flushed, or an unsaved draft would raise the browser's "Leave site?" prompt
+    // with the patient data still behind it.
+    flushSync(() => window.dispatchEvent(new CustomEvent('flashnote:logout')));
+  }), []);
 
   useEffect(() => {
     if (!sidebarOpen) return;

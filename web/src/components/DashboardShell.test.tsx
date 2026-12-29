@@ -1,7 +1,17 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
+import { useRef, useState } from 'react';
 import { DashboardShell, useSidebar } from './DashboardShell';
+
+const elsewhere = vi.hoisted(() => ({ clear: () => {} }));
+vi.mock('@/lib/sign-out', () => ({
+  followSignOutElsewhere: (clear: () => void) => {
+    elsewhere.clear = clear;
+    return () => {};
+  },
+}));
 
 // Mock Sidebar to isolate DashboardShell tests
 vi.mock('./Sidebar', () => ({
@@ -41,6 +51,20 @@ function ContextReader() {
 describe('DashboardShell', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', () => new EventTarget());
+  });
+
+  it('has cleared patient data by the time it answers a sign-out in another window', () => {
+    function Note() {
+      const [text, setText] = useState('Fictional note text');
+      usePhiCleanup(useRef(() => setText('')));
+      return <p data-testid="note">{text}</p>;
+    }
+    render(<DashboardShell user={{ email: 'test@example.com' }}><Note /></DashboardShell>);
+
+    act(() => {
+      elsewhere.clear();
+      expect(screen.getByTestId('note')).toBeEmptyDOMElement();
+    });
   });
 
   it('renders children', () => {
