@@ -135,5 +135,5 @@ Enforcement points:
 - No DAST and no secret scanning in `.github/workflows/`. The only security scan is `pnpm audit`, which is advisory.
 - E2E clipboard coverage is one test (`notes.spec.ts`: copy, then sign out clears the clipboard). Other copy paths are not covered in e2e.
 - No e2e spec exercises rate-limit behavior or its user-facing message. Rate limiting is mocked in the integration test above.
-- Only e2e tests tagged `@webkit` also run in WebKit, Safari's engine. Playwright's build is not Safari itself, and CI runs it on Linux, so check a release that changes forms or dialogs in Safari too. Firefox is not tested.
+- Only e2e tests tagged `@webkit` also run in WebKit, Safari's engine. Playwright's build is not Safari itself, and CI runs it on Linux, where date fields have no editor, so check a release that changes forms or dialogs in Safari too. Firefox is not tested.
 - The production smoke test does not cover service-account sign-in to Vertex AI, a TLS connection to PostgreSQL, real Upstash or pilot mode. It runs `next start`, while the release container runs `web/server.js` from the standalone build.

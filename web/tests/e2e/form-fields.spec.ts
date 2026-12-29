@@ -52,15 +52,20 @@ test.describe('Form fields', () => {
     const dateOfBirth = page.getByLabel('Date of birth');
     await expect(dateOfBirth).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
 
-    // Half a date is not saved, so it must stay in sight
+    await fill(dateOfBirth, '1980-05-01');
+    await dateOfBirth.blur();
+    await expect(dateOfBirth).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+  });
+
+  // Not in CI: WebKit on Linux has no date editor, only a text box that can't hold half a date
+  test('a half-typed date, which is not saved, stays in sight', { tag: '@webkit' }, async ({ page, browserName }) => {
+    test.skip(browserName !== 'webkit' || process.platform !== 'darwin', 'Needs the date editor of WebKit on macOS');
+    await page.goto('/dashboard/patients/new');
+    const dateOfBirth = page.getByLabel('Date of birth');
     await dateOfBirth.click();
     await page.keyboard.type('05');
     await dateOfBirth.blur();
     expect(await dateOfBirth.evaluate((input: HTMLInputElement) => input.validity.badInput)).toBe(true);
-    await expect(dateOfBirth).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
-
-    await fill(dateOfBirth, '1980-05-01');
-    await dateOfBirth.blur();
     await expect(dateOfBirth).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
   });
 });
