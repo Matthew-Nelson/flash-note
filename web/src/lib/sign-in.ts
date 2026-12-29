@@ -22,9 +22,9 @@ export function announceSignIn(userId: string): void {
   }
 }
 
-/** For the login page: someone has signed in, so there is nothing left to do here. */
-export function followSignInElsewhere(): () => void {
-  return listen(() => window.location.replace('/dashboard'));
+/** For the login page. Returns a function that stops listening. */
+export function followSignInElsewhere(onSignIn: () => void): () => void {
+  return listen(onSignIn);
 }
 
 /**

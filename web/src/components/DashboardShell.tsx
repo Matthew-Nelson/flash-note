@@ -112,43 +112,48 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
     return () => observer.disconnect();
   }, [sidebarOpen, pathname]);
 
-  if (sessionTaken) {
-    return (
-      <main id="main-content" tabIndex={-1} className="flex items-center justify-center py-32">
-        <div className="text-center max-w-md px-6">
-          <h1 className="text-2xl font-bold text-fn-text-primary mb-4">Signed out</h1>
-          <p className="text-fn-text-secondary">{sessionTaken}</p>
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <SidebarContext.Provider value={{ openSidebar }}>
-      <DraftContext.Provider value={drafts}>
-        <div className="flex min-h-screen">
-          <Sidebar
-            user={user}
-            isOpen={sidebarOpen}
-            onClose={() => closeSidebar('opener')}
-            onNavigate={href => closeSidebar({ mainOf: href })}
-          />
-          {/* Hidden and not removed, so that a failed sign-out can bring the page back */}
-          <div
-            ref={contentRef}
-            inert={sidebarOpen}
-            hidden={signingOut}
-            className={signingOut ? undefined : 'flex-1 flex flex-col min-w-0'}
-          >
-            {children}
+    <>
+      {/* Always here, so that a change is read out */}
+      <p className="sr-only" aria-live="polite">
+        {sessionTaken ?? (signingOut && 'Signing out…')}
+      </p>
+      {sessionTaken ? (
+        <main id="main-content" tabIndex={-1} className="flex items-center justify-center py-32">
+          <div className="text-center max-w-md px-6">
+            <h1 className="text-2xl font-bold text-fn-text-primary mb-4">Signed out</h1>
+            <p className="text-fn-text-secondary">{sessionTaken}</p>
           </div>
-          {signingOut && (
-            <main className="flex-1 flex justify-center py-32 px-6">
-              <h1 className="text-2xl font-bold text-fn-text-primary">Signing out…</h1>
-            </main>
-          )}
-        </div>
-      </DraftContext.Provider>
-    </SidebarContext.Provider>
+        </main>
+      ) : (
+        <SidebarContext.Provider value={{ openSidebar }}>
+          <DraftContext.Provider value={drafts}>
+            <div className="flex min-h-screen">
+              <Sidebar
+                user={user}
+                isOpen={sidebarOpen}
+                onClose={() => closeSidebar('opener')}
+                onNavigate={href => closeSidebar({ mainOf: href })}
+              />
+              {/* Before the hidden page, so that the skip link finds this #main-content first */}
+              {signingOut && (
+                <main id="main-content" tabIndex={-1} className="flex-1 flex justify-center py-32 px-6">
+                  <h1 className="text-2xl font-bold text-fn-text-primary">Signing out…</h1>
+                </main>
+              )}
+              {/* Hidden and not removed, so that a failed sign-out can bring the page back */}
+              <div
+                ref={contentRef}
+                inert={sidebarOpen}
+                hidden={signingOut}
+                className={signingOut ? undefined : 'flex-1 flex flex-col min-w-0'}
+              >
+                {children}
+              </div>
+            </div>
+          </DraftContext.Provider>
+        </SidebarContext.Provider>
+      )}
+    </>
   );
 }

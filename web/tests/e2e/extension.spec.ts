@@ -134,7 +134,15 @@ test('a sign-out in a tab during a save says the note may not be saved', async (
   await expect(app.getByRole('button', { name: 'Save note' })).toHaveCount(0);
   held.resolve();
 
-  await expect(app.getByText(/couldn’t confirm that your last change was saved/)).toBeVisible();
+  const warning = app.getByText(/couldn’t confirm that your last change was saved/);
+  await expect(warning).toBeVisible();
+
+  // The warning is shown nowhere else, so a sign-in in the tab must not take it away
+  await loginViaUI(page, await createUser());
+  await expect(dashboard(page)).toBeVisible();
+  await expect(warning).toBeVisible();
+  await app.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(dashboard(app)).toBeVisible();
 });
 
 test('explains what to do when Chrome withholds access to the site', async ({ context }) => {

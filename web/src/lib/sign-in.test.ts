@@ -16,14 +16,16 @@ describe('sign-in in another window', () => {
     vi.stubGlobal('location', { replace });
   });
 
-  it('opens the dashboard in other windows on the login page, not in the one that signed in', async () => {
+  it('tells other windows on the login page, not the one that signed in', async () => {
     const [here, there] = [await openWindow(), await openWindow()];
-    here.followSignInElsewhere();
-    there.followSignInElsewhere();
+    const [onSignInHere, onSignInThere] = [vi.fn(), vi.fn()];
+    here.followSignInElsewhere(onSignInHere);
+    there.followSignInElsewhere(onSignInThere);
 
     here.announceSignIn('user-a');
 
-    expect(replace).toHaveBeenCalledExactlyOnceWith('/dashboard');
+    expect(onSignInThere).toHaveBeenCalledOnce();
+    expect(onSignInHere).not.toHaveBeenCalled();
   });
 
   it('clears a window that shows another user, then opens the new dashboard', async () => {
@@ -68,12 +70,13 @@ describe('sign-in in another window', () => {
 
   it('stops listening when unsubscribed', async () => {
     const [here, there] = [await openWindow(), await openWindow()];
-    const clear = vi.fn();
-    there.followSignInElsewhere()();
+    const [onSignIn, clear] = [vi.fn(), vi.fn()];
+    there.followSignInElsewhere(onSignIn)();
     there.followOtherUserSignIn('user-a', clear)();
 
     here.announceSignIn('user-b');
 
+    expect(onSignIn).not.toHaveBeenCalled();
     expect(clear).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
   });

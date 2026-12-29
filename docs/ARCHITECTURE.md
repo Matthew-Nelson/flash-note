@@ -116,7 +116,7 @@ Every other page passes through. The matcher skips `/api/*`, so Route Handlers g
 
 Signing out in one window tells the others through a `BroadcastChannel` (`web/src/lib/sign-out.ts`). `DashboardShell` then replaces the page with a "Signed out" screen at once, waits briefly for a save in progress, and loads `/login`, which says so if that save could not be confirmed. A session that ends by expiry or a password reset sends no such message.
 
-Signing in or up also tells the others (`web/src/lib/sign-in.ts`), with the user's ID. A window on `/login` opens the dashboard. A window that shows a different user's dashboard clears itself the same way, then opens the new one. The same user's windows are left alone, so that unsaved work is kept.
+Signing in or up also tells the others (`web/src/lib/sign-in.ts`), with the user's ID. A window on `/login` opens the dashboard, unless it shows a sign-out notice, such as a save that could not be confirmed, which stays until it is dismissed. A window that shows a different user's dashboard clears itself the same way, then opens the new one. The same user's windows are left alone, so that unsaved work is kept.
 
 In the window that signs out, `DashboardShell` hides the page until `/login` loads, and shows it again if signing out fails.
 

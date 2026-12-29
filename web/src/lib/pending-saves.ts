@@ -5,7 +5,7 @@ export const SAVE_WAIT_MS = 5_000;
 
 const pending = new Set<Promise<boolean>>();
 
-/** Wrap a request that saves the user's work, so that signing out waits for it. */
+/** Wrap a request that saves the user's work, so that leaving waits for it: a sign-out, or another user signing in. */
 export function trackSave<T extends { success: boolean }>(save: Promise<T>): Promise<T> {
   const saved = save.then((result) => result.success, redirected);
   pending.add(saved);
