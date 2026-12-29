@@ -153,6 +153,45 @@
   color: var(--fn-text-muted);
 }
 
+/* Browsers draw their own dropdown: Safari ignores its padding and minimum height,
+   and Chrome puts the arrow against the edge. So the box and arrow are ours; the
+   list it opens is still the browser's. The arrow is --fn-text-secondary. */
+select.input-field {
+  appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23495F55' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+
+/* Two share a phone's width, where "Progress Note" needs the room */
+@media screen and (max-width: 640px) {
+  select.input-field {
+    padding-right: 1.625rem;
+    background-position-x: right 0.5rem;
+  }
+}
+
+/* These sit side by side, and each has a height of its own in some browser */
+select.input-field,
+input[type='number'].input-field,
+input[type='date'].input-field {
+  min-height: 2.75rem;
+  padding-top: 0.375rem;
+  padding-bottom: 0.375rem;
+}
+
+/* Safari shows today's date in an empty date field, as if it had been filled in.
+   Only Safari supports hanging-punctuation; others show the format instead. A
+   half-typed date also counts as empty, but is invalid and stays in sight, except in
+   a required field, which is invalid when empty and has its own error message. */
+@supports (hanging-punctuation: first) {
+  input[type='date'].input-field[data-empty='true']:not(:focus):is(:not(:invalid), :required) {
+    color: transparent;
+  }
+}
+
 .input-field-error {
   border-color: var(--fn-error);
 }

@@ -23,6 +23,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           className={`input-field w-full px-3 py-2 ${hasError ? 'input-field-error' : ''} ${className}`}
+          data-empty={props.type === 'date' ? !props.value : undefined}
           aria-invalid={hasError}
           aria-describedby={error ? `${inputId}-error` : undefined}
           {...props}
