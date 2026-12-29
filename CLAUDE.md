@@ -179,6 +179,10 @@ Silent failures are unacceptable. Use `logger` (`web/src/server/lib/logger.ts`) 
 ## Commands
 
 ```bash
+# From the repository root
+pnpm check          # The web check below, then the edge Worker check
+pnpm check:edge     # Type-check and test the edge Worker alone
+
 cd web
 pnpm dev            # Development server
 pnpm check          # Lint, type check, unit tests with coverage thresholds

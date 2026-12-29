@@ -79,7 +79,7 @@ export default tseslint.config(
             regex: '(^|/)server/db/transaction(\\.[jt]s)?$',
             importNames: ['withTransaction'],
             allowTypeImports: true,
-            message: 'Run transactions in a service. Actions only map a TransactionAbort to its code.',
+            message: 'Run transactions in a service. Other layers only map a TransactionAbort to its code.',
           },
         ],
       }],
