@@ -15,7 +15,7 @@ export type StopReason = 'microphone_lost' | 'silence' | 'time_limit';
 
 export interface RecorderEvents {
   onFile: (file: RecordedFile) => void;
-  /** Loudness from 0 to 1. */
+  /** Loudness of the voice above the room's noise, from 0 to 1. */
   onLevel: (level: number) => void;
   /** The device muted the microphone, as for a phone call, or gave it back. */
   onMuted: (muted: boolean) => void;
@@ -64,6 +64,15 @@ function loudness(samples: Float32Array): number {
   let sum = 0;
   for (const sample of samples) sum += sample * sample;
   return Math.sqrt(sum / samples.length);
+}
+
+const decibels = (level: number) => 20 * Math.log10(level + 1e-6);
+
+/** Ordinary speech lands around the middle, which leaves room for a raised voice. */
+function voiceLevel(level: number, quietest: number): number {
+  const floor = Math.min(-42, Math.max(-60, decibels(quietest))) + 8;
+  const above = (decibels(level) - floor) / (-12 - floor);
+  return Math.min(1, Math.max(0, above)) ** 1.4;
 }
 
 /** Asks for the microphone. Rejects if it is refused, or if `signal` aborts meanwhile. */
@@ -158,7 +167,7 @@ async function record(
     if (context.state !== 'running') void context.resume().catch(() => {});
 
     meter.getFloatTimeDomainData(samples);
-    events.onLevel(Math.min(1, loudness(samples.subarray(-2_048)) * 5));
+    events.onLevel(voiceLevel(loudness(samples.subarray(-2_048)), quietest));
     const level = loudness(samples);
     const metering = context.state === 'running' && now - startedAt > METER_READY_MS;
     if (metering) quietest = Math.min(quietest, level);

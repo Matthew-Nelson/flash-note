@@ -171,6 +171,28 @@
   box-shadow: none;
 }
 
+/* A box around a textarea and its controls. It has the border, so text never runs under them. */
+.input-box {
+  border: 1px solid var(--fn-slate-300);
+  border-radius: var(--fn-radius-md);
+  background: var(--fn-input-bg);
+}
+
+.input-box:has(textarea:focus-visible) {
+  outline: 2px solid var(--fn-accent-primary);
+  outline-offset: -1px;
+}
+
+.input-box.input-field-error:has(textarea:focus-visible) {
+  outline-color: var(--fn-error);
+}
+
+.input-box textarea,
+.input-box textarea:focus-visible {
+  border: 0;
+  outline: 0;
+}
+
 .input-field::placeholder {
   color: var(--fn-text-muted);
 }

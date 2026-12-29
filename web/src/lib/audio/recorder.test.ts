@@ -79,6 +79,20 @@ let abort: AbortController;
 const begin = (): Promise<Recorder> => startRecorder(events, abort.signal);
 
 describe('startRecorder', () => {
+  it('measures the voice against the noise of the room', async () => {
+    const heard = async (level: number) => {
+      loudness = level;
+      await pass(1_200);
+      return Number(events.onLevel.mock.lastCall?.[0]);
+    };
+    await begin();
+    expect(await heard(0.002)).toBe(0);
+    const speech = await heard(0.05);
+    expect(speech).toBeGreaterThan(0.3);
+    expect(speech).toBeLessThan(0.8);
+    expect(await heard(0.5)).toBe(1);
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
     loudness = 0.1;

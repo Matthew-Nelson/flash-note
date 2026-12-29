@@ -137,6 +137,7 @@ Offered only with `USE_MOCK_AI=true`, which production refuses, because no trans
 
 - **Recorder** (`web/src/lib/audio/recorder.ts`): turns the microphone into complete files of about a minute, cut at pauses. It reports a lost, muted or stalled microphone. It stops after 2 minutes of silence or 15 minutes in all.
 - **Queue** (`web/src/lib/audio/dictation.ts`): keeps files in memory, sends them in order to `POST /api/transcriptions`, and retries lost connections. If the server refuses, it holds the audio until the clinician tries again. The note form gets the text once all of it is back. Sign-out, another user signing in, and leaving the page discard everything.
+- **Bar** (`web/src/components/notes/DictationControl.tsx`): a microphone button in the Session Notes box, which opens into the recording controls. `DictationTape` draws frames that lean with the voice, or a plain meter for people who ask for reduced motion.
 - **Route** (`web/src/app/api/transcriptions/route.ts`): checks access, rate limit, type and size, and stores neither the audio nor the text. A required header names the user who started the recording, so audio is refused if someone else has signed in since. The header also stops requests from other sites.
 
 ### Client IP

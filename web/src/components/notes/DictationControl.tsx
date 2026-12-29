@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
-import { Alert, Button } from '@/components/ui';
+import { Alert, Button, Spinner } from '@/components/ui';
 import { IDLE, type Dictation, type DictationNotice, type DictationState } from '@/lib/audio/dictation';
 import type { TranscriptionError } from '@/lib/audio/transcription-api';
 import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
+import { DictationTape } from './DictationTape';
 
 type RecorderError =
   | 'unsupported'
@@ -92,6 +93,20 @@ function useScreenAwake(active: boolean) {
   }, [active]);
 }
 
+const ROUND_BUTTON =
+  'grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-full transition-colors focus-visible:outline-offset-1';
+
+function Icon({ path }: { path: string }) {
+  return (
+    <svg
+      aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
 /** Records speech for the Session Notes field. The form owns the dictation and inserts its text. */
 export function DictationControl({ dictation, onText, disabled }: {
   dictation: Dictation;
@@ -102,48 +117,74 @@ export function DictationControl({ dictation, onText, disabled }: {
   const { phase, error, offline, notices } = state;
   const recording = phase === 'recording';
   const busy = phase === 'starting' || phase === 'finishing';
+  const open = recording || busy;
+  const mainButtonRef = useRef<HTMLButtonElement>(null);
 
   useScreenAwake(recording);
   useEffect(() => dictation.discard, [dictation]);
 
   return (
-    <div className="mb-3">
-      <div className="flex flex-wrap items-center gap-3">
-        {phase !== 'held' && (
-          <Button
+    <div className="p-2">
+      {/* The button stays put while the bar opens out from it, so it keeps keyboard focus */}
+      {phase !== 'held' && (
+        <div
+          className={`ml-auto flex h-14 items-center gap-2 overflow-hidden rounded-full p-1 transition-[width,background-color] duration-300 ease-out motion-reduce:transition-none ${
+            open ? 'w-full bg-fn-bg-inverse text-[#d2edaa]' : 'w-14'
+          }`}
+        >
+          {(phase === 'starting' || recording) && (
+            <button
+              type="button"
+              aria-label="Cancel dictation"
+              className={`${ROUND_BUTTON} bg-white/10 text-white hover:bg-white/20 focus-visible:outline-[#d2edaa]`}
+              onClick={() => {
+                dictation.discard();
+                mainButtonRef.current?.focus();
+              }}
+            >
+              <Icon path="M6 6l12 12M18 6L6 18" />
+            </button>
+          )}
+          {phase === 'starting' && (
+            <span aria-hidden="true" className="min-w-0 flex-1 truncate text-fn-sm">Waiting for the microphone…</span>
+          )}
+          {recording && <span className="shrink-0 text-fn-sm tabular-nums">{formatTime(state.seconds)}</span>}
+          {phase === 'finishing' && (
+            <span aria-hidden="true" className="shrink-0 pl-4 text-fn-sm">{offline ? 'Waiting…' : 'Transcribing…'}</span>
+          )}
+          {(recording || phase === 'finishing') && (
+            <div className="h-full min-w-0 flex-1"><DictationTape dictation={dictation} /></div>
+          )}
+          <button
+            ref={mainButtonRef}
             type="button"
-            variant="secondary"
-            size="sm"
+            aria-label={recording ? 'Stop dictation' : 'Dictate'}
             disabled={disabled}
             // Not `disabled` while busy: that would drop keyboard focus from the button
             aria-disabled={busy}
-            className={busy ? 'opacity-60' : ''}
+            className={`${ROUND_BUTTON} ml-auto disabled:cursor-not-allowed disabled:opacity-60 ${
+              open
+                ? 'bg-[#d2edaa] text-fn-text-primary focus-visible:outline-white'
+                : 'bg-fn-bg-inverse text-[#d2edaa] hover:bg-fn-primary'
+            } ${busy ? 'cursor-default' : ''}`}
             onClick={() => {
               if (recording) void dictation.stop();
               else if (!busy) void dictation.start(onText);
             }}
           >
-            {recording ? 'Stop dictation' : 'Dictate'}
-          </Button>
-        )}
-        {(phase === 'starting' || recording) && (
-          <Button type="button" variant="secondary" size="sm" onClick={dictation.discard}>
-            Cancel dictation
-          </Button>
-        )}
-        {recording && (
-          <>
-            <span aria-hidden="true" className="h-2 w-24 overflow-hidden rounded-full bg-fn-primary-50 border border-fn-border">
-              <span
-                className="block h-full origin-left bg-fn-primary"
-                style={{ transform: `scaleX(${state.muted ? 0 : state.level})` }}
-              />
-            </span>
-            <span className="text-fn-sm tabular-nums text-fn-text-secondary">{formatTime(state.seconds)}</span>
-          </>
-        )}
-        <p aria-live="polite" className="text-fn-sm text-fn-text-secondary">{statusText(state)}</p>
-      </div>
+            {busy && <Spinner size="sm" aria-hidden="true" style={{ borderColor: 'currentColor', borderTopColor: 'transparent' }} />}
+            {recording && <Icon path="M5 12.5l4.5 4.5L19 7.5" />}
+            {!open && <Icon path="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />}
+          </button>
+        </div>
+      )}
+      {/* The bar shows the ordinary states. Trouble needs words. */}
+      <p
+        aria-live="polite"
+        className={open && (state.muted || offline) ? 'mt-2 px-2 text-fn-sm text-fn-text-secondary' : 'sr-only'}
+      >
+        {statusText(state)}
+      </p>
 
       <div aria-live="assertive">
         {error && (

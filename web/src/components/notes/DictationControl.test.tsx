@@ -34,6 +34,8 @@ describe('DictationControl', () => {
     expect(dictation.stop).toHaveBeenCalledOnce();
     await user.click(button('Cancel dictation'));
     expect(dictation.discard).toHaveBeenCalledOnce();
+    // The cancel button is about to go, and focus must not go with it
+    expect(button('Stop dictation')).toHaveFocus();
   });
 
   it('keeps focus on the button, without acting on it, while it waits', async () => {
@@ -46,7 +48,7 @@ describe('DictationControl', () => {
       expect(button('Dictate')).toHaveAttribute('aria-disabled', 'true');
       await user.click(button('Dictate'));
     }
-    expect(screen.getByText('Transcribing…')).toBeInTheDocument();
+    expect(screen.getByText('Transcribing…', { selector: '[aria-live]' })).toBeInTheDocument();
     expect(dictation.start).toHaveBeenCalledOnce();
   });
 

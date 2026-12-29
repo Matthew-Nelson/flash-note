@@ -121,8 +121,8 @@ The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/
 - [x] Recorder in `web/`, tested with failed uploads and lost connections
 - [x] Transcription route, plus a mock for `USE_MOCK_AI`
 - [ ] Transcription with the real model
-- [x] Plain controls in the note form. Text goes in at the cursor and is never cut short; past the limit, the form says how much to remove
-- [ ] The chosen listening UI
+- [x] Controls in the note form. Text goes in at the cursor and is never cut short; past the limit, the form says how much to remove
+- [x] The listening UI: a microphone button that opens into a bar of logo frames, which move with the voice
 - [ ] A warning before sign-out while audio is still waiting
 - [ ] Lost connections and interrupted microphones handled as described above, on computers, phones, and tablets
 - [ ] Numbers, sides, and negations highlighted for checking

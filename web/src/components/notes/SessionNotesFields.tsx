@@ -6,7 +6,7 @@ interface SessionNotesFieldsProps {
   quickNotes: string;
   onQuickNotesChange: (value: string) => void;
   quickNotesError: string | null;
-  /** Shown above the field, where dictation is available. */
+  /** Shown inside the field's box, where dictation is available. */
   dictationControl: React.ReactNode;
   patientContext: string;
   onPatientContextChange: (value: string) => void;
@@ -37,34 +37,36 @@ export function SessionNotesFields({
             {wordCount} {wordCount === 1 ? 'word' : 'words'}
           </span>
         </div>
-        {dictationControl}
         {/* The new patient form above shows its own */}
         {!creatingPatient && <PilotReminder id="session-notes-reminder" className="mb-1" />}
-        <textarea
-          ref={quickNotesRef}
-          id="quickNotes"
-          name="quickNotes"
-          value={quickNotes}
-          onChange={(e) => onQuickNotesChange(e.target.value)}
-          aria-keyshortcuts="Meta+Enter Control+Enter"
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            if (!event.repeat && !isPending) event.currentTarget.form?.requestSubmit();
-          }}
-          aria-invalid={!!quickNotesError}
-          required
-          aria-required="true"
-          aria-describedby={[
-            pilotMode && 'session-notes-reminder',
-            quickNotesError && 'quickNotes-error',
-          ].filter(Boolean).join(' ') || undefined}
-          maxLength={QUICK_NOTES_MAX_LENGTH}
-          rows={9}
-          placeholder="Pt reports decreased L knee pain 5/10, AROM flexion 95deg, performed manual therapy and therapeutic exercise..."
-          className={`input-field w-full block px-3 py-2 text-base leading-relaxed resize-y min-h-[220px] xl:min-h-[max(14rem,calc(100dvh-22rem))] ${quickNotesError ? 'input-field-error' : ''}`}
-          disabled={isPending}
-        />
+        <div className={`input-box ${quickNotesError ? 'input-field-error' : ''}`}>
+          <textarea
+            ref={quickNotesRef}
+            id="quickNotes"
+            name="quickNotes"
+            value={quickNotes}
+            onChange={(e) => onQuickNotesChange(e.target.value)}
+            aria-keyshortcuts="Meta+Enter Control+Enter"
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (!event.repeat && !isPending) event.currentTarget.form?.requestSubmit();
+            }}
+            aria-invalid={!!quickNotesError}
+            required
+            aria-required="true"
+            aria-describedby={[
+              pilotMode && 'session-notes-reminder',
+              quickNotesError && 'quickNotes-error',
+            ].filter(Boolean).join(' ') || undefined}
+            maxLength={QUICK_NOTES_MAX_LENGTH}
+            rows={9}
+            placeholder="Pt reports decreased L knee pain 5/10, AROM flexion 95deg, performed manual therapy and therapeutic exercise..."
+            className="input-field block w-full px-3 py-2 text-base leading-relaxed resize-y min-h-[220px] xl:min-h-[max(14rem,calc(100dvh-22rem))]"
+            disabled={isPending}
+          />
+          {dictationControl}
+        </div>
         <div aria-live="assertive">
           {quickNotesError && (
             <p id="quickNotes-error" className="text-fn-error text-fn-sm">
