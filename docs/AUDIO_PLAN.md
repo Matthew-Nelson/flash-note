@@ -1,6 +1,6 @@
 # Audio capture work plan
 
-**Status:** approved 2026-12-29, phase 0 under way. Two decisions are [still open](#open-decisions). Delete this file when the work ships.
+**Status:** approved 2026-12-29, phase 0 under way. Delete this file when the work ships.
 
 Clinicians speak, and FlashNote turns it into shorthand they review before a note is generated. There are two modes, dictation and full visit, and two places to use them, the web app and a Chrome extension that sits beside the EMR. The extension is the main destination.
 
@@ -97,19 +97,18 @@ Each phase ends with something working. Create its issues when the phase before 
 
 ### 0. Prove the risky parts
 
-A throwaway extension and scripts, kept outside this repo. **Write the accuracy bar down before transcribing anything.**
+A throwaway extension and scripts, kept outside this repo.
 
 - [ ] Record for an hour with the panel closed and another tab in front. Every file plays, and nothing is lost at the joins
 - [ ] Record what happens on sleep, screen lock, a change of microphone, and a Chrome restart
 - [ ] On an iPhone and an iPad, record through a lost connection, a locked screen, a phone call, and an app switch
 - [ ] Ask for the microphone from the permission page, then use it from the offscreen document
 - [ ] Connect, hand off, and sign out by page messaging, on a production build with its content security policy
-- [ ] Transcribe scripted visits with `gemini-3.5-transcribe` and the default Flash-Lite model, with and without a physical therapy word list. Count wrong numbers, sides, and negations
-- [ ] Compare those errors with a spoken recap of the same visits
+- [ ] Transcribe scripted visits with `gemini-3.5-transcribe` and the default Flash-Lite model, with a physical therapy word list. Count wrong numbers, sides, and negations
 
 The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini/3-5-transcribe) is generally available and offered in the `us` region the pilot uses. Its page doesn't say whether it accepts the browser's WebM audio.
 
-**Stop if** full visits miss the bar. Phase 3 does not start until they pass; dictation can still go ahead.
+**Accuracy target:** across five scripted visits, an average of no more than one wrong number, side, or negation per visit. This is a working target, not an industry standard, since we found no agreed one. If full visits miss it, improve them before phase 3; dictation can still go ahead.
 
 ### 1. Dictation in the web app
 
@@ -121,7 +120,7 @@ The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/
 - [ ] Numbers, sides, and negations highlighted for checking
 - [ ] `Permissions-Policy` allows the microphone for our own pages (`web/next.config.ts`)
 
-**Done when** dictated visits meet the accuracy bar, and tests show that nothing is stored before the note is saved.
+**Done when** dictated visits meet the accuracy target, and tests show that nothing is stored before the note is saved.
 
 ### 2. Dictation in the extension
 
@@ -143,7 +142,7 @@ The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/
 - [ ] Recap, review list, and waiting-for-review list
 - [ ] Resume after a crash
 
-**Done when** full visits meet the accuracy bar, and reviewers catch errors we plant on purpose.
+**Done when** full visits meet the accuracy target.
 
 ### 4. Finish the note in the side panel
 
@@ -162,13 +161,9 @@ This gives the extension access to patient names and notes, so it needs its own 
 
 These add to the [launch checklist](./LAUNCH_CHECKLIST.md).
 
-## Open decisions
-
-1. **Tap to hear,** needed before phase 3. Keep a visit's audio in memory until review ends, so that tapping a number plays it. It is the only check that goes back to what was said. The cost is holding a patient's voice for longer, though still never on disk.
-2. **The accuracy bar,** needed before any transcription test.
-
 ## Decided, and what it costs
 
+- **No audio playback during review.** Audio is released as soon as its text comes back. The cost is that the clinician checks a doubtful number from memory, helped by the recap.
 - **An API for our own extension, inside this app.** [ARCHITECTURE.md](./ARCHITECTURE.md#decisions) assumes one web client and no API. The web app uses the same routes for audio, an exception to the [Server Actions rule](../CLAUDE.md#server-actions), because Next.js [runs actions one at a time](https://nextjs.org/docs/app/guides/server-actions#sequential-dispatch-on-the-client) and an upload would hold up "Generate". Both files change in the phase that ships this.
 - **Extension access ends with the web session.** Revoking is automatic. The cost is reconnecting after a Chrome restart, an extension update, sign-out, or 7 days.
 - **A shared package and an extension package, in phase 2.** The cost is a bundler and changes to CI and the Dockerfile.
