@@ -193,6 +193,7 @@ describe('SignupPage', () => {
     const rawServerMessage = 'Unique constraint violation on users.email';
     vi.mocked(registerAction).mockResolvedValueOnce({
       success: false,
+      // @ts-expect-error Simulate a response that violates the action contract.
       error: rawServerMessage,
     });
 

@@ -19,6 +19,7 @@ import { seedRecruiterCases } from './recruiter-cases';
 import { auditService } from './audit';
 import { FICTIONAL_ONLY } from '@/lib/pilot';
 import { AuditAction } from '@/server/types';
+import type { InviteError } from '@/lib/types/actions';
 import type { User, SessionContext } from '@/server/types';
 
 // SECURITY: Dummy hash for timing-safe password comparison when user doesn't exist.
@@ -41,18 +42,24 @@ export interface SanitizedUser {
 
 type LoginResult =
   | { success: true; user: SanitizedUser; token: string; emailVerificationRequired: boolean }
-  | { success: false; error: string };
+  | { success: false; error: 'invalid_credentials' | 'pilot_access_ended' };
 
 type RegisterResult =
   | { success: true; user: SanitizedUser; token: string }
-  | { success: false; error: string };
+  | { success: false; error: 'email_exists' | InviteError };
 
 type ResetResult =
   | { success: true; userId: string }
   | { success: false; error: string };
 
+class RegistrationAbort extends TransactionAbort {
+  constructor(override readonly code: InviteError) {
+    super(code);
+  }
+}
+
 /** A refused invite, with what its audit row records. */
-class InviteRefused extends TransactionAbort {
+class InviteRefused extends RegistrationAbort {
   constructor(readonly codeId: string | null, readonly reason: string | null) {
     super('invalid_invite_code');
   }
@@ -210,7 +217,7 @@ export async function register(
           throw new InviteRefused(validatedCode.id, invalidReason ?? pilotReason);
         }
       } else if (config.PILOT_MODE) {
-        throw new TransactionAbort('invalid_invite_code');
+        throw new RegistrationAbort('invalid_invite_code');
       }
 
       let user = await createUserWithClient(client, email, passwordHash);
@@ -237,7 +244,7 @@ export async function register(
 
         const billableSeats = await countBillableSeats(client, validatedCode.organizationId);
         if (billableSeats >= orgRow.maxSeats) {
-          throw new TransactionAbort('no_seats_available');
+          throw new RegistrationAbort('no_seats_available');
         }
 
         await addMember(client, validatedCode.organizationId, user.id, 'member', true);
@@ -314,7 +321,7 @@ export async function register(
         userAgent: context.userAgent,
       });
     }
-    if (error instanceof TransactionAbort) return { success: false, error: error.code };
+    if (error instanceof RegistrationAbort) return { success: false, error: error.code };
     // Handle unique constraint violation on email (TOCTOU race between findUserByEmail and INSERT)
     if (isUniqueViolation(error)) {
       return { success: false, error: 'email_exists' };

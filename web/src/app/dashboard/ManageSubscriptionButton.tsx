@@ -23,11 +23,13 @@ export function ManageSubscriptionButton({
     const result = await createPortalAction().catch(toRequestFailure('request_failed'));
     if (!result.success) {
       // Rule 2: Map error codes to user messages
-      setError(
-        result.error === 'service_unavailable'
-          ? SERVICE_UNAVAILABLE_MESSAGE
-          : 'Failed to open billing portal. Please try again or contact support.'
-      );
+      if (result.error === 'service_unavailable') {
+        setError(SERVICE_UNAVAILABLE_MESSAGE);
+      } else {
+        result.error satisfies 'billing_disabled' | 'unauthenticated' | 'email_not_verified'
+          | 'rate_limit_exceeded' | 'billing_error' | 'request_failed';
+        setError('Failed to open billing portal. Please try again or contact support.');
+      }
       setLoading(false);
       return;
     }

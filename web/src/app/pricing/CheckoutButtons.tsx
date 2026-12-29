@@ -100,6 +100,8 @@ export function CheckoutButtons({
           setError(SERVICE_UNAVAILABLE_MESSAGE);
           break;
         default:
+          result.error satisfies 'billing_disabled' | 'unauthenticated'
+            | 'rate_limit_exceeded' | 'billing_error' | 'request_failed';
           setError('Failed to start checkout. Please try again.');
       }
       setLoadingPlan(null);

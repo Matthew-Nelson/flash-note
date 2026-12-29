@@ -5,12 +5,13 @@ import { useState } from 'react';
 import { confirmFictionalOnlyAction } from '@/actions/auth';
 import { FictionalOnlyCheckbox } from '@/components/auth';
 import { Alert, Button } from '@/components/ui';
+import type { ConfirmationError } from '@/lib/types/actions';
 import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
 
 export function ConfirmFictionalOnlyForm() {
   const router = useRouter();
   const [confirmed, setConfirmed] = useState(false);
-  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<ConfirmationError | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -44,7 +45,9 @@ export function ConfirmFictionalOnlyForm() {
     case 'unauthenticated': message = 'Your session has ended. Refresh the page to sign in again.'; break;
     case 'rate_limit_exceeded': message = 'Too many attempts. Please try again later.'; break;
     case 'service_unavailable': message = SERVICE_UNAVAILABLE_MESSAGE; break;
-    default: message = 'Something went wrong. Please try again.';
+    default:
+      errorCode satisfies 'internal_error';
+      message = 'Something went wrong. Please try again.';
   }
 
   return (

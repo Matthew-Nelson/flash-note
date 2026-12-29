@@ -32,6 +32,7 @@ function VerifyEmailContent({ token }: { token: string | null }) {
             setMessage('Email verification is temporarily unavailable. Please open your link again in a few minutes.');
             break;
           default:
+            result.error satisfies 'validation_error' | 'invalid_token';
             setMessage('Invalid or expired verification link. Please request a new one.');
         }
         return;
