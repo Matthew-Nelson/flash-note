@@ -1,5 +1,7 @@
 import { type Instrumentation } from 'next';
 
+import { RECORD_VIEW_LIMIT_DIGEST } from '@/lib/record-view-limit';
+
 export const onRequestError: Instrumentation.onRequestError = async (
   err,
   request,
@@ -10,7 +12,10 @@ export const onRequestError: Instrumentation.onRequestError = async (
 
   const message = err instanceof Error ? err.message : String(err);
 
-  logger.error(
+  // A user reaching a limit is expected, not a fault
+  const limited = err instanceof Error && 'digest' in err && err.digest === RECORD_VIEW_LIMIT_DIGEST;
+
+  logger[limited ? 'warn' : 'error'](
     {
       err,
       source: 'next_server',

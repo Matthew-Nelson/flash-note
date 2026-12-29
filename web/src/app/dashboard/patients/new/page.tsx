@@ -1,12 +1,9 @@
-import { redirect } from 'next/navigation';
-
-import { getSession } from '@/server/lib/get-session';
+import { getDashboardSession } from '@/server/lib/dashboard-session';
 import { TopBar } from '@/components/TopBar';
 import { PatientCreateForm } from '@/components/patients';
 
 export default async function NewPatientPage() {
-  const session = await getSession();
-  if (!session) redirect('/login?reason=session_expired');
+  await getDashboardSession();
 
   return (
     <>

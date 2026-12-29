@@ -131,7 +131,7 @@ If the audit row for a password reset or an email verification cannot be written
 | `PASSWORD_RESET_REQUESTED` | `actions/auth.ts`: `requestPasswordResetAction` |
 | `PASSWORD_RESET_FAILED`, `PASSWORD_RESET_TOKEN_INVALID` | `actions/auth.ts`: `resetPasswordAction` |
 | `INVITE_CODE_VALIDATION_FAILED` | `actions/auth.ts`: `registerAction` (and `validateInviteCodeAction`, which nothing calls); `server/services/auth.ts`: `register` |
-| `ACCESS_DENIED` | `server/lib/fictional-only.ts`: `isFictionalOnlyUnconfirmed`; `server/lib/record-unavailable.ts`: `auditRecordUnavailable`; `actions/notes.ts`: `generateNoteAction`; `actions/patients.ts`: `loadNotePatient`; `app/dashboard/notes/new/page.tsx` |
+| `ACCESS_DENIED` | `server/lib/audit-access-denied.ts`: `auditAccessDenied`; `actions/patients.ts`: `loadNotePatient` |
 | `NOTE_GENERATED` | `actions/notes.ts`: `generateNoteAction`, on success and on failure |
 | `PATIENT_VIEWED` | `app/dashboard/patients/[id]/page.tsx`; `app/dashboard/notes/new/page.tsx`; `actions/patients.ts`: `searchNotePatients`, `loadNotePatient`; `actions/notes.ts`: `loadRecentWork` |
 | `NOTE_VIEWED` | `app/dashboard/notes/[id]/page.tsx`; `actions/notes.ts`: `loadRecentWork` |
@@ -149,7 +149,8 @@ If the audit row for a password reset or an email verification cannot be written
 - **Verification emails.** `EMAIL_VERIFICATION_SENT` (signup) and `EMAIL_VERIFICATION_RESENT` (resend) are `SUCCESS` or `FAILURE` and never hold the address.
 - **Refused invite codes.** A signup refused because of its code has one `INVITE_CODE_VALIDATION_FAILED` row with a reason and the invite's ID when the code exists, never the submitted code. A signup that sends no code, or that is refused because the clinic has no free seat, has no such row. The signup rate limit is checked first, so it also bounds these rows.
 - **Renewals.** `SUBSCRIPTION_RENEWED` is written once for each paid renewal invoice, with only the subscription and invoice IDs in `metadata`. The first payment of a subscription is not a renewal. [STRIPE.md](../STRIPE.md#renewal-records) lists the paid renewals that get no row.
-- **Records that are not available.** Opening a patient or note page for a record that does not exist, is archived, or is not available to the user writes `ACCESS_DENIED` with the requested ID. A malformed ID writes nothing. Pages have no rate limit, so the `api` limiter bounds these rows at 100 per minute for each user; past that the page still answers, without another row. If the limit cannot be checked, the row is still written.
+- **Records that are not available.** Opening a patient page, a note page, or a new note for a patient, for a record that does not exist, is archived, or is not available to the user, writes `ACCESS_DENIED` with the requested ID. A malformed ID writes nothing.
+- **Limits on rows a user can cause.** `auditAccessDenied` writes at most 100 rows a minute for each user for unavailable records, and another 100 for refused actions. Past that the user is still refused, without another row. Pages whose views are recorded load at most 100 records a minute for each user and fail past it, so no view goes unrecorded. If Redis cannot be reached, these rows are written and these pages load. Note generation is limited separately, to 30 attempts a minute for each user.
 
 ---
 

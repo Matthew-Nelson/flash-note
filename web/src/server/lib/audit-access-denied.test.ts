@@ -12,11 +12,11 @@ vi.mock('./request-context', () => ({
 }));
 vi.mock('@/server/services/audit', () => ({ auditService: { log: mockAuditLog } }));
 
-import { auditRecordUnavailable } from './record-unavailable';
+import { auditAccessDenied } from './audit-access-denied';
 
 const metadata = { source: 'patient_page', patientId: 'patient-1' } as const;
 
-describe('auditRecordUnavailable', () => {
+describe('auditAccessDenied', () => {
   let now = Date.parse('2026-01-01T00:00:00Z');
 
   beforeEach(() => {
@@ -31,7 +31,7 @@ describe('auditRecordUnavailable', () => {
   });
 
   it('records the denied access', async () => {
-    await auditRecordUnavailable('user-1', metadata);
+    await auditAccessDenied('user-1', metadata);
 
     expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith({
       userId: 'user-1', action: 'ACCESS_DENIED', status: 'FAILURE', metadata,
@@ -40,17 +40,20 @@ describe('auditRecordUnavailable', () => {
   });
 
   it('stops recording at the limit, separately for each user', async () => {
-    for (let i = 0; i < 120; i++) await auditRecordUnavailable('user-1', metadata);
+    for (let i = 0; i < 120; i++) await auditAccessDenied('user-1', metadata);
     expect(mockAuditLog).toHaveBeenCalledTimes(100);
 
-    await auditRecordUnavailable('user-2', metadata);
+    await auditAccessDenied('user-2', metadata);
     expect(mockAuditLog).toHaveBeenCalledTimes(101);
+
+    await auditAccessDenied('user-1', { reason: 'trial_expired', resource: 'note_generation' });
+    expect(mockAuditLog).toHaveBeenCalledTimes(102);
   });
 
   it.each(['hang', 'throw'] as const)('still records, and does not throw, while Redis is unavailable (%s)', async (mode) => {
     setFakeRedisMode(mode);
 
-    const outcome = Promise.allSettled([auditRecordUnavailable('user-1', metadata)]);
+    const outcome = Promise.allSettled([auditAccessDenied('user-1', metadata)]);
     await vi.advanceTimersByTimeAsync(5000);
 
     expect(await outcome).toEqual([{ status: 'fulfilled', value: undefined }]);

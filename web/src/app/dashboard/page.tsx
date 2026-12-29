@@ -1,8 +1,7 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
-import { getSession } from '@/server/lib/get-session';
+import { getDashboardSession } from '@/server/lib/dashboard-session';
 import { config } from '@/server/db/config';
 import { getUsageForUser } from '@/server/dal/usage';
 import type { SessionData } from '@/server/types';
@@ -186,8 +185,7 @@ function SubscriptionKPIContent({ session }: { session: SessionData }) {
 }
 
 export default async function DashboardPage() {
-  const session = await getSession();
-  if (!session) redirect('/login?reason=session_expired');
+  const session = await getDashboardSession();
 
   const usage = await getUsageForUser(session.userId, session.organizationId);
 

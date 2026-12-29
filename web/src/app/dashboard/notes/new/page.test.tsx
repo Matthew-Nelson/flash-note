@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react';
 import { redirect } from 'next/navigation';
 import NewNotePage from './page';
 import { auditService } from '@/server/services/audit';
-import { AuditAction } from '@/server/types';
 import type { SessionData } from '@/server/types';
 import { createMockSession } from '@/test/factories/session-factory';
 import { createMockPatient } from '@/test/factories/patient-factory';
@@ -47,6 +46,10 @@ vi.mock('@/components/notes', () => ({
 }));
 
 vi.mock('@/server/services/audit', () => ({ auditService: { log: vi.fn() } }));
+const mockLimitRecordViews = vi.hoisted(() => vi.fn());
+vi.mock('@/server/lib/limit-record-views', () => ({ limitRecordViews: mockLimitRecordViews }));
+const mockAuditAccessDenied = vi.hoisted(() => vi.fn());
+vi.mock('@/server/lib/audit-access-denied', () => ({ auditAccessDenied: mockAuditAccessDenied }));
 vi.mock('@/server/lib/request-context', () => ({ getRequestContext: () => Promise.resolve({}) }));
 
 function makeSearchParams(
@@ -114,11 +117,16 @@ describe('NewNotePage', () => {
   it('audits a missing scoped patient as an access denial', async () => {
     mockGetSession.mockResolvedValue(createMockSession());
     await NewNotePage({ searchParams: makeSearchParams({ patientId: PATIENT_ID }) });
-    expect(auditService.log).toHaveBeenCalledWith(expect.objectContaining({
-      action: AuditAction.ACCESS_DENIED,
-      status: 'FAILURE',
-      metadata: { source: 'new_note', patientId: PATIENT_ID },
-    }));
+    expect(mockAuditAccessDenied).toHaveBeenCalledExactlyOnceWith('user-uuid', { source: 'new_note', patientId: PATIENT_ID });
+    expect(auditService.log).not.toHaveBeenCalled();
+  });
+
+  it('loads and records nothing past the view limit', async () => {
+    mockGetSession.mockResolvedValue(createMockSession());
+    mockLimitRecordViews.mockRejectedValueOnce(new Error('limit'));
+    await expect(NewNotePage({ searchParams: makeSearchParams({ patientId: PATIENT_ID }) })).rejects.toThrow('limit');
+    expect(mockFindPatientById).not.toHaveBeenCalled();
+    expect(auditService.log).not.toHaveBeenCalled();
   });
 
   it('calls findPatientById with scope + patientId when ?patientId=... present', async () => {

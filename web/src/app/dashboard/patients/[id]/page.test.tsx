@@ -59,8 +59,11 @@ vi.mock('@/server/services/audit', () => ({
   },
 }));
 
-const mockAuditRecordUnavailable = vi.hoisted(() => vi.fn());
-vi.mock('@/server/lib/record-unavailable', () => ({ auditRecordUnavailable: mockAuditRecordUnavailable }));
+const mockAuditAccessDenied = vi.hoisted(() => vi.fn());
+vi.mock('@/server/lib/audit-access-denied', () => ({ auditAccessDenied: mockAuditAccessDenied }));
+
+const mockLimitRecordViews = vi.hoisted(() => vi.fn());
+vi.mock('@/server/lib/limit-record-views', () => ({ limitRecordViews: mockLimitRecordViews }));
 
 vi.mock('@/server/lib/request-context', () => ({
   getRequestContext: () =>
@@ -146,7 +149,7 @@ describe('PatientDetailPage', () => {
       PatientDetailPage({ params: Promise.resolve({ id: 'not-a-uuid' }) }),
     ).rejects.toThrow('NEXT_NOT_FOUND');
     expect(mockFindPatientById).not.toHaveBeenCalled();
-    expect(mockAuditRecordUnavailable).not.toHaveBeenCalled();
+    expect(mockAuditAccessDenied).not.toHaveBeenCalled();
   });
 
   it('notFound when DAL returns null (Rule 5: out-of-scope / archived)', async () => {
@@ -155,11 +158,20 @@ describe('PatientDetailPage', () => {
     await expect(
       PatientDetailPage({ params: Promise.resolve({ id: PATIENT_ID }) }),
     ).rejects.toThrow('NEXT_NOT_FOUND');
-    expect(mockAuditRecordUnavailable).toHaveBeenCalledExactlyOnceWith('user-1', {
+    expect(mockAuditAccessDenied).toHaveBeenCalledExactlyOnceWith('user-1', {
       source: 'patient_page', patientId: PATIENT_ID,
     });
     expect(mockAuditLog).not.toHaveBeenCalled();
     expect(mockFindClinicalNotesByScope).not.toHaveBeenCalled();
+  });
+
+  it('loads and records nothing past the view limit', async () => {
+    mockGetSession.mockResolvedValue(session());
+    mockLimitRecordViews.mockRejectedValueOnce(new Error('limit'));
+    await expect(PatientDetailPage({ params: Promise.resolve({ id: PATIENT_ID }) })).rejects.toThrow('limit');
+    expect(mockLimitRecordViews).toHaveBeenCalledExactlyOnceWith('user-1');
+    expect(mockFindPatientById).not.toHaveBeenCalled();
+    expect(mockAuditLog).not.toHaveBeenCalled();
   });
 
   it('fires PATIENT_VIEWED audit with patientId metadata', async () => {
@@ -184,7 +196,7 @@ describe('PatientDetailPage', () => {
         metadata: { patientId: PATIENT_ID },
       }),
     );
-    expect(mockAuditRecordUnavailable).not.toHaveBeenCalled();
+    expect(mockAuditAccessDenied).not.toHaveBeenCalled();
   });
 
   it('audit metadata does NOT contain PHI field values', async () => {

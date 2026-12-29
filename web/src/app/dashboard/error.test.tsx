@@ -217,6 +217,17 @@ describe('DashboardError', () => {
     expect(mockReportErrorBoundary).toHaveBeenCalledWith(error, 'abc123');
   });
 
+  it('says to wait when too many records were opened', () => {
+    const error = Object.assign(new Error('secret details'), { digest: 'RECORD_VIEW_LIMIT' });
+
+    render(<DashboardError error={error} retry={vi.fn()} />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Too many records opened' })).toBeInTheDocument();
+    expect(screen.getByText(/Please wait a minute, then try again/)).toBeInTheDocument();
+    expect(mockReportErrorBoundary).not.toHaveBeenCalled();
+    expect(screen.queryByText(/secret details/)).not.toBeInTheDocument();
+  });
+
   it('says the outage is temporary when the session lookup failed', () => {
     const error = Object.assign(new Error('secret details'), { digest: 'SESSION_UNAVAILABLE' });
 

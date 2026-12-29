@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
-import { getSession } from '@/server/lib/get-session';
+import { getDashboardSession } from '@/server/lib/dashboard-session';
 import { findPatientsByScope } from '@/server/dal';
 import { listPageParamsSchema } from '@/lib/schemas';
 import { LIST_PAGE_SIZE } from '@/lib/search-limits';
@@ -25,8 +25,7 @@ interface PatientsPageProps {
 }
 
 export default async function PatientsPage({ searchParams }: PatientsPageProps) {
-  const session = await getSession();
-  if (!session) redirect('/login?reason=session_expired');
+  const session = await getDashboardSession();
 
   const { page } = listPageParamsSchema.parse(await searchParams);
 

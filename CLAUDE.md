@@ -164,7 +164,7 @@ Never return a raw `err.message` or a stack trace from the server, even in devel
 
 The redirect in `proxy.ts` is a UX check. The real gates are the session lookup in every page and action, then the DAL's check on each record.
 
-- Protected pages must call `getSession()` (`web/src/server/lib/get-session.ts`) and redirect if it is null. It throws when the lookup fails; let that reach `error.tsx`, and never redirect to `/login` for it.
+- Every page under `/dashboard` must call `getDashboardSession()` (`web/src/server/lib/dashboard-session.ts`) itself, not rely on the layout. Other protected pages must call `getSession()` and redirect if it is null. Both throw when the lookup fails; let that reach `error.tsx`, and never redirect to `/login` for it.
 - Server Actions must validate the session before doing anything for a signed-in user.
 - Subscription-gated features must check the subscription on the server.
 - Client-side auth state is for display only, never for security decisions.
