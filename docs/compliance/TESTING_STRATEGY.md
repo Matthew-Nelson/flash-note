@@ -120,7 +120,7 @@ Enforcement points:
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every pull request to `main` and on `workflow_dispatch`. Neither it nor the E2E workflow runs on a push to `main`, so pull requests that pass separately but break together are caught only by the next pull request or by the [release checks](../LAUNCH_CHECKLIST.md#release-checks).
+`.github/workflows/ci.yml` runs on every pull request to `main` and on `workflow_dispatch`. Neither it nor the E2E workflow runs on a push to `main`, so pull requests that pass separately but break together are caught only by a later pull request or by the [release checks](../LAUNCH_CHECKLIST.md#release-checks).
 
 Its one job, `CI Success`, runs in order: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test:ci`, `pnpm build`, a build of the release container, a migration run from that container against a disposable PostgreSQL 18, a coverage summary written to the step summary, and `pnpm audit --audit-level=high` (`continue-on-error: true`, advisory only).
 

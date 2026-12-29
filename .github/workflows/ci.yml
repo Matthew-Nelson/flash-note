@@ -1,8 +1,8 @@
 name: CI
 
 on:
-  # Not on pushes to main: that repeats the pull request's run and uses Actions
-  # minutes. Run this on main before a deploy, which checks for it.
+  # Not on pushes to main: that mostly repeats the pull request's run and uses
+  # Actions minutes. Run this on main before a deploy, which checks for it.
   # No path filter: main requires the CI Success check, and a skipped workflow
   # leaves a required check pending, which would block docs-only PRs.
   pull_request:
@@ -21,6 +21,7 @@ jobs:
     # The check main's ruleset requires. Renaming it blocks every merge.
     name: CI Success
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
