@@ -126,7 +126,7 @@ Enforcement points:
 
 `CI Success` fails if `Web` did not succeed.
 
-`.github/workflows/e2e.yml` runs on pushes to `main`, every pull request, and `workflow_dispatch`. On a pull request its test job is skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, it uses a `postgres:15` service container, runs `pnpm test:db` against `flashnote_test`, then installs Chromium and WebKit and runs Playwright against `flashnote_e2e`, then the production smoke test. Playwright report and test results are uploaded as artifacts (7-day retention).
+`.github/workflows/e2e.yml` runs on pushes to `main`, every pull request, and `workflow_dispatch`. On a pull request its test jobs are skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, two jobs start side by side, each with its own `postgres:15` service container. `Database Tests` runs `pnpm test:db` against `flashnote_test`. `Web E2E` installs Chromium and WebKit and runs Playwright against `flashnote_e2e`, then the production smoke test. Playwright report and test results are uploaded as artifacts (7-day retention).
 
 ## Known Gaps
 

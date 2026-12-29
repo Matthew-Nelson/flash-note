@@ -48,12 +48,12 @@ jobs:
               - 'package.json'
               - '.github/workflows/e2e.yml'
 
-  web-e2e:
-    name: Web E2E
+  db-tests:
+    name: Database Tests
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
 
     services:
       postgres:
@@ -86,6 +86,39 @@ jobs:
         working-directory: ./web
         env:
           DATABASE_URL_TEST: postgres://test:test@localhost:5432/flashnote_test
+
+  web-e2e:
+    name: Web E2E
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: flashnote_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium webkit
@@ -126,7 +159,7 @@ jobs:
 
   e2e-success:
     name: E2E Success
-    needs: [changes, web-e2e]
+    needs: [changes, db-tests, web-e2e]
     runs-on: ubuntu-latest
     if: always()
 
@@ -136,11 +169,12 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           WANTED: ${{ needs.changes.outputs.web }}
+          DB: ${{ needs.db-tests.result }}
           E2E: ${{ needs.web-e2e.result }}
         run: |
           if [[ "$CHANGES" == "success" ]]; then
-            [[ "$WANTED" == "true" && "$E2E" == "success" ]] && exit 0
-            [[ "$WANTED" == "false" && "$E2E" == "skipped" ]] && exit 0
+            [[ "$WANTED" == "true" && "$DB" == "success" && "$E2E" == "success" ]] && exit 0
+            [[ "$WANTED" == "false" && "$DB" == "skipped" && "$E2E" == "skipped" ]] && exit 0
           fi
-          echo "changes: $CHANGES, tests wanted: $WANTED, web-e2e: $E2E"
+          echo "changes: $CHANGES, tests wanted: $WANTED, db-tests: $DB, web-e2e: $E2E"
           exit 1
