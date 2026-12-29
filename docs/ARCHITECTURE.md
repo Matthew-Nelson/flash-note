@@ -51,6 +51,17 @@ edge/                     # Cloudflare Worker that serves the pilot at pilot.fla
 site/                     # Static page for flashnote.co, deployed separately from web/
 ```
 
+## Feature map
+
+| Feature | Follow the code | Related test |
+|---|---|---|
+| Recruiter signup | [registerAction](../web/src/actions/auth.ts) → [register](../web/src/server/services/auth.ts) → [seedRecruiterCases](../web/src/server/services/recruiter-cases.ts) | [pilot-access](../web/src/test/integration/pilot-access.test.ts) |
+| Patient creation | [createPatientAction](../web/src/actions/patients.ts) → [createPatientRecord](../web/src/server/services/patients.ts) → [createPatient](../web/src/server/dal/patients.ts) | [patients](../web/src/actions/patients.test.ts) |
+| Draft generation | [NoteGenerationForm](../web/src/components/notes/NoteGenerationForm.tsx) → [generateNoteAction](../web/src/actions/notes.ts) → [generateNote](../web/src/server/services/note-generation.ts) | [note-generation](../web/src/server/services/note-generation.test.ts) |
+| SOAP instructions | [getSystemPrompt](../web/src/server/prompts/system.ts), [assembleUserPrompt](../web/src/server/prompts/assemble.ts), and stored [`note_template_sections.prompt_instructions`](../web/src/server/db/migrations/008_supported_claims_prompts.sql) | [assemble](../web/src/server/prompts/assemble.test.ts) |
+| Pilot attempt limits | [beforeAttempt](../web/src/server/services/note-generation.ts) → [reservePilotAttempt](../web/src/server/dal/pilot-generation.ts) | [pilot-access](../web/src/test/integration/pilot-access.test.ts) (limits), [pilot-reservation-deadline](../web/src/test/integration/pilot-reservation-deadline.test.ts) (timing) |
+| Draft saving | [saveNoteAction](../web/src/actions/notes.ts) → [saveNote](../web/src/server/services/notes.ts) | [draft-history](../web/src/test/integration/draft-history.test.ts) |
+
 ## Database
 
 Migrations are in `web/src/server/db/migrations/` and run in filename order. `migrate.ts` records them in a `migrations` table.

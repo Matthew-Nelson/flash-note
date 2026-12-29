@@ -8,6 +8,8 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
+    "check": "pnpm --dir web check && pnpm check:edge",
+    "check:edge": "tsc --noEmit --strict --target esnext --module esnext --moduleResolution bundler --lib esnext,dom,dom.iterable edge/worker.ts && node --test edge/worker.test.ts",
     "clean": "pnpm -r clean && rm -rf node_modules"
   },
   "devDependencies": {

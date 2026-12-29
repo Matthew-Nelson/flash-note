@@ -53,33 +53,6 @@ These are deliberate. Don't re-litigate them without new information. Reasons ar
 - Files are `kebab-case.ts`, components `PascalCase.tsx`, tests `*.test.ts(x)`, Playwright specs `*.spec.ts`.
 - TypeScript strict mode is mandatory. No `any` without explicit justification. Handle every error and promise rejection.
 
-### Server Actions
-
-All mutations from the UI use Server Actions.
-
-- Note, patient, and style-preference actions must call `guardAction` (`web/src/server/lib/action-guard.ts`) before any data access and return its refusal unchanged. Other signed-in actions use `requireSession` from the same file.
-- Validate input with Zod before any database access that uses it.
-- Return `{ success: true, data }` or `{ success: false, error }`, where `error` is a code and never a raw message (Rule 2).
-- Never `throw` for an expected error such as failed validation or auth. Throw only for unexpected ones, which reach `error.tsx`.
-- Next.js protects Server Actions against CSRF, so they need no extra handling.
-
-### Route Handlers
-
-Use `app/api/.../route.ts` only for what can't be a Server Action, such as webhooks. Server Action CSRF protection does not apply to them:
-
-- A handler that changes data must verify a signature or secret, or implement CSRF protection.
-- A new one that must stay open and accepts input must be rate limited, validate that input with Zod, and return no user data. `/api/telemetry` is the example to follow.
-
-### ID schemas
-
-ID fields use `z.guid()`, never `z.uuid()`. The seeded SOAP template and section IDs (`00000000-0000-0000-0000-0000000000NN`) are not RFC 9562 UUIDs, so `z.uuid()` rejects them.
-
-### Error codes
-
-Reuse an existing code before adding one. Note and patient codes get their user-facing text in `web/src/components/notes/error-messages.ts` and `web/src/components/patients/error-messages.ts`. Auth and billing pages map their own.
-
-Common ones: `unauthenticated`, `email_not_verified`, `invalid_credentials`, `trial_expired`, `subscription_required`, `rate_limit_exceeded`, and `service_unavailable` (the session or a rate limit could not be checked, so the request was refused). `session_expired` is the `?reason=` a page sends to `/login`, not a code that actions return.
-
 ## HIPAA Compliance (MANDATORY)
 
 **PHI protection:**
@@ -206,6 +179,10 @@ Silent failures are unacceptable. Use `logger` (`web/src/server/lib/logger.ts`) 
 ## Commands
 
 ```bash
+# From the repository root
+pnpm check          # The web check below, then the edge Worker check
+pnpm check:edge     # Type-check and test the edge Worker alone
+
 cd web
 pnpm dev            # Development server
 pnpm check          # Lint, type check, unit tests with coverage thresholds
@@ -223,4 +200,35 @@ The pilot deploys by hand. See [how each part deploys](docs/LAUNCH_CHECKLIST.md#
 - Follow the [work tracking instructions in AGENTS.md](./AGENTS.md#work-tracking). Prioritize the fictional-data pilot.
 - Follow the [rules for docs](docs/README.md#rules-for-these-docs), and update a doc in the change that makes it wrong.
 - This repository is public. Never commit secrets, patient data, or business, financial, or personal planning.
-- Always use Context7 MCP for library and API documentation, setup, and configuration steps, without being asked.
+- Use Context7 MCP for library and API documentation, setup, and configuration steps without being asked. If unavailable, use local or official documentation matching the resolved version. Report anything you cannot verify.
+
+## Task details
+
+Read each applicable section before changing a UI mutation, Server Action, Route Handler, ID schema, or error code.
+
+### Server Actions
+
+All mutations from the UI use Server Actions.
+
+- Note, patient, and style-preference actions must call `guardAction` (`web/src/server/lib/action-guard.ts`) before any data access and return its refusal unchanged. Other signed-in actions use `requireSession` from the same file.
+- Validate input with Zod before any database access that uses it.
+- Return `{ success: true, data }` or `{ success: false, error }`, where `error` is a code and never a raw message (Rule 2).
+- Never `throw` for an expected error such as failed validation or auth. Throw only for unexpected ones, which reach `error.tsx`.
+- Next.js protects Server Actions against CSRF, so they need no extra handling.
+
+### Route Handlers
+
+Use `app/api/.../route.ts` only for what can't be a Server Action, such as webhooks. Server Action CSRF protection does not apply to them:
+
+- A handler that changes data must verify a signature or secret, or implement CSRF protection.
+- A new one that must stay open and accepts input must be rate limited, validate that input with Zod, and return no user data. `/api/telemetry` is the example to follow.
+
+### ID schemas
+
+ID fields use `z.guid()`, never `z.uuid()`. The seeded SOAP template and section IDs (`00000000-0000-0000-0000-0000000000NN`) are not RFC 9562 UUIDs, so `z.uuid()` rejects them.
+
+### Error codes
+
+Reuse an existing code before adding one. Note and patient codes get their user-facing text in `web/src/components/notes/error-messages.ts` and `web/src/components/patients/error-messages.ts`. Auth and billing pages map their own.
+
+Common ones: `unauthenticated`, `email_not_verified`, `invalid_credentials`, `trial_expired`, `subscription_required`, `rate_limit_exceeded`, and `service_unavailable` (the session or a rate limit could not be checked, so the request was refused). `session_expired` is the `?reason=` a page sends to `/login`, not a code that actions return.

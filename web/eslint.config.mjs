@@ -1,3 +1,4 @@
+import { builtinModules } from 'node:module';
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -51,18 +52,34 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/actions/**/*.ts'],
+    files: ['src/lib/**/*.{ts,tsx}'],
+    ignores: ['**/*.{test,spec}.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          regex: `(^|/)server(/|$)|^next/headers$|^server-only$|^pg(/|$)|^node:|^(${builtinModules.join('|')})$`,
+          allowTypeImports: true,
+          message: 'Shared library code must run in the browser. Keep server dependencies in src/server.',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['src/{actions,app,components,hooks}/**/*.{ts,tsx}'],
+    ignores: ['src/{app,components,hooks}/**/*.{test,spec}.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [
           {
-            regex: '(^|/)server/db(/(index(\\.[jt]s)?)?)?$',
-            message: 'Actions call a service or the DAL. Run transactions in a service with withTransaction.',
+            regex: '^pg(/|$)|(^|/)server/db(/(index(\\.[jt]s)?)?)?$',
+            allowTypeImports: true,
+            message: 'Call a service or the DAL. Run transactions in a service with withTransaction.',
           },
           {
             regex: '(^|/)server/db/transaction(\\.[jt]s)?$',
             importNames: ['withTransaction'],
-            message: 'Run transactions in a service. Actions only map a TransactionAbort to its code.',
+            allowTypeImports: true,
+            message: 'Run transactions in a service. Other layers only map a TransactionAbort to its code.',
           },
         ],
       }],
