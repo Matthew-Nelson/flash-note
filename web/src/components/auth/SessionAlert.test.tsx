@@ -113,6 +113,14 @@ describe('SessionAlert', () => {
     expect(mockReplaceState.mock.calls[0]?.[2]).not.toContain('notice');
   });
 
+  it('shows both sign-out notices', () => {
+    vi.mocked(useSearchParams).mockReturnValue(
+      new URLSearchParams('notice=clipboard_not_cleared&notice=save_unconfirmed') as ReturnType<typeof useSearchParams>
+    );
+    render(<SessionAlert />);
+    expect(screen.getByTestId('alert')).toHaveTextContent(/couldn’t clear your clipboard.*couldn’t confirm that your last change was saved/);
+  });
+
   it.each(['bogus', 'constructor', 'You%20have%20been%20hacked', 'session_expired'])(
     'shows nothing for the unknown notice %s',
     (notice) => {

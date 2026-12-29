@@ -351,14 +351,13 @@ test.describe('Note generation', () => {
     await page.getByRole('button', { name: 'Copy full SOAP note' }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(MOCK_SUBJECTIVE);
 
-    // Hold the logout Server Action so the page stays mounted. Once /login
+    // Hold the sign-out request so the page stays mounted. Once /login
     // replaces it, the form's state is gone regardless of whether logout
     // cleared it, so clearing can only be observed before the redirect.
     let releaseLogout!: () => void;
     const logoutHeld = new Promise<void>((resolve) => { releaseLogout = resolve; });
-    await page.route('**/dashboard/notes/new', async (route) => {
-      const request = route.request();
-      if (request.method() === 'POST' && request.headers()['next-action']) await logoutHeld;
+    await page.route('**/api/sign-out', async (route) => {
+      await logoutHeld;
       await route.continue();
     });
 

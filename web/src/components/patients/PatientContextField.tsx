@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { Alert, Button, Card, CardContent } from '@/components/ui';
 import { updatePatientContextAction } from '@/actions/patients';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
+import { trackSave } from '@/lib/pending-saves';
 import { toRequestFailure } from '@/lib/request-failure';
 import type { Patient } from '@/lib/types';
 import { PilotReminder, usePilotMode } from '../PilotReminder';
@@ -71,9 +72,8 @@ export function PatientContextField({ patient }: PatientContextFieldProps): Reac
     if (tooLong) return;
     setErrorCode(null);
     startTransition(async () => {
-      const res = await updatePatientContextAction(
-        patient.id,
-        value.length === 0 ? null : value,
+      const res = await trackSave(
+        updatePatientContextAction(patient.id, value.length === 0 ? null : value),
       ).catch(toRequestFailure('request_failed'));
       if (res.success) {
         setSavedValue(value);

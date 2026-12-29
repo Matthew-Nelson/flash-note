@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { logoutAction } from '@/actions/auth';
 import { Alert, Button } from '@/components/ui';
 import { SIGN_OUT_UNCONFIRMED_MESSAGE, toRequestFailure } from '@/lib/request-failure';
+import { signOut } from '@/lib/sign-out';
 import { clearClipboard } from '@/lib/utils/clear-clipboard';
 
 export function LogoutButton() {
@@ -24,8 +24,7 @@ export function LogoutButton() {
           // the PHI would stay on screen for the length of the logout request.
           window.dispatchEvent(new CustomEvent('flashnote:logout'));
           startTransition(async () => {
-            const cleared = await clearClipboard();
-            const failure = await logoutAction(!cleared).catch(toRequestFailure('request_failed'));
+            const failure = await signOut(clearClipboard()).catch(toRequestFailure('request_failed'));
             if (failure) setFailed(true);
           });
         }}

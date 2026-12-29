@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 import { createPatient, createNote, createUser, uniqueWord } from './helpers/db';
-import { SHARED_USER_STATE, signInNewUser } from './fixtures/web';
+import { SHARED_USER_STATE, fill, loginViaUI, signInNewUser } from './fixtures/web';
 
 /**
  * Dashboard E2E tests: sidebar navigation, subscription banners, and sign out.
@@ -119,6 +119,59 @@ test.describe('Sign Out', () => {
 
     await page.goto('/dashboard');
     await expect(page).toHaveURL('/login');
+  });
+
+  test('signs out while another page is still loading', async ({ page }) => {
+    await signInNewUser(page, { label: 'signout-loading' });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let loading = false;
+    await page.route('**/dashboard/patients?**', async (route) => {
+      loading = true;
+      await held;
+      await route.abort();
+    });
+    await page.getByRole('link', { name: 'Patients', exact: true }).click();
+    await expect.poll(() => loading).toBe(true);
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL('/login');
+    release();
+  });
+
+  test('keeps an edit that is still being saved', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'signout-saving' });
+    const patient = await createPatient(user.id, { firstName: 'Test', lastName: uniqueWord('Saving') });
+    await page.goto(`/dashboard/patients/${patient.id}`);
+    await page.getByRole('button', { name: 'Edit patient context' }).click();
+    const context = uniqueWord('context');
+    await fill(page.getByRole('textbox', { name: 'Patient context' }), context);
+    let sent = false;
+    await page.route(`**/dashboard/patients/${patient.id}`, async (route) => {
+      sent = true;
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      await route.continue();
+    });
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect.poll(() => sent).toBe(true);
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL('/login');
+    await loginViaUI(page, user);
+    await page.goto(`/dashboard/patients/${patient.id}`);
+    await expect(page.getByText(context)).toBeVisible();
+  });
+
+  test('leaves nothing about the last patient in the page after signing out', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'signout-patient' });
+    const lastName = uniqueWord('Leftover');
+    const patient = await createPatient(user.id, { firstName: 'Test', lastName });
+    await page.goto(`/dashboard/notes/new?patientId=${patient.id}`);
+    expect(await page.content()).toContain(lastName);
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    expect(await page.content()).not.toContain(lastName);
   });
 
   test('a signed-out session token cannot be replayed', async ({ context, page }) => {

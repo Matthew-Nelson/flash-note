@@ -16,6 +16,8 @@ const reasonMessages: Record<SessionEndReason, string> = {
 const noticeMessages = {
   clipboard_not_cleared:
     'You’re signed out, but we couldn’t clear your clipboard. If you copied a note, copy something else to replace it.',
+  save_unconfirmed:
+    'You’re signed out, but we couldn’t confirm that your last change was saved. Check it after you sign in.',
 };
 
 // A Map, so that only these codes match and the URL can't supply any text.
@@ -27,13 +29,17 @@ const messagesByParam = {
 export function SessionAlert() {
   const searchParams = useSearchParams();
   const reasonParam = searchParams.get('reason');
-  const noticeParam = searchParams.get('notice');
+  // Signing out can have more than one
+  const noticeParam = searchParams.getAll('notice').join(',');
   const [message, setMessage] = useState<string | null>(null);
 
   // Read the code once, then drop it from the URL
   useEffect(() => {
     const param = reasonParam ? 'reason' : 'notice';
-    const found = messagesByParam[param].get((reasonParam || noticeParam) ?? '');
+    const found = (reasonParam || noticeParam)
+      .split(',')
+      .flatMap((code) => messagesByParam[param].get(code) ?? [])
+      .join(' ');
     if (found) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- URL param read on mount (external system sync)
       setMessage(found);

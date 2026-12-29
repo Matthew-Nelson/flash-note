@@ -8,7 +8,7 @@ import ConfirmFictionalOnlyPage from './page';
 const mockGetSession = vi.hoisted(() => vi.fn());
 const mockConfirm = vi.hoisted(() => vi.fn<(form: FormData) => Promise<unknown>>());
 vi.mock('@/server/lib/get-session', () => ({ getSession: mockGetSession }));
-vi.mock('@/actions/auth', () => ({ confirmFictionalOnlyAction: mockConfirm, logoutAction: vi.fn() }));
+vi.mock('@/actions/auth', () => ({ confirmFictionalOnlyAction: mockConfirm }));
 
 const replace = vi.fn();
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { Alert, Button, Card, CardContent, Input } from '@/components/ui';
 import { updatePatientAction } from '@/actions/patients';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
+import { trackSave } from '@/lib/pending-saves';
 import { toRequestFailure } from '@/lib/request-failure';
 import type { Patient, Pronoun } from '@/lib/types';
 import { formatPhoneDisplay, formatPhoneInput } from '@/lib/utils/phone';
@@ -71,7 +72,7 @@ export function PatientInfoCard({ patient }: PatientInfoCardProps): React.ReactE
       fd.set('pronoun', pronoun);
       fd.set('phone', phone.trim());
       fd.set('email', email.trim());
-      const res = await updatePatientAction(patient.id, fd).catch(toRequestFailure('request_failed'));
+      const res = await trackSave(updatePatientAction(patient.id, fd)).catch(toRequestFailure('request_failed'));
       if (res.success) {
         setEditing(false);
         setAnnouncement('Saved.');

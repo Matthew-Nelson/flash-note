@@ -114,12 +114,7 @@ test('the error page stays and offers another try when the sign-out response is 
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByText(UNAVAILABLE)).toBeVisible();
 
-  let lost = false;
-  await page.route('**/*', (route) => {
-    if (lost || !route.request().headers()['next-action']) return route.fallback();
-    lost = true;
-    return route.abort();
-  });
+  await page.route('**/api/sign-out', (route) => route.abort(), { times: 1 });
   await page.getByRole('button', { name: 'Return to sign in' }).click();
   await expect(page.getByText('We couldn’t confirm that you’re signed out. Refresh the page and try again.')).toBeVisible();
   expect(await hasSessionCookie(context)).toBe(true);

@@ -12,7 +12,6 @@ vi.mock('@/server/db/config', () => ({ config: mockConfig }));
 
 vi.mock('@/actions/auth', () => ({
   registerAction: vi.fn(),
-  logoutAction: vi.fn(),
   requestPasswordResetAction: vi.fn(),
 }));
 
