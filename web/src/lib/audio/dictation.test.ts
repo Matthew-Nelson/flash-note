@@ -17,7 +17,7 @@ const refused = (status: number, error = 'any') => Response.json({ error }, { st
 const audio = (name: string) => ({ audio: new Blob([name], { type: 'audio/webm' }), repeatsPrevious: false });
 
 let events: RecorderEvents;
-const recorder = { stop: vi.fn(() => Promise.resolve()), discard: vi.fn() };
+const recorder = { listen: vi.fn(() => 0.5), stop: vi.fn(() => Promise.resolve()), discard: vi.fn() };
 const onText = vi.fn<(text: string) => void>();
 
 async function startDictation() {
@@ -253,13 +253,17 @@ describe('Dictation', () => {
     expect(dictation.getState().phase).toBe('idle');
   });
 
-  it('reports the level, the time and an interrupted microphone', async () => {
+  it('reports the voice, the time and an interrupted microphone', async () => {
     const dictation = await startDictation();
     const listener = vi.fn();
     const unsubscribe = dictation.subscribe(listener);
     await vi.advanceTimersByTimeAsync(5_000);
-    events.onLevel(0.5);
-    expect(dictation.getState()).toMatchObject({ level: 0.5, seconds: 5 });
+    events.onTick();
+    events.onTick();
+    expect(dictation.getState().seconds).toBe(5);
+    // The page renders for each call, so only a new second makes one
+    expect(listener).toHaveBeenCalledOnce();
+    expect(dictation.listen(new Float32Array(2))).toBe(0.5);
     events.onMuted(true);
     events.onGap();
     expect(dictation.getState()).toMatchObject({ muted: true, notices: ['gap'] });
@@ -267,8 +271,11 @@ describe('Dictation', () => {
     expect(dictation.getState().muted).toBe(false);
     unsubscribe();
     const calls = listener.mock.calls.length;
-    events.onLevel(0.1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    events.onTick();
     expect(listener).toHaveBeenCalledTimes(calls);
+    dictation.discard();
+    expect(dictation.listen(new Float32Array(2))).toBe(0);
   });
 
   it.each([

@@ -19,7 +19,6 @@ export type DictationState = {
   phase: 'idle' | 'starting' | 'recording' | 'finishing' | 'held';
   /** Why it could not start, or why it is held. */
   error: string | null;
-  level: number;
   seconds: number;
   muted: boolean;
   /** The last upload didn't get through. It is retried until it does. */
@@ -29,7 +28,7 @@ export type DictationState = {
 };
 
 export const IDLE: DictationState = {
-  phase: 'idle', error: null, level: 0, seconds: 0, muted: false, offline: false, waitingFiles: 0, notices: [],
+  phase: 'idle', error: null, seconds: 0, muted: false, offline: false, waitingFiles: 0, notices: [],
 };
 
 const RETRY_MIN_MS = 1_000;
@@ -70,6 +69,9 @@ export class Dictation {
 
   getState = (): DictationState => this.state;
 
+  /** The voice now, for drawing. Kept out of the state, which would render the page for every change. */
+  listen = (bands: Float32Array): number => this.recorder?.listen(bands) ?? 0;
+
   async start(onText: (text: string) => void): Promise<void> {
     if (this.state.phase !== 'idle') return;
     this.onText = onText;
@@ -85,7 +87,10 @@ export class Dictation {
     try {
       const recorder = await startRecorder({
         onFile: live((file) => this.addFile(file, signal)),
-        onLevel: live((level) => this.set({ level, seconds: Math.floor((Date.now() - startedAt) / 1000) })),
+        onTick: live(() => {
+          const seconds = Math.floor((Date.now() - startedAt) / 1000);
+          if (seconds !== this.state.seconds) this.set({ seconds });
+        }),
         onMuted: live((muted) => {
           this.set({ muted });
           if (muted) this.notice('gap');
@@ -109,7 +114,7 @@ export class Dictation {
   async stop(): Promise<void> {
     if (this.state.phase !== 'recording') return;
     const { signal } = this.run;
-    this.set({ phase: 'finishing', level: 0 });
+    this.set({ phase: 'finishing' });
     await this.recorder?.stop();
     await this.finish(signal);
   }
@@ -168,7 +173,7 @@ export class Dictation {
     // Idle when the recorder ended itself just as the clinician pressed stop
     if (signal.aborted || this.state.phase === 'idle') return;
     this.recorder = null;
-    if (this.state.phase !== 'held') this.set({ phase: 'finishing', level: 0 });
+    if (this.state.phase !== 'held') this.set({ phase: 'finishing' });
     void this.upload();
   }
 
@@ -214,7 +219,7 @@ export class Dictation {
 
   /** Recording on would only add audio that the server won't take. */
   private hold(error: string, signal: AbortSignal) {
-    this.set({ phase: 'held', error, level: 0, offline: false });
+    this.set({ phase: 'held', error, offline: false });
     void this.recorder?.stop().then(() => { if (!signal.aborted) return this.finish(signal); });
   }
 

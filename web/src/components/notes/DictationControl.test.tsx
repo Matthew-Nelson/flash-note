@@ -27,7 +27,7 @@ describe('DictationControl', () => {
     await user.click(button('Dictate'));
     expect(dictation.start).toHaveBeenCalledExactlyOnceWith(onText);
 
-    show({ phase: 'recording', seconds: 65, level: 0.5 });
+    show({ phase: 'recording', seconds: 65 });
     expect(screen.getByText('1:05')).toBeInTheDocument();
     expect(screen.getByText('Recording')).toBeInTheDocument();
     await user.click(button('Stop dictation'));

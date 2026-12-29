@@ -15,8 +15,8 @@ export type StopReason = 'microphone_lost' | 'silence' | 'time_limit';
 
 export interface RecorderEvents {
   onFile: (file: RecordedFile) => void;
-  /** Loudness of the voice above the room's noise, from 0 to 1. */
-  onLevel: (level: number) => void;
+  /** Many times a second, while recording. */
+  onTick: () => void;
   /** The device muted the microphone, as for a phone call, or gave it back. */
   onMuted: (muted: boolean) => void;
   /** Some speech may be missing, because no sound arrived for a while. */
@@ -26,11 +26,20 @@ export interface RecorderEvents {
 }
 
 export interface Recorder {
+  /**
+   * How loud the voice is above the room's noise now, from 0 to 1. Fills `bands` with
+   * the same for each part of its pitch, low to high.
+   */
+  listen: (bands: Float32Array) => number;
   /** End the recording. Resolves once every file has been delivered. */
   stop: () => Promise<void>;
   /** End the recording and deliver nothing more. */
   discard: () => void;
 }
+
+export const VOICE_BANDS = 32;
+const LOWEST_HZ = 90;
+const HIGHEST_HZ = 6_500;
 
 const TICK_MS = 50;
 /** End a file at the first pause after this. */
@@ -104,7 +113,15 @@ async function record(
   const type = AUDIO_TYPES.find((candidate) => MediaRecorder.isTypeSupported(candidate));
   const meter = context.createAnalyser();
   meter.fftSize = METER_SAMPLES;
-  context.createMediaStreamSource(stream).connect(meter);
+  const source = context.createMediaStreamSource(stream);
+  source.connect(meter);
+  // A second, shorter one, because the first is too slow to follow syllables
+  const ear = context.createAnalyser();
+  ear.fftSize = 2_048;
+  ear.smoothingTimeConstant = 0.55;
+  source.connect(ear);
+  const heard = new Float32Array(ear.fftSize);
+  const pitches = new Uint8Array(ear.frequencyBinCount);
   const samples = new Float32Array(METER_SAMPLES);
 
   let discarded = false;
@@ -167,7 +184,7 @@ async function record(
     if (context.state !== 'running') void context.resume().catch(() => {});
 
     meter.getFloatTimeDomainData(samples);
-    events.onLevel(voiceLevel(loudness(samples.subarray(-2_048)), quietest));
+    events.onTick();
     const level = loudness(samples);
     const metering = context.state === 'running' && now - startedAt > METER_READY_MS;
     if (metering) quietest = Math.min(quietest, level);
@@ -198,6 +215,21 @@ async function record(
     if (track.muted) events.onMuted(true);
   }
 
+  function listen(bands: Float32Array): number {
+    ear.getFloatTimeDomainData(heard);
+    ear.getByteFrequencyData(pitches);
+    const level = voiceLevel(loudness(heard), quietest);
+    const hzPerBin = context.sampleRate / ear.fftSize;
+    const edge = (band: number) => (LOWEST_HZ * (HIGHEST_HZ / LOWEST_HZ) ** (band / bands.length)) / hzPerBin;
+    for (let band = 0; band < bands.length; band++) {
+      const loudest = Math.max(...pitches.subarray(Math.floor(edge(band)), Math.ceil(edge(band + 1)) + 1));
+      // Speech is weaker at high pitches, so those count for more. Room noise counts for nothing.
+      const strength = (loudest / 255 - 0.28) * (1.25 + band / bands.length);
+      bands[band] = Math.min(1, Math.max(0, strength)) * Math.min(1, level * 4);
+    }
+    return level;
+  }
+
   function stop(): Promise<void> {
     ending ??= (async () => {
       clearInterval(timer);
@@ -214,6 +246,7 @@ async function record(
   }
 
   return {
+    listen,
     stop,
     discard: () => {
       discarded = true;

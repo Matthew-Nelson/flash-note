@@ -59,8 +59,15 @@ class FakeContext {
   get currentTime() { return ((clockRunning ? Date.now() : this.stoppedAt) - this.startedAt - this.stopped) / 1000; }
   pauseClock() { clockRunning = false; this.stoppedAt = Date.now(); }
   resumeClock() { clockRunning = true; this.stopped += Date.now() - this.stoppedAt; }
+  sampleRate = 48_000;
   createAnalyser() {
-    return { fftSize: 0, getFloatTimeDomainData: (samples: Float32Array) => samples.fill(loudness) };
+    return {
+      fftSize: 0,
+      frequencyBinCount: 1_024,
+      getFloatTimeDomainData: (samples: Float32Array) => samples.fill(loudness),
+      // A low voice: strong up to about 940 Hz, and nothing above
+      getByteFrequencyData: (pitches: Uint8Array) => pitches.fill(0).fill(200, 0, 40),
+    };
   }
   createMediaStreamSource() { return { connect: vi.fn() }; }
   close() { this.state = 'closed'; return Promise.resolve(); }
@@ -70,7 +77,7 @@ const mockGetUserMedia = vi.fn();
 const files: RecordedFile[] = [];
 const events = {
   onFile: vi.fn((file: RecordedFile) => { files.push(file); }),
-  onLevel: vi.fn(), onMuted: vi.fn(), onGap: vi.fn(), onStopped: vi.fn(),
+  onTick: vi.fn(), onMuted: vi.fn(), onGap: vi.fn(), onStopped: vi.fn(),
 };
 const MINUTE = 60_000;
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -80,16 +87,21 @@ const begin = (): Promise<Recorder> => startRecorder(events, abort.signal);
 
 describe('startRecorder', () => {
   it('measures the voice against the noise of the room', async () => {
+    const bands = new Float32Array(8);
+    const recorder = await begin();
     const heard = async (level: number) => {
       loudness = level;
       await pass(1_200);
-      return Number(events.onLevel.mock.lastCall?.[0]);
+      return recorder.listen(bands);
     };
-    await begin();
     expect(await heard(0.002)).toBe(0);
+    expect(Math.max(...bands)).toBe(0);
+
     const speech = await heard(0.05);
     expect(speech).toBeGreaterThan(0.3);
     expect(speech).toBeLessThan(0.8);
+    expect(bands[0]).toBeGreaterThan(0.5);
+    expect(bands[7]).toBe(0);
     expect(await heard(0.5)).toBe(1);
   });
 
