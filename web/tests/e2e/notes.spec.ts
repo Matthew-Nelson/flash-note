@@ -272,6 +272,39 @@ test.describe('Note generation', () => {
     await expect(versions.nth(1)).toContainText('Continue PT 2x/week for 3 weeks.');
   });
 
+  test('editing a section moves focus to its text box and back, in the draft and the saved note', async ({ page }) => {
+    await signInNewUser(page, { label: 'edit-focus' });
+    await generateNote(page, 'Pt reports L knee pain after stairs');
+    const edit = page.getByRole('button', { name: 'Edit Plan section' });
+
+    // Typed without clicking the box, as a keyboard user would
+    await edit.press('Enter');
+    await expect(page.getByLabel('Edit Plan section content')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('Reassess next visit.');
+    await expect(page.getByLabel('Edit Plan section content')).toHaveValue('Reassess next visit.');
+    await page.getByRole('button', { name: 'Save Plan section' }).press('Enter');
+    await expect(edit).toBeFocused();
+    await edit.press('Enter');
+    await page.getByRole('button', { name: 'Cancel editing Plan section' }).press('Enter');
+    await expect(edit).toBeFocused();
+
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page).toHaveURL(/dashboard\/notes\/[a-f0-9-]+$/);
+    const plan = page.getByRole('region', { name: 'Plan' });
+    await edit.press('Enter');
+    await expect(plan.getByRole('textbox')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('Discharge next visit.');
+    await plan.getByRole('button', { name: 'Save section' }).press('Enter');
+    // The page refreshes after a save, and the section can't be edited until it has
+    await expect(plan.getByRole('button', { name: 'History (2 edits)' })).toBeVisible();
+    await expect(edit).toBeFocused();
+    await edit.press('Enter');
+    await plan.getByRole('button', { name: 'Discard changes' }).press('Enter');
+    await expect(edit).toBeFocused();
+  });
+
   test('the saved note shows the additional context the draft was written from', async ({ page }) => {
     await signInNewUser(page, { label: 'saved-context' });
     await page.goto('/dashboard/notes/new');

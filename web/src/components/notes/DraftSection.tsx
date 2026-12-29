@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
+import { useEditFocus } from '@/hooks/use-edit-focus';
 import { NOTE_SECTION_MAX_LENGTH } from '@/lib/schemas/notes';
 import { SectionCopyButton } from './CopyButtons';
 
@@ -34,6 +35,7 @@ export function DraftSection({
 }: DraftSectionProps) {
   const headingId = `section-heading-${sectionId}`;
   const liveRegionRef = useRef<HTMLSpanElement>(null);
+  const { textRef, editRef } = useEditFocus(isEditing);
 
   function handleSave() {
     if (liveRegionRef.current) {
@@ -96,6 +98,7 @@ export function DraftSection({
             <>
               <SectionCopyButton text={content} label={`Copy ${title} section`} />
               <button
+                ref={editRef}
                 type="button"
                 onClick={onStartEdit}
                 disabled={disabled}
@@ -114,6 +117,7 @@ export function DraftSection({
       <div className="p-3 pt-2">
         {isEditing ? (
           <textarea
+            ref={textRef}
             value={editValue ?? content}
             onChange={(e) => onEditChange?.(e.target.value)}
             readOnly={disabled}

@@ -4,6 +4,7 @@ import { useDraftGuard } from '@/hooks/use-draft-guard';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { updateNoteSectionsAction } from '@/actions/notes';
+import { useEditFocus } from '@/hooks/use-edit-focus';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import { trackSave } from '@/lib/pending-saves';
 import { toRequestFailure } from '@/lib/request-failure';
@@ -60,6 +61,7 @@ export function EditableNoteSection({
     setTracked({ upstream: section.content, draft: section.content, mode: 'read' });
   }
   const mode = tracked.mode;
+  const { textRef, editRef } = useEditFocus(mode === 'edit');
   const setMode = (m: 'read' | 'edit') => setTracked((t) => ({ ...t, mode: m }));
   const draft = tracked.draft;
   const setDraft = (value: string) => setTracked((t) => ({ ...t, draft: value }));
@@ -147,6 +149,7 @@ export function EditableNoteSection({
         </h3>
         {mode === 'read' && (
           <Button
+            ref={editRef}
             variant="secondary"
             size="sm"
             onClick={handleEdit}
@@ -202,6 +205,7 @@ export function EditableNoteSection({
             Edit {section.title}
           </label>
           <textarea
+            ref={textRef}
             id={`section-${section.sectionId}-editor`}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

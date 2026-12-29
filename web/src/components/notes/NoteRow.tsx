@@ -1,3 +1,4 @@
+import { LocalDate } from '@/components/LocalDate';
 import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import Link from 'next/link';
 
@@ -24,7 +25,7 @@ export function NoteRow({ note }: NoteRowProps) {
           className="text-fn-primary hover:underline"
         >
           {note.visitDate && <span className="block">Visit {formatCalendarDate(note.visitDate)}</span>}
-          Created {note.createdOn}
+          Created <LocalDate date={note.createdAt} />
         </Link>
       </td>
       <td className="px-3 py-3 align-top text-fn-base text-fn-text-primary">

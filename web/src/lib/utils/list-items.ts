@@ -10,12 +10,6 @@ import type {
  * so whatever they are given is sent to the browser.
  */
 
-// Formatted here, not in the row: a row rendered in the browser would use its
-// time zone, which can be a day off from the server's HTML and the other list.
-function formatCreated(date: Date): string {
-  return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
 export function toPatientListItem(patient: Patient): PatientListItem {
   const { id, firstName, lastName, dateOfBirth, pronoun, createdAt } = patient;
   return {
@@ -24,14 +18,14 @@ export function toPatientListItem(patient: Patient): PatientListItem {
     lastName,
     dateOfBirth,
     pronoun,
-    addedOn: formatCreated(createdAt),
+    createdAt,
   };
 }
 
 const PREVIEW_LENGTH = 100;
 
 export function toNoteListItem(note: ClinicalNoteWithPatient): NoteListItem {
-  const { id, patientId, visitDate, noteType, modality } = note;
+  const { id, patientId, visitDate, noteType, modality, createdAt } = note;
   const first = note.content[0]?.content ?? '';
   return {
     id,
@@ -39,7 +33,7 @@ export function toNoteListItem(note: ClinicalNoteWithPatient): NoteListItem {
     visitDate,
     noteType,
     modality,
-    createdOn: formatCreated(note.createdAt),
+    createdAt,
     patientName: note.patientFirstName
       ? `${note.patientFirstName} ${note.patientLastName ?? ''}`.trim()
       : null,

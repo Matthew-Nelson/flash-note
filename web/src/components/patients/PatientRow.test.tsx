@@ -144,8 +144,8 @@ describe('PatientRow', () => {
     expect(screen.getAllByRole('cell')[1].textContent).toBe('—');
   });
 
-  it('shows the added date exactly as the server formatted it', () => {
-    render(rowWrap(<PatientRow patient={{ ...mockItem(), addedOn: 'Apr 18, 2026' }} />));
+  it('shows the day the patient was added', () => {
+    render(rowWrap(<PatientRow patient={{ ...mockItem(), createdAt: new Date(2026, 3, 18, 12) }} />));
     expect(screen.getAllByRole('cell')[3].textContent).toBe('Apr 18, 2026');
   });
 
