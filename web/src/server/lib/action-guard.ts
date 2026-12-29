@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { ActionResult } from '@/lib/types/actions';
+import type { ActionResult, GuardError, RateLimitErrorCode, SessionError } from '@/lib/types/actions';
 import { isFictionalOnlyUnconfirmed } from '@/server/lib/fictional-only';
 import { getSession } from '@/server/lib/get-session';
 import { apiRateLimit, checkRateLimit } from '@/server/lib/rate-limit';
@@ -19,7 +19,7 @@ interface ActionGuardOptions {
 }
 
 /** The session, or the refusal an action returns to the client in place of a redirect or error page. */
-export async function requireSession(): Promise<ActionResult<SessionData>> {
+export async function requireSession(): Promise<ActionResult<SessionData, SessionError>> {
   try {
     const session = await getSession();
     return session ? { success: true, data: session } : { success: false, error: 'unauthenticated' };
@@ -36,7 +36,7 @@ export async function requireSession(): Promise<ActionResult<SessionData>> {
  */
 export async function refuseOverLimit(
   ...args: Parameters<typeof checkRateLimit>
-): Promise<{ success: false; error: string } | null> {
+): Promise<{ success: false; error: RateLimitErrorCode } | null> {
   try {
     const rate = await checkRateLimit(...args);
     return rate.success ? null : { success: false, error: 'rate_limit_exceeded' };
@@ -53,7 +53,7 @@ export async function refuseOverLimit(
 export async function guardAction({
   resource,
   rateLimitBucket,
-}: ActionGuardOptions): Promise<ActionResult<SessionData>> {
+}: ActionGuardOptions): Promise<ActionResult<SessionData, GuardError>> {
   const result = await requireSession();
   if (!result.success) return result;
   const session = result.data;

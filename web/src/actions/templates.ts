@@ -8,7 +8,7 @@ import { auditService } from '@/server/services/audit';
 import { AuditAction } from '@/server/types';
 import { logger } from '@/server/lib/logger';
 import { sanitizeFieldErrors } from '@/server/lib/validation';
-import type { ActionResult } from '@/lib/types/actions';
+import type { NoteActionResult } from '@/lib/types/actions';
 import type { UserStylePreference } from '@/lib/types';
 
 const UPDATE_SECTION_STYLE_FORM_FIELDS = [
@@ -29,7 +29,7 @@ const UPDATE_SECTION_STYLE_FORM_FIELDS = [
  */
 export async function updateSectionStyleAction(
   formData: FormData,
-): Promise<ActionResult<{ preference: UserStylePreference }>> {
+): Promise<NoteActionResult<{ preference: UserStylePreference }>> {
   const guard = await guardAction({ resource: 'style_preferences', rateLimitBucket: 'style-prefs' });
   if (!guard.success) return guard;
   const session = guard.data;

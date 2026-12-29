@@ -10,7 +10,7 @@ import { GeneratingNote, MIN_SKELETON_MS } from './GeneratingNote';
 import { Alert, Button, ConfirmDialog } from '@/components/ui';
 import { trackSave } from '@/lib/pending-saves';
 import { reportActionFailure } from '@/lib/telemetry';
-import type { ActionResult } from '@/lib/types/actions';
+import type { ActionResult, NoteActionError, PilotGenerationError } from '@/lib/types/actions';
 import type { NoteSection, NoteType, NotePatient } from '@/lib/types';
 import { generateNoteSchema } from '@/lib/schemas/notes';
 import { toStorableText } from '@/lib/utils/storable-text';
@@ -42,7 +42,8 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
   internal_error: 'Something went wrong. Please try again.',
   request_failed:
     'The request didn’t go through. Your session notes are still here. Try again, or copy them and refresh the page if it keeps failing.',
-};
+} satisfies Record<PilotGenerationError, string> &
+  Partial<Record<NoteActionError | 'request_failed', string>>;
 
 /**
  * A Server Action call rejects when no usable response arrives: the connection

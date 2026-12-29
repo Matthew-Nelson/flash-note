@@ -1,4 +1,12 @@
+import type { NoteActionError, PilotGenerationError } from '@/lib/types/actions';
 import { SERVICE_UNAVAILABLE_MESSAGE } from '@/lib/service-unavailable';
+
+type NoteMessageCode =
+  | Exclude<NoteActionError, PilotGenerationError>
+  | 'hallucination_detected'
+  | 'session_expired'
+  | 'request_failed'
+  | 'save_unconfirmed';
 
 /**
  * Curated client-facing strings for note Server Action error codes.
@@ -60,7 +68,7 @@ export const NOTE_ERROR_MESSAGES: Record<string, string> = {
     'We couldn’t save this note because it didn’t match the draft we generated. Your draft is still here. Copy it before you leave this page.',
   draft_conflict:
     'This draft was already saved, and the saved note has since been edited or archived. Your draft is still here. Copy anything you need from it before you leave this page.',
-};
+} satisfies Record<NoteMessageCode, string>;
 
 export const NOTE_ERROR_FALLBACK = 'Something went wrong. Please try again.';
 

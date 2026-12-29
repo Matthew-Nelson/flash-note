@@ -8,6 +8,51 @@
  *
  * Unexpected errors throw and are caught by error.tsx boundaries.
  */
-export type ActionResult<T = void> =
+export type ActionResult<T = void, Code extends string = string> =
   | ([T] extends [void] ? { success: true } : { success: true; data: T })
-  | { success: false; error: string; fieldErrors?: Record<string, string[]> };
+  | { success: false; error: Code; fieldErrors?: Record<string, string[]> };
+
+export type SessionError = 'unauthenticated' | 'service_unavailable';
+export type RateLimitErrorCode = 'rate_limit_exceeded' | 'service_unavailable';
+export type GuardError =
+  | SessionError
+  | RateLimitErrorCode
+  | 'email_not_verified'
+  | 'fictional_only_unconfirmed';
+
+type CommonActionError =
+  | GuardError
+  | 'validation_error'
+  | 'internal_error'
+  | 'patient_not_found'
+  | 'archive_failed';
+
+export type PatientActionError = CommonActionError | 'context_save_failed';
+
+export type PilotGenerationError =
+  | 'pilot_access_required'
+  | 'pilot_generation_paused'
+  | 'pilot_generation_limit';
+
+export type NoteActionError =
+  | CommonActionError
+  | PilotGenerationError
+  | 'subscription_required'
+  | 'trial_expired'
+  | 'clinic_subscription_expired'
+  | 'note_not_found'
+  | 'template_unavailable'
+  | 'template_unsupported'
+  | 'conflict'
+  | 'invalid_section_id'
+  | 'style_prefs_save_failed'
+  | 'ai_rate_limited'
+  | 'ai_content_blocked'
+  | 'ai_timeout'
+  | 'ai_unavailable'
+  | 'ai_error'
+  | 'draft_unverified'
+  | 'draft_conflict';
+
+export type PatientActionResult<T> = ActionResult<T, PatientActionError>;
+export type NoteActionResult<T> = ActionResult<T, NoteActionError>;
