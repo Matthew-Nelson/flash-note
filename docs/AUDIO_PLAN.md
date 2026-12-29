@@ -1,6 +1,6 @@
 # Audio capture work plan
 
-**Status:** approved 2026-12-29, phase 0 under way. Delete this file when the work ships.
+**Status:** approved 2026-12-29, phase 0 under way. One decision is [still open](#open-decision). Delete this file when the work ships.
 
 Clinicians speak, and FlashNote turns it into shorthand they review before a note is generated. There are two modes, dictation and full visit, and two places to use them, the web app and a Chrome extension that sits beside the EMR. The extension is the main destination.
 
@@ -19,8 +19,8 @@ All testing uses fictional, role-played visits. [Before real patients](#before-r
 
 - **The client cuts audio into complete files of about a minute.** Slices of one long recording [may not play on their own](https://developer.mozilla.org/en-US/docs/Web/API/MediaStream_Recording_API), so it starts a new recording for each file, at a pause where it can. With no pause, it overlaps the two files and flags anything that touches the join.
 - **Files are numbered and held in memory until the server returns their text.** Failed uploads are retried. At 32 kbps a minute is about 240 KB, so an hour offline is about 14 MB.
-- **Recording is always visible,** with pause, stop, and discard. It stops at a maximum length or after a long silence. One recording runs at a time for each user.
-- **Sign-out clears audio at once.** An outage (`503`) never does.
+- **Recording is always visible,** with pause, stop, and discard. It stops at a maximum length or after a long silence. One recording runs at a time in each browser, and from phase 3 for each user.
+- **Sign-out clears audio at once,** after a warning if any is still waiting to upload. An outage (`503`) never clears it.
 
 ## Lost connections and interrupted recordings
 
@@ -71,10 +71,12 @@ These are different problems. A lost connection delays the text. An interrupted 
 - **The recorder is in an [offscreen document](https://developer.chrome.com/docs/extensions/reference/api/offscreen)** so that closing the panel should not stop it. Chrome sets no time limit on one opened for microphone use. The service worker can't hold it, because Chrome [stops an idle one after 30 seconds](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle).
 - **FlashNote pages [message the extension directly](https://developer.chrome.com/docs/extensions/develop/concepts/messaging).** The extension accepts messages only from FlashNote's own address, and pages send only to its pinned ID. This does three jobs:
   - **Connect:** a signed-in clinician approves the extension on a FlashNote page, which passes it a token. No redirect or code exchange is needed.
-  - **Hand off:** the review page asks the extension for the dictated text, so the server doesn't store it. The extension keeps it until the page confirms it arrived.
+  - **Hand off:** the review page asks the extension for the dictated text, so the server doesn't store it. The extension keeps its copy until the note is saved or discarded, because the page loses its own on a reload.
   - **Sign out:** the page tells the extension to clear its audio, text, and token.
-- **The token works only on the audio routes and ends with the web session.** Its row has a foreign key to the session with cascade delete, and each lookup repeats every check in `findSessionByTokenHash` and `guardAction`, because expiry alone deletes nothing. Extension use extends the session as web use does. The extension keeps the token in `chrome.storage.session`, which is in memory.
+- **Everything in the extension belongs to one user.** It stores an opaque user ID when it connects. A page signed in as anyone else gets nothing, and the extension clears itself. This matters on a shared computer, where a session can expire or be replaced without anyone pressing sign out.
+- **The token works only on the audio routes and ends with the web session.** Its row has a foreign key to the session with cascade delete, and each lookup repeats every check in `findSessionByTokenHash` and `guardAction`, because expiry alone deletes nothing. Extension use extends the session as web use does. The extension keeps the token in `chrome.storage.session`, which is in memory. The offscreen document can't read that, so the service worker passes the token to it by message.
 - **Recording can't start if any access limit would end it partway.**
+- **Updates wait.** The extension listens for `onUpdateAvailable` and reloads only when nothing is recording or waiting.
 - **Requests omit cookies.** Host permission can make Chrome [treat extension requests as same-site](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies), so the session cookie could otherwise be attached. Phase 0 tests whether we can drop host permission and allow the extension's origin with CORS.
 - **It never reads or changes the EMR page.** Notes still get there by copy and paste.
 - **It holds no patient names until phase 4.** Recordings are labelled by time. The clinician picks the patient on the FlashNote page, where the note's patient is decided.
@@ -102,6 +104,7 @@ A throwaway extension and scripts, kept outside this repo.
 - [ ] Record for an hour with the panel closed and another tab in front. Every file plays, and nothing is lost at the joins
 - [ ] Record what happens on sleep, screen lock, a change of microphone, and a Chrome restart
 - [ ] On an iPhone and an iPad, record through a lost connection, a locked screen, a phone call, and an app switch
+- [ ] Update the extension while it is recording, and confirm the recording survives
 - [ ] Ask for the microphone from the permission page, then use it from the offscreen document
 - [ ] Connect, hand off, and sign out by page messaging, on a production build with its content security policy
 - [ ] Transcribe scripted visits with `gemini-3.5-transcribe` and the default Flash-Lite model, with a physical therapy word list. Count wrong numbers, sides, and negations
@@ -127,6 +130,7 @@ The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/
 - [ ] Recorder moved to a shared package, now that it has two users
 - [ ] Connect page and disconnect button. Sign-in returns to the page that asked for it; today it always goes to `/dashboard`
 - [ ] Scoped token. Tests show that it fails on every other route, and after sign-out, session expiry, and pilot expiry
+- [ ] Tests show that a second user on the same browser can't collect the first user's text
 - [ ] The four extension parts, hand-off, and sign-out
 - [ ] CI builds and checks the extension
 - [ ] `ARCHITECTURE.md` and `CLAUDE.md` record the extension API
@@ -160,6 +164,13 @@ This gives the extension access to patient names and notes, so it needs its own 
 - [ ] Transcripts and captures added to the [incident response inventory](./compliance/INCIDENT_RESPONSE_PLAN.md)
 
 These add to the [launch checklist](./LAUNCH_CHECKLIST.md).
+
+## Open decision
+
+**When a session ends without a sign-out click, what happens to a recording?** A password reset, or a sixth sign-in elsewhere, can end one partway. Needed before phase 2.
+
+- **Recommended:** stop recording, hold what is waiting in memory for 10 minutes, and release it only if the same user reconnects. The cost is audio staying on that computer for those minutes.
+- **Alternative:** clear it at once. Simpler and stricter, but the last minutes of the visit are lost.
 
 ## Decided, and what it costs
 
