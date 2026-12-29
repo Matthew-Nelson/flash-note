@@ -5,7 +5,7 @@ import { GENERATED_NOTE } from './env';
 
 /**
  * The main path through the production build, where the content security policy
- * is enforced. The rest of the e2e suite runs under `next dev`.
+ * is enforced. The e2e suite runs with NODE_ENV=test, even on a built app.
  */
 
 const test = base.extend({

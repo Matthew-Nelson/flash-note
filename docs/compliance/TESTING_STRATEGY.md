@@ -64,13 +64,13 @@ Spec files: `auth`, `authorization`, `dashboard`, `email-verification`, `form-fi
 `web/playwright.config.ts` starts its own server through `webServer.command`:
 
 1. `tests/e2e/setup/prepare-db.ts` drops and recreates the e2e database, then runs `src/server/db/migrate.ts` against it.
-2. `next dev --port 3100` starts against that database.
+2. `next dev --port 3100` starts against that database. With `E2E_BUILT=1`, as in CI, it is `next start` on the build already in `.next`. That is faster for the whole suite, but run `pnpm build` first, because nothing checks that the build is up to date.
 
 Details:
 
 - Database: `E2E_DATABASE_URL`, default `postgres://localhost:5432/flashnote_e2e` (`tests/e2e/setup/env.ts`). `prepare-db.ts` requires a loopback PostgreSQL URL without query parameters and a database name matching `^[a-z0-9_]+_e2e$`.
 - Port: `E2E_PORT`, default 3100, so the suite never reuses a developer's `pnpm dev` server on 3000. `reuseExistingServer` is `false`.
-- Build directory: `NEXT_DIST_DIR=.next-e2e`, so it can run alongside a developer's dev server.
+- Build directory: `NEXT_DIST_DIR=.next-e2e`, so it can run alongside a developer's dev server. With `E2E_BUILT=1` it is `.next`.
 - Server env: `NODE_ENV=test`, `USE_MOCK_AI=true`, `REGISTRATION_MODE=open`, `TRUSTED_PROXY_COUNT=0`, `LOG_LEVEL=warn`. Next skips `.env.local` when `NODE_ENV=test`, so keys kept there do not reach the e2e server; `.env`, `.env.test` and `.env.test.local` are still loaded and must hold no real third-party keys.
 - Mock AI: `USE_MOCK_AI=true` is read in `src/server/db/config.ts`; no Gemini call is made.
 
@@ -85,11 +85,11 @@ Details:
 
 ### Runner settings
 
-`fullyParallel: true`; in CI (`process.env.CI`) 2 retries and 2 workers, `forbidOnly`; 60 s test timeout; trace on first retry; screenshot on failure; video on first retry.
+`fullyParallel: true`; in CI (`process.env.CI`) 2 retries and 4 workers, `forbidOnly`; 60 s test timeout; trace on first retry; screenshot on failure; video on first retry.
 
 ## Production Smoke Test (`web/tests/smoke/`)
 
-The e2e suite runs `next dev`. `web/playwright.smoke.config.ts` runs `next build` and `next start` with `NODE_ENV=production` instead, and one test signs in, generates a note, saves it and opens it from the notes list. It has no retries, and it fails on:
+The e2e suite runs with `NODE_ENV=test`, even on a built app. `web/playwright.smoke.config.ts` runs `next build` (skipped with `E2E_BUILT=1`) and `next start` with `NODE_ENV=production` instead, and one test signs in, generates a note, saves it and opens it from the notes list. It has no retries, and it fails on:
 
 - any content security policy violation the browser reports
 - any page served without an enforced policy
@@ -126,7 +126,7 @@ Enforcement points:
 
 `CI Success` fails if `Web` did not succeed.
 
-`.github/workflows/e2e.yml` runs on pushes to `main`, every pull request, and `workflow_dispatch`. On a pull request its test job is skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, it uses a `postgres:15` service container, runs `pnpm test:db` against `flashnote_test`, then installs Chromium and WebKit and runs Playwright against `flashnote_e2e`, then the production smoke test. Playwright report and test results are uploaded as artifacts (7-day retention).
+`.github/workflows/e2e.yml` runs on pushes to `main`, every pull request, and `workflow_dispatch`. On a pull request its test jobs are skipped unless `web/`, a root package file or the workflow itself changed. Its `E2E Success` job fails if the tests fail or were wrongly skipped. When the tests run, two jobs start side by side, each with its own `postgres:15` service container. `Database Tests` runs `pnpm test:db` against `flashnote_test`. `Web E2E` installs Chromium and WebKit, builds the app once, and runs Playwright on that build against `flashnote_e2e`, then the production smoke test. Playwright report and test results are uploaded as artifacts (7-day retention).
 
 ## Known Gaps
 

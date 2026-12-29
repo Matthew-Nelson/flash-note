@@ -1,13 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { E2E_BASE_URL, E2E_DATABASE_URL, E2E_PORT } from './tests/e2e/setup/env';
+import { E2E_BASE_URL, E2E_BUILT, E2E_DATABASE_URL, E2E_PORT } from './tests/e2e/setup/env';
 import { STAND_IN_KEY, STAND_IN_URL } from './tests/smoke/env';
 
 /**
  * `pnpm test:smoke` builds the app and runs it with `next start`, with every
- * production check in the app left on. It shares the e2e suite's port and
- * database, so the two can't run at the same time without E2E_PORT and
- * E2E_DATABASE_URL.
+ * production check in the app left on. E2E_BUILT=1 skips the build.
+ *
+ * It shares the e2e suite's port and database, so the two can't run at the same
+ * time without E2E_PORT and E2E_DATABASE_URL.
  */
 export default defineConfig({
   testDir: './tests/smoke',
@@ -40,7 +41,7 @@ export default defineConfig({
     },
     {
       name: 'App',
-      command: 'pnpm exec tsx tests/e2e/setup/prepare-db.ts && pnpm build && pnpm start',
+      command: `pnpm exec tsx tests/e2e/setup/prepare-db.ts && ${E2E_BUILT ? '' : 'pnpm build && '}pnpm start`,
       url: E2E_BASE_URL,
       reuseExistingServer: false,
       timeout: 300000,
