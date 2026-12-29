@@ -69,3 +69,15 @@ export function recordUrls(page: Page): string[] {
   page.on('framenavigated', (frame) => urls.push(frame.url()));
   return urls;
 }
+
+/**
+ * The URLs the browser sends from now on, as addresses or referrers. Playwright's
+ * own include the part after `#`, which is not sent.
+ */
+export function recordRequestUrls(page: Page): string[] {
+  const urls: string[] = [];
+  page.on('request', (request) => {
+    urls.push(request.url().split('#')[0] ?? '', request.headers()['referer'] ?? '');
+  });
+  return urls;
+}

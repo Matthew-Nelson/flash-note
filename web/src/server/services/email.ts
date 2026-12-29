@@ -15,7 +15,7 @@ const resend = config.RESEND_API_KEY ? new Resend(config.RESEND_API_KEY) : null;
  * Send email verification email to a new user.
  */
 export async function sendVerificationEmail(email: string, token: string): Promise<void> {
-  const verificationUrl = `${config.WEB_URL}/verify-email?token=${encodeURIComponent(token)}`;
+  const verificationUrl = `${config.WEB_URL}/verify-email#token=${encodeURIComponent(token)}`;
 
   const subject = 'Verify your email for FlashNote';
 
@@ -85,7 +85,7 @@ FlashNote - AI-powered documentation for physical therapists
  * Send password reset email.
  */
 export async function sendPasswordResetEmail(email: string, token: string): Promise<void> {
-  const resetUrl = `${config.WEB_URL}/reset-password?token=${encodeURIComponent(token)}`;
+  const resetUrl = `${config.WEB_URL}/reset-password#token=${encodeURIComponent(token)}`;
 
   const subject = 'Reset your FlashNote password';
 

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import { fill, loginViaUI } from './fixtures/web';
+import { fill, loginViaUI, recordRequestUrls } from './fixtures/web';
 import { createUser, issueEmailToken } from './helpers/db';
 
 /**
@@ -42,13 +42,13 @@ test.describe('Reset Password Page', () => {
   });
 
   test('shows invalid link message for an unknown token', async ({ page }) => {
-    await page.goto('/reset-password?token=invalid-token-abc123');
+    await page.goto('/reset-password#token=invalid-token-abc123');
 
     await expect(page.getByRole('heading', { name: 'Invalid or Expired Link' })).toBeVisible();
   });
 
   test('request new reset link navigates to forgot-password', async ({ page }) => {
-    await page.goto('/reset-password?token=invalid-token-abc123');
+    await page.goto('/reset-password#token=invalid-token-abc123');
 
     await page.getByRole('link', { name: 'Request a new reset link' }).click();
     await expect(page).toHaveURL('/forgot-password');
@@ -58,12 +58,15 @@ test.describe('Reset Password Page', () => {
     const user = await createUser({ label: 'reset' });
     const token = await issueEmailToken(user.id, 'password_reset');
     const newPassword = 'BrandNewPass9';
+    const urls = recordRequestUrls(page);
 
-    await page.goto(`/reset-password?token=${token}`);
+    await page.goto(`/reset-password#token=${token}`);
     await fill(page.getByLabel('New password', { exact: true }), newPassword);
     await fill(page.getByLabel('Confirm new password'), newPassword);
     await page.getByRole('button', { name: 'Reset password' }).click();
     await expect(page.getByRole('heading', { name: 'Password Reset Successfully' })).toBeVisible();
+
+    expect(urls.filter((url) => url.includes(token))).toEqual([]);
 
     // The old password no longer works
     await page.goto('/login');
@@ -77,8 +80,27 @@ test.describe('Reset Password Page', () => {
 
     // And the link can't be used again
     await page.context().clearCookies();
-    await page.goto(`/reset-password?token=${token}`);
+    await page.goto(`/reset-password#token=${token}`);
     await expect(page.getByRole('heading', { name: 'Invalid or Expired Link' })).toBeVisible();
+  });
+
+  test('the skip link keeps the form, and another link in the same tab replaces it', async ({ page }) => {
+    const user = await createUser({ label: 'reset-hash' });
+    const token = await issueEmailToken(user.id, 'password_reset');
+
+    const password = page.getByLabel('New password', { exact: true });
+    await page.goto(`/reset-password#token=${await issueEmailToken(user.id, 'password_reset')}`);
+    await fill(password, 'TypedForFirst1');
+    await page.goto(`/reset-password#token=${token}`);
+    await expect(password).toHaveValue('');
+    await fill(password, 'BrandNewPass9');
+    await page.getByRole('link', { name: 'Skip to main content' }).press('Enter');
+    await expect(page).toHaveURL(/#main-content$/);
+    await expect(password).toHaveValue('BrandNewPass9');
+
+    await fill(page.getByLabel('Confirm new password'), 'BrandNewPass9');
+    await page.getByRole('button', { name: 'Reset password' }).click();
+    await expect(page.getByRole('heading', { name: 'Password Reset Successfully' })).toBeVisible();
   });
 
   test('resetting the password signs out existing sessions', async ({ browser, page }) => {
@@ -88,7 +110,7 @@ test.describe('Reset Password Page', () => {
     await loginViaUI(otherPage, user);
 
     const token = await issueEmailToken(user.id, 'password_reset');
-    await page.goto(`/reset-password?token=${token}`);
+    await page.goto(`/reset-password#token=${token}`);
     await fill(page.getByLabel('New password', { exact: true }), 'BrandNewPass9');
     await fill(page.getByLabel('Confirm new password'), 'BrandNewPass9');
     await page.getByRole('button', { name: 'Reset password' }).click();
