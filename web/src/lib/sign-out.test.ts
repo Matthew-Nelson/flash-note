@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeChannel } from '@/test/fake-channel';
 
 const replace = vi.fn();
 const fetchMock = vi.fn<typeof fetch>();
@@ -49,6 +50,22 @@ describe('signOut', () => {
 
     await expect(signOut(Promise.resolve(true))).rejects.toThrow();
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('counts as signing out until it fails, so that the page can stay hidden', async () => {
+    const { isSigningOut, watchSigningOut } = await import('./sign-out');
+    const seen: boolean[] = [];
+    const stop = watchSigningOut(() => seen.push(isSigningOut()));
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const failed = signOut(Promise.resolve(true));
+    expect(seen).toEqual([true]);
+    await expect(failed).rejects.toThrow();
+    expect(seen).toEqual([true, false]);
+
+    await start();
+    expect(replace).toHaveBeenCalledOnce();
+    expect(seen).toEqual([true, false, true]);
+    stop();
   });
 
   it('lets a save in progress finish first', async () => {
@@ -139,20 +156,6 @@ describe('signOut', () => {
 });
 
 describe('sign-out in another window', () => {
-  /** Delivers to every other channel of the same name, as browsers do, but not to the sender. */
-  class FakeChannel extends EventTarget {
-    static open: FakeChannel[] = [];
-    constructor(readonly name: string) {
-      super();
-      FakeChannel.open.push(this);
-    }
-    postMessage(data: unknown) {
-      for (const channel of FakeChannel.open) {
-        if (channel !== this && channel.name === this.name) channel.dispatchEvent(new MessageEvent('message', { data }));
-      }
-    }
-  }
-
   /** Each window loads its own copy of the module. */
   const openWindow = async () => {
     vi.resetModules();

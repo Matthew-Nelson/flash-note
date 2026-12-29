@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { registerAction } from '@/actions/auth';
 import { pilotRegisterSchema, registerSchema } from '@/lib/schemas';
+import { announceSignIn } from '@/lib/sign-in';
 import { Button, Input, Alert } from '@/components/ui';
 import { AuthLayout, FictionalOnlyCheckbox } from '@/components/auth';
 import { RequestAccess } from '@/components/RequestAccess';
@@ -89,6 +90,9 @@ export function SignupForm({ subtitle, pilotMode }: { subtitle: string; pilotMod
         }
         return;
       }
+
+      // Signing up signs in too, in place of whoever was
+      if (result.data) announceSignIn(result.data.user.id);
 
       // Registration always requires email verification for new users
       router.push('/check-email');

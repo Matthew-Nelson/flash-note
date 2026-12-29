@@ -1,5 +1,8 @@
 import { unstable_rethrow } from 'next/navigation';
 
+/** Long enough for a save on a slow connection, short enough that a stuck one doesn't hold up leaving. */
+export const SAVE_WAIT_MS = 5_000;
+
 const pending = new Set<Promise<boolean>>();
 
 /** Wrap a request that saves the user's work, so that signing out waits for it. */

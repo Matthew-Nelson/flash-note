@@ -10,6 +10,9 @@ vi.mock('@/actions/auth', () => ({
   requestPasswordResetAction: vi.fn(),
 }));
 
+const signIn = vi.hoisted(() => ({ announceSignIn: vi.fn(), followSignInElsewhere: vi.fn() }));
+vi.mock('@/lib/sign-in', () => signIn);
+
 const mockPush = vi.fn();
 
 describe('LoginPage', () => {
@@ -36,6 +39,15 @@ describe('LoginPage', () => {
     render(<LoginPage />);
     const link = screen.getByText('Forgot password?');
     expect(link).toHaveAttribute('href', '/forgot-password');
+  });
+
+  it('follows a sign-in in another window for as long as it is open', () => {
+    const stop = vi.fn();
+    signIn.followSignInElsewhere.mockReturnValue(stop);
+    const { unmount } = render(<LoginPage />);
+    expect(signIn.followSignInElsewhere).toHaveBeenCalledOnce();
+    unmount();
+    expect(stop).toHaveBeenCalledOnce();
   });
 
   it('validates empty email and password client-side without calling loginAction', async () => {
@@ -89,6 +101,7 @@ describe('LoginPage', () => {
     expect(formData.get('email')).toBe('test@example.com');
     expect(formData.get('password')).toBe('Password1');
     expect(mockPush).toHaveBeenCalledWith('/dashboard');
+    expect(signIn.announceSignIn).toHaveBeenCalledExactlyOnceWith('u1');
   });
 
   it('shows curated error for invalid_credentials', async () => {

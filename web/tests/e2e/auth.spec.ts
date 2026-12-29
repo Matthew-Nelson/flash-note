@@ -61,11 +61,16 @@ test.describe('Login Page', () => {
 });
 
 test.describe('Sign-in form in a browser that has a session', () => {
-  test('signs in from a form that was open while the session ended', async ({ page, context }) => {
+  test('signs in from a form that was open while the session ended', async ({ context, browser }) => {
     // The form opens first: once the browser has a session, /login goes to the dashboard
     const formTab = await context.newPage();
     await formTab.goto('/login');
-    const user = await signInNewUser(page, { label: 'ended-session' });
+    // Signed in from outside this browser, as if the form had missed the message that
+    // normally moves it to the dashboard, such as in a tab that was asleep
+    const elsewhere = await browser.newContext();
+    const user = await signInNewUser(await elsewhere.newPage(), { label: 'ended-session' });
+    await context.addCookies(await elsewhere.cookies());
+    await elsewhere.close();
     await deleteSessions(user.id);
 
     await submitLogin(formTab, user.email, user.password);

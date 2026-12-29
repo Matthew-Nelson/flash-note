@@ -174,6 +174,49 @@ test.describe('Sign Out', () => {
     expect(await page.content()).not.toContain(lastName);
   });
 
+  test('hides saved patient data while signing out, and shows it again if that fails', async ({ page }) => {
+    const user = await signInNewUser(page, { label: 'signout-hides' });
+    const lastName = uniqueWord('Hidden');
+    const patient = await createPatient(user.id, { firstName: 'Test', lastName });
+    await page.goto(`/dashboard/patients/${patient.id}`);
+    const name = page.getByRole('heading', { level: 1 });
+    await expect(name).toContainText(lastName);
+    const held = Promise.withResolvers<void>();
+    await page.route('**/api/sign-out', async (route) => {
+      await held.promise;
+      await route.abort();
+    }, { times: 1 });
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(name).toHaveText('Signing out…');
+    await expect(page.getByText(lastName).filter({ visible: true })).toHaveCount(0);
+
+    held.resolve();
+    await expect(name).toContainText(lastName);
+    await expect(page.getByRole('alert').filter({ hasText: 'sign' })).toBeVisible();
+  });
+
+  test('a different user signing in clears this one’s other windows, but the same user does not', async ({ context, page }) => {
+    const first = await signInNewUser(page, { label: 'shared-first' });
+    const second = await createUser({ label: 'shared-second' });
+    await page.goto('/dashboard/notes/new');
+    const notes = page.getByLabel('Session Notes');
+    await fill(notes, 'Fictional shorthand');
+
+    // What an expired session leaves behind
+    await context.clearCookies();
+    const other = await context.newPage();
+    await loginViaUI(other, first);
+    await expect(other.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+    await expect(notes).toHaveValue('Fictional shorthand');
+
+    await context.clearCookies();
+    await loginViaUI(other, second);
+    await expect(page).toHaveURL('/dashboard');
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toContainText(second.email);
+    await expect(page.getByText(first.email)).toHaveCount(0);
+  });
+
   test('a signed-out session token cannot be replayed', async ({ context, page }) => {
     await signInNewUser(page, { label: 'replay' });
     const sessionCookie = (await context.cookies()).find((c) => c.name === 'session_id');

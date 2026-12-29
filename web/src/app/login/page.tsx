@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { loginAction } from '@/actions/auth';
 import { loginSchema } from '@/lib/schemas';
+import { announceSignIn, followSignInElsewhere } from '@/lib/sign-in';
 import { Button, Input, Alert } from '@/components/ui';
 import { AuthLayout, SessionAlert } from '@/components/auth';
 
@@ -16,6 +17,8 @@ function LoginContent() {
   const [errors, setErrors] = useState<string[]>([]);
   const [invalidFields, setInvalidFields] = useState<Set<string>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(followSignInElsewhere, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,6 +66,8 @@ function LoginContent() {
         }
         return;
       }
+
+      if (result.data) announceSignIn(result.data.user.id);
 
       // Check if email verification is required
       if (result.data && result.data.emailVerificationRequired) {

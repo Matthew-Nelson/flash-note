@@ -88,6 +88,21 @@ async function generateNote(app: ReturnType<Page['frameLocator']>) {
   await expect(app.getByRole('button', { name: 'Save note' })).toBeVisible();
 }
 
+test('a sign-in in a tab moves a panel that is already on the login page', async ({ context, page }) => {
+  const { app } = await openPanel(context);
+  await expect(app.getByRole('button', { name: 'Sign in' })).toBeVisible();
+
+  await loginViaUI(page, await createUser());
+
+  await expect(dashboard(app)).toBeVisible();
+});
+
+test('a sign-in in the panel moves a tab that is already on the login page', async ({ context, page }) => {
+  await page.goto('/login');
+  await signInToPanel(context);
+  await expect(dashboard(page)).toBeVisible();
+});
+
 test('generates a note in the panel and copies it', async ({ context }) => {
   const { page: panel, app } = await signInToPanel(context);
   await generateNote(app);

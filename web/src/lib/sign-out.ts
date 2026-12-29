@@ -1,11 +1,8 @@
-import { savesFinished } from '@/lib/pending-saves';
+import { SAVE_WAIT_MS, savesFinished } from '@/lib/pending-saves';
 import { reportActionFailure } from '@/lib/telemetry';
 
 /** A page on another site can't add a header to a request without permission, which no route here gives. */
 export const SIGN_OUT_HEADER = 'x-flashnote-sign-out';
-
-/** Long enough for a save on a slow connection, short enough that a stuck one doesn't hold up signing out. */
-const SAVE_WAIT_MS = 5_000;
 
 /** Kept for a retry when signing out fails. Loading the login page resets it. */
 let saveUnconfirmed = false;
@@ -13,6 +10,22 @@ let saveUnconfirmed = false;
 /** One per window, because a channel doesn't hear its own messages. */
 let windows: BroadcastChannel | undefined;
 const otherWindows = () => (windows ??= new BroadcastChannel('flashnote:sign-out'));
+
+let signingOut = false;
+const watchers = new Set<() => void>();
+
+function setSigningOut(value: boolean): void {
+  signingOut = value;
+  watchers.forEach((onChange) => onChange());
+}
+
+/** True from the start of a sign-out in this window until it fails. Success loads another page. */
+export const isSigningOut = () => signingOut;
+
+export function watchSigningOut(onChange: () => void): () => void {
+  watchers.add(onChange);
+  return () => watchers.delete(onChange);
+}
 
 /**
  * Leave when another tab or the extension's side panel, which share one session, signs
@@ -42,15 +55,21 @@ export function followSignOutElsewhere(clear: () => void): () => void {
  * clipboard is being cleared still counts.
  */
 export async function signOut(clipboardCleared: Promise<boolean>): Promise<void> {
+  setSigningOut(true);
   const [cleared, saved] = await Promise.all([clipboardCleared, savesFinished(SAVE_WAIT_MS)]);
   if (!saved) saveUnconfirmed = true;
 
-  const response = await fetch('/api/sign-out', {
-    method: 'POST',
-    headers: { [SIGN_OUT_HEADER]: '1' },
-    keepalive: true,
-  });
-  if (!response.ok) throw new Error('Sign-out request failed');
+  try {
+    const response = await fetch('/api/sign-out', {
+      method: 'POST',
+      headers: { [SIGN_OUT_HEADER]: '1' },
+      keepalive: true,
+    });
+    if (!response.ok) throw new Error('Sign-out request failed');
+  } catch (error) {
+    setSigningOut(false);
+    throw error;
+  }
   try {
     otherWindows().postMessage(null);
   } catch (error) {
