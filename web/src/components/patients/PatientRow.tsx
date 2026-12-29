@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/ui';
 import { archivePatientAction } from '@/actions/patients';
 import { trackSave } from '@/lib/pending-saves';
 import { toRequestFailure } from '@/lib/request-failure';
+import { LocalDate } from '@/components/LocalDate';
 import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import type { PatientListItem } from '@/lib/types';
 import { mapPatientError } from './error-messages';
@@ -56,7 +57,7 @@ export function PatientRow({ patient }: PatientRowProps): React.ReactElement {
         {patient.pronoun ?? '—'}
       </td>
       <td className="px-3 py-3 text-fn-base text-fn-text-secondary tabular-nums">
-        {patient.addedOn}
+        <LocalDate date={patient.createdAt} />
       </td>
       <td className="px-3 py-3 text-right">
         <button

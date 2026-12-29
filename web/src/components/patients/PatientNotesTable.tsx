@@ -1,3 +1,4 @@
+import { LocalDate } from '@/components/LocalDate';
 import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import Link from 'next/link';
 
@@ -16,14 +17,6 @@ const NOTE_TYPE_LABELS: Record<string, string> = {
   progress_note: 'Progress Note',
   discharge: 'Discharge',
 };
-
-function formatDate(date: Date): string {
-  return new Date(date).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
 
 function firstSectionPreview(content: ClinicalNoteWithPatient['content']): string {
   const first = content[0]?.content ?? '';
@@ -90,7 +83,7 @@ export function PatientNotesTable({
                     className="text-fn-primary hover:underline"
                   >
                     {note.visitDate && <span className="block">Visit {formatCalendarDate(note.visitDate)}</span>}
-                    Created {formatDate(note.createdAt)}
+                    Created <LocalDate date={note.createdAt} />
                   </Link>
                 </td>
                 <td className="px-4 py-3 align-top text-fn-sm text-fn-text-primary">

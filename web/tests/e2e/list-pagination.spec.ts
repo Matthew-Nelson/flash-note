@@ -32,6 +32,14 @@ async function archiveOne(table: 'clinical_notes' | 'patients', userId: string):
   await client.end();
 }
 
+async function setCreatedAt(userId: string, createdAt: string): Promise<void> {
+  const client = new pg.Client({ connectionString: E2E_DATABASE_URL });
+  await client.connect();
+  await client.query('UPDATE clinical_notes SET created_at = $2 WHERE user_id = $1', [userId, createdAt]);
+  await client.query('UPDATE patients SET created_at = $2 WHERE user_id = $1', [userId, createdAt]);
+  await client.end();
+}
+
 async function expectLoadingAnnounced(
   page: Page,
   { table, message, next }: { table: 'clinical_notes' | 'patients'; message: string; next: Locator },
@@ -51,6 +59,33 @@ async function expectLoadingAnnounced(
     await unlock();
   }
   await expect.poll(() => region.textContent()).toBe('');
+}
+
+// Always on different days from each other, so whatever zone the server is in,
+// at least one of them differs from it.
+for (const { timezoneId, day } of [
+  { timezoneId: 'Pacific/Kiritimati', day: 'Jan 16, 2026' },
+  { timezoneId: 'Pacific/Pago_Pago', day: 'Jan 14, 2026' },
+]) {
+  test.describe(`Created dates in ${timezoneId}`, () => {
+    test.use({ timezoneId });
+
+    test('are the day it was for the reader, on every list', async ({ page }) => {
+      const errors: string[] = [];
+      page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+      page.on('pageerror', (error) => errors.push(error.message));
+      const user = await signInNewUser(page, { label: 'created-dates' });
+      const patient = await createPatient(user.id, { firstName: 'Test', lastName: 'Dates' });
+      await createNote(user.id, { subjective: 'Knee pain.', patientId: patient.id });
+      await setCreatedAt(user.id, '2026-01-15T10:30:00Z');
+
+      for (const path of ['/dashboard/notes', '/dashboard/patients', `/dashboard/patients/${patient.id}`]) {
+        await page.goto(path);
+        await expect(page.getByRole('main').getByRole('table').getByText(day)).toBeVisible();
+      }
+      expect(errors.filter((text) => /hydrat/i.test(text))).toEqual([]);
+    });
+  });
 }
 
 test.describe('List pagination', () => {

@@ -798,7 +798,7 @@ describe('searchPatientList', () => {
         total: 51,
         items: [{
           id: PATIENT_ID, firstName: patient.firstName, lastName: patient.lastName,
-          dateOfBirth: patient.dateOfBirth, pronoun: patient.pronoun, addedOn: 'Jan 1, 2026',
+          dateOfBirth: patient.dateOfBirth, pronoun: patient.pronoun, createdAt: patient.createdAt,
         }],
       },
     });
