@@ -1,6 +1,14 @@
 # FlashNote agent instructions
 
-Read [CLAUDE.md](./CLAUDE.md) for the project's engineering, security, and testing rules. Follow any locally generated guidance in `web/AGENTS.md` when working on application code.
+Read [CLAUDE.md](./CLAUDE.md) through Work and Documentation for every task. Follow any locally generated guidance in `web/AGENTS.md` when working on application code.
+
+## Task index
+
+Read all applicable [task details](./CLAUDE.md#task-details) before making changes.
+
+- UI mutations and [Server Actions](./CLAUDE.md#server-actions)
+- API endpoints and webhooks under [Route Handlers](./CLAUDE.md#route-handlers)
+- [ID schemas](./CLAUDE.md#id-schemas) and [error codes](./CLAUDE.md#error-codes)
 
 ## Work tracking
 
