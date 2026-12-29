@@ -12,7 +12,14 @@ const COLUMN_DELAY = 0.035;
 const SAMPLE_SECONDS = 0.045;
 const SAMPLE_COUNT = 40;
 /** Long enough for the bar to fold away before the drawing stops. */
-const LINGER_SECONDS = 0.6;
+const LINGER_SECONDS = 0.7;
+
+/** The bar's height. The canvas is taller, so that frames can fly out of the top. */
+const BAR_HEIGHT = 44;
+const FLIGHT_HEIGHT = 60;
+const FLIGHT_SECONDS = 0.38;
+/** Lime can't be seen against the white field, so frames turn this green as they leave the bar. */
+const OUTSIDE_COLOR = [23, 97, 79] as const;
 
 /** Columns a second for the ripple that greets the clinician, after the bar has mostly opened. */
 const GREETING_SPEED = 26;
@@ -34,9 +41,10 @@ function between(values: ArrayLike<number>, position: number): number {
   return mix(value, values[index + 1] ?? value, at - index);
 }
 
-function shade(loudness: number): string {
-  const at = clamp(loudness);
-  return `rgb(${[0, 1, 2].map((channel) => Math.round(between(COLORS.map((color) => color[channel] ?? 0), at))).join(',')})`;
+function shade(loudness: number, outside: number): string {
+  const channels = OUTSIDE_COLOR.map((channel, index) =>
+    Math.round(mix(between(COLORS.map((color) => color[index] ?? 0), loudness), channel, outside)));
+  return `rgb(${channels.join(',')})`;
 }
 
 /** Everything moves by elapsed time, so it runs at the same speed on any screen. */
@@ -46,6 +54,9 @@ class Voice {
   /** Seconds that the microphone has been on. */
   recorded = 0;
   time = 0;
+  /** Seconds since the text arrived. Zero until then. */
+  landed = 0;
+  private wasFinishing = false;
   readonly bands = new Float32Array(VOICE_BANDS);
   private heard = new Float32Array(VOICE_BANDS);
   /** Recent levels, newest first. */
@@ -57,6 +68,10 @@ class Voice {
     const heard = phase === 'recording' && !muted ? dictation.listen(this.heard) : 0;
     if (heard === 0) this.heard.fill(0);
     this.time += seconds;
+    // A new dictation can start before the drawing of the last one has stopped
+    if (phase === 'starting') this.recorded = this.landed = 0;
+    if (this.landed > 0 || (this.wasFinishing && phase === 'idle')) this.landed += seconds;
+    this.wasFinishing = phase === 'finishing';
     if (phase === 'recording' && !muted) this.recorded += seconds;
     // Up with the syllable, down slowly after it
     this.level = ease(this.level, heard, seconds, heard > this.level ? 0.045 : 0.22);
@@ -101,25 +116,31 @@ function draw(c: CanvasRenderingContext2D, width: number, height: number, voice:
       // One ripple from the microphone button across to the far side, as the recording starts
       const fromButton = (voice.recorded - GREETING_DELAY) * GREETING_SPEED - (reach - column) - Math.abs(row);
       const greeting = still ? 0 : 0.75 * clamp(1 - (fromButton / 4) ** 2) ** 2;
-      const loudness = mix(Math.max(speech, greeting), wave, voice.finishing);
-      const size = still ? 2.4 : 1.7 + loudness * 2.5;
+      // Up toward the notes as the text arrives, from the middle first
+      const flight = still ? 0 : clamp((voice.landed - distance * 0.018 - (row + 1) * 0.03) / FLIGHT_SECONDS);
+      const rise = flight * flight * FLIGHT_HEIGHT;
+      const outside = clamp((rise - BAR_HEIGHT / 2 - row * ROW_GAP) / 6);
+      const landing = still ? 0 : clamp(voice.landed / 0.06);
+      const loudness = mix(mix(Math.max(speech, greeting), wave, voice.finishing), 0.85, landing);
+      const size = still ? 2.4 : 1.7 + loudness * 2.5 + flight * 3;
+      const visible = 1 - flight ** 3;
 
       c.save();
-      c.translate(width / 2 + column * COLUMN_GAP, height / 2 + row * ROW_GAP);
-      if (!still) c.rotate(mix((column < 0 ? -1 : 1) * loudness * 0.75, flip, voice.finishing));
+      c.translate(width / 2 + column * COLUMN_GAP, height - BAR_HEIGHT / 2 + row * ROW_GAP - rise);
+      if (!still) c.rotate(mix((column < 0 ? -1 : 1) * loudness * 0.75, flip, voice.finishing) * (1 - landing));
       c.beginPath();
       c.roundRect(-1.5, -size, 3, size * 2, 1.5);
       if (loudness > 0.02) {
         // Lit from above
         const light = c.createLinearGradient(0, -size, 0, size);
-        light.addColorStop(0, shade(loudness + 0.14));
-        light.addColorStop(1, shade(loudness * 0.72 - 0.04));
-        c.globalAlpha = clamp(loudness * 2.4);
+        light.addColorStop(0, shade(loudness + 0.14, outside));
+        light.addColorStop(1, shade(loudness * 0.72 - 0.04, outside));
+        c.globalAlpha = clamp(loudness * 2.4) * visible;
         c.fillStyle = light;
         c.fill();
       }
-      c.globalAlpha = 0.55 + 0.45 * loudness;
-      c.strokeStyle = shade(loudness * 0.9 + 0.2);
+      c.globalAlpha = (0.55 + 0.45 * loudness) * visible;
+      c.strokeStyle = shade(loudness * 0.9 + 0.2, outside);
       c.stroke();
       c.restore();
     }

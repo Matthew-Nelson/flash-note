@@ -25,7 +25,10 @@ describe('DictationControl', () => {
     const user = userEvent.setup();
     renderControl();
     await user.click(button('Dictate'));
-    expect(dictation.start).toHaveBeenCalledExactlyOnceWith(onText);
+    expect(dictation.start).toHaveBeenCalledOnce();
+    const deliver = dictation.start.mock.calls[0]?.[0] as (text: string) => void;
+    act(() => { deliver('some text'); });
+    expect(onText).toHaveBeenCalledExactlyOnceWith('some text');
 
     show({ phase: 'recording', seconds: 65 });
     expect(screen.getByText('1:05')).toBeInTheDocument();

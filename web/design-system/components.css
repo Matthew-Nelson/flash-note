@@ -207,7 +207,19 @@
   transition: clip-path 480ms cubic-bezier(0.2, 0.9, 0.2, 1), visibility 0s;
 }
 
+/* It rests at the right end of the row, and glides to the middle to open. A row too narrow
+   for that stays put. */
+.dictation-dock {
+  transition: transform 320ms cubic-bezier(0.5, 0, 0.1, 1);
+}
+
+.dictation-dock-open {
+  transform: translateX(min(0px, calc(-50% + 140px)));
+  transition: transform 480ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .dictation-dock,
   .dictation-bar {
     transition: none;
   }

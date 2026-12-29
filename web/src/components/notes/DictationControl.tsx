@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { Alert, Button, Spinner } from '@/components/ui';
 import { IDLE, type Dictation, type DictationNotice, type DictationState } from '@/lib/audio/dictation';
@@ -93,6 +93,9 @@ function useScreenAwake(active: boolean) {
   }, [active]);
 }
 
+/** The bar stays open this long after the text arrives. */
+const LANDING_MS = 500;
+
 /** The clear border makes a small circle that is still a full-size touch target. */
 const ROUND_BUTTON =
   'grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border-4 border-transparent bg-clip-padding transition focus-visible:-outline-offset-4';
@@ -125,72 +128,87 @@ export function DictationControl({ dictation, onText, disabled }: {
   const { phase, error, offline, notices } = state;
   const recording = phase === 'recording';
   const busy = phase === 'starting' || phase === 'finishing';
-  const open = recording || busy;
+  // The text has arrived, and the frames are flying up to it
+  const [landing, setLanding] = useState(false);
+  const open = recording || busy || landing;
   const cancellable = phase === 'starting' || recording;
   const mainButtonRef = useRef<HTMLButtonElement>(null);
 
   useScreenAwake(recording);
   useEffect(() => dictation.discard, [dictation]);
+  useEffect(() => {
+    if (!landing) return;
+    const timer = setTimeout(() => setLanding(false), LANDING_MS);
+    return () => clearTimeout(timer);
+  }, [landing]);
+
+  function land(text: string) {
+    // First, because the form renders as soon as it has the text
+    setLanding(true);
+    onText(text);
+  }
 
   return (
     <div className="p-2">
       {phase !== 'held' && (
-        <div className="relative ml-auto h-11 max-w-[280px]">
-          {/* Unfolds from the button. Clipping it, unlike changing its width, never moves what is inside. */}
-          <div
-            className={`dictation-bar absolute inset-0 flex items-center gap-1 bg-fn-bg-inverse pr-12 text-xs text-[#d2edaa] ${
-              open ? 'dictation-bar-open' : ''
-            }`}
-          >
-            <button
-              type="button"
-              aria-label="Cancel dictation"
-              className={`${ROUND_BUTTON} bg-white/10 text-white hover:bg-white/20 focus-visible:outline-[#d2edaa] ${fade(cancellable)}`}
-              onClick={() => {
-                dictation.discard();
-                mainButtonRef.current?.focus();
-              }}
+        <div className={`dictation-dock ${open ? 'dictation-dock-open' : ''}`}>
+          <div className="relative ml-auto h-11 max-w-[280px]">
+            {/* Unfolds from the button. Clipping it, unlike changing its width, never moves what is inside. */}
+            <div
+              className={`dictation-bar absolute inset-0 flex items-center gap-1 bg-fn-bg-inverse pr-12 text-xs text-[#d2edaa] ${
+                open ? 'dictation-bar-open' : ''
+              }`}
             >
-              <Icon path="M6 6l12 12M18 6L6 18" />
-            </button>
-            <span className={`w-12 shrink-0 tabular-nums ${fade(recording)}`}>{formatTime(state.seconds)}</span>
-            <div className={`h-full min-w-0 flex-1 ${fade(recording || phase === 'finishing')}`}>
+              <button
+                type="button"
+                aria-label="Cancel dictation"
+                className={`${ROUND_BUTTON} bg-white/10 text-white hover:bg-white/20 focus-visible:outline-[#d2edaa] ${fade(cancellable)}`}
+                onClick={() => {
+                  dictation.discard();
+                  mainButtonRef.current?.focus();
+                }}
+              >
+                <Icon path="M6 6l12 12M18 6L6 18" />
+              </button>
+              <span className={`tabular-nums ${fade(recording)}`}>{formatTime(state.seconds)}</span>
+              {/* Late, so that a wait too short to read doesn't flash by */}
+              <span aria-hidden="true" className={`absolute left-12 right-12 truncate ${fade(phase === 'starting', true)}`}>
+                Waiting for mic…
+              </span>
+              <span aria-hidden="true" className={`absolute left-4 ${fade(phase === 'finishing', true)}`}>
+                {offline ? 'Waiting…' : 'Transcribing…'}
+              </span>
+            </div>
+            <div className={`pointer-events-none absolute bottom-0 left-[100px] right-12 h-[108px] ${fade(recording || phase === 'finishing' || landing)}`}>
               <FrameMatrix dictation={dictation} />
             </div>
-            {/* Late, so that a wait too short to read doesn't flash by */}
-            <span aria-hidden="true" className={`absolute left-12 right-12 truncate ${fade(phase === 'starting', true)}`}>
-              Waiting for mic…
-            </span>
-            <span aria-hidden="true" className={`absolute left-4 ${fade(phase === 'finishing', true)}`}>
-              {offline ? 'Waiting…' : 'Transcribing…'}
-            </span>
+            {/* One button throughout, so it keeps keyboard focus */}
+            <button
+              ref={mainButtonRef}
+              type="button"
+              aria-label={recording ? 'Stop dictation' : 'Dictate'}
+              disabled={disabled}
+              // Not `disabled` while busy: that would drop keyboard focus from the button
+              aria-disabled={busy}
+              className={`${ROUND_BUTTON} absolute right-0 top-0 duration-300 disabled:cursor-not-allowed disabled:opacity-60 ${
+                open
+                  ? 'bg-[#d2edaa] text-fn-text-primary focus-visible:outline-white'
+                  : 'bg-fn-bg-inverse text-[#d2edaa] hover:bg-fn-primary'
+              } ${busy ? 'cursor-default' : ''}`}
+              onClick={() => {
+                if (recording) void dictation.stop();
+                else if (!busy) void dictation.start(land);
+              }}
+            >
+              <span className={`col-start-1 row-start-1 ${fade(!open)}`}>
+                <Icon path="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+              </span>
+              <span className={`col-start-1 row-start-1 ${fade(recording || landing)}`}><Icon path="M5 12.5l4.5 4.5L19 7.5" /></span>
+              <span className={`col-start-1 row-start-1 ${fade(busy)}`}>
+                <Spinner size="sm" aria-hidden="true" style={{ borderColor: 'currentColor', borderTopColor: 'transparent' }} />
+              </span>
+            </button>
           </div>
-          {/* One button throughout, so it keeps keyboard focus */}
-          <button
-            ref={mainButtonRef}
-            type="button"
-            aria-label={recording ? 'Stop dictation' : 'Dictate'}
-            disabled={disabled}
-            // Not `disabled` while busy: that would drop keyboard focus from the button
-            aria-disabled={busy}
-            className={`${ROUND_BUTTON} absolute right-0 top-0 duration-300 disabled:cursor-not-allowed disabled:opacity-60 ${
-              open
-                ? 'bg-[#d2edaa] text-fn-text-primary focus-visible:outline-white'
-                : 'bg-fn-bg-inverse text-[#d2edaa] hover:bg-fn-primary'
-            } ${busy ? 'cursor-default' : ''}`}
-            onClick={() => {
-              if (recording) void dictation.stop();
-              else if (!busy) void dictation.start(onText);
-            }}
-          >
-            <span className={`col-start-1 row-start-1 ${fade(!open)}`}>
-              <Icon path="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-            </span>
-            <span className={`col-start-1 row-start-1 ${fade(recording)}`}><Icon path="M5 12.5l4.5 4.5L19 7.5" /></span>
-            <span className={`col-start-1 row-start-1 ${fade(busy)}`}>
-              <Spinner size="sm" aria-hidden="true" style={{ borderColor: 'currentColor', borderTopColor: 'transparent' }} />
-            </span>
-          </button>
         </div>
       )}
       {/* The bar shows the ordinary states. Trouble needs words. */}
@@ -211,7 +229,10 @@ export function DictationControl({ dictation, onText, disabled }: {
       {(phase === 'held' || (phase === 'finishing' && offline)) && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {phase === 'held' && <Button type="button" size="sm" onClick={() => dictation.retry()}>Try again</Button>}
-          <Button type="button" variant="secondary" size="sm" onClick={() => dictation.keepFinishedText()}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => {
+            dictation.keepFinishedText();
+            setLanding(false);
+          }}>
             Discard untranscribed audio
           </Button>
         </div>
