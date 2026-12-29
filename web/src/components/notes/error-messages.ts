@@ -74,6 +74,6 @@ export const NOTE_ERROR_FALLBACK = 'Something went wrong. Please try again.';
 
 /** Map an error code to a curated client string; fall back for unknown codes. */
 export function mapNoteError(code: string | undefined | null): string {
-  if (!code) return NOTE_ERROR_FALLBACK;
-  return NOTE_ERROR_MESSAGES[code] ?? NOTE_ERROR_FALLBACK;
+  if (!code || !Object.hasOwn(NOTE_ERROR_MESSAGES, code)) return NOTE_ERROR_FALLBACK;
+  return NOTE_ERROR_MESSAGES[code];
 }

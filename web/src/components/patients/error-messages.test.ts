@@ -37,6 +37,7 @@ describe('patient error-messages', () => {
 
   it('mapPatientError falls back to generic for unknown code', () => {
     expect(mapPatientError('totally_unmapped')).toBe(PATIENT_ERROR_FALLBACK);
+    expect(mapPatientError('constructor')).toBe(PATIENT_ERROR_FALLBACK);
   });
 
   it('mapPatientError falls back to generic for undefined', () => {

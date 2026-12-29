@@ -322,7 +322,9 @@ function NoteDraftForm({
           <Alert variant="error" className="mb-5">
             {/* Prefer curated message from local table; fall back to shared
                 mapNoteError(). */}
-            {NOTE_ERROR_MESSAGES[errorCode] ?? mapNoteError(errorCode)}
+            {Object.hasOwn(NOTE_ERROR_MESSAGES, errorCode)
+              ? NOTE_ERROR_MESSAGES[errorCode]
+              : mapNoteError(errorCode)}
           </Alert>
         )}
         {saveErrorCode && (

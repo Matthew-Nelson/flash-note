@@ -39,6 +39,6 @@ export const PATIENT_ERROR_FALLBACK = 'Something went wrong. Please try again.';
 
 /** Map an error code to a curated client string; fall back for unknown codes. */
 export function mapPatientError(code: string | undefined | null): string {
-  if (!code) return PATIENT_ERROR_FALLBACK;
-  return PATIENT_ERROR_MESSAGES[code] ?? PATIENT_ERROR_FALLBACK;
+  if (!code || !Object.hasOwn(PATIENT_ERROR_MESSAGES, code)) return PATIENT_ERROR_FALLBACK;
+  return PATIENT_ERROR_MESSAGES[code];
 }
