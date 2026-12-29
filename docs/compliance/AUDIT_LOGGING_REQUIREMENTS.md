@@ -121,7 +121,8 @@ If the audit row for a password reset or an email verification cannot be written
 
 | Actions | Written by |
 |---------|------------|
-| `LOGIN`, `LOGOUT` | `actions/auth.ts`: `loginAction`, `logoutAction` |
+| `LOGIN` | `actions/auth.ts`: `loginAction` |
+| `LOGOUT` | `app/api/sign-out/route.ts` |
 | `LOGIN_FAILED` | `server/services/auth.ts`: `login` |
 | `AUTH_RATE_LIMITED` | `actions/auth.ts`: `rateLimitRefusal`, for every rate-limited sign-in, signup, email verification, password reset and invite code action |
 | `ACCOUNT_LOCKED` | `server/services/lockout.ts`: `recordFailedAttempt` |

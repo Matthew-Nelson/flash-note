@@ -3,10 +3,12 @@
  * the real Server Actions and session lookup. Only the request (cookies, headers)
  * and email are faked.
  */
+import { NextRequest } from 'next/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withFailingInsert, type TestDbHandle } from '@/test/db-harness';
 import { toFormData } from '@/test/form-data';
 import { FICTIONAL_ONLY } from '@/lib/pilot';
+import { SIGN_OUT_HEADER } from '@/lib/sign-out';
 
 const cookieJar = vi.hoisted(() => new Map<string, string>());
 
@@ -165,7 +167,9 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('fictional-only confirmation wit
 
   it('lets an unconfirmed account sign out', async () => {
     const id = await earlierAccount('signing-out@example.test', 'pt');
-    await auth.logoutAction();
+    const { POST } = await import('@/app/api/sign-out/route');
+    const response = await POST(new NextRequest('https://flashnote.co/api/sign-out', { method: 'POST', headers: { [SIGN_OUT_HEADER]: '1' } }));
+    expect(response.status).toBe(204);
     expect(await count('sessions WHERE user_id = $1', [id])).toBe(0);
     expect(cookieJar.size).toBe(0);
   });

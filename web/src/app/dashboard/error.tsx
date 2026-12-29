@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
-import { logoutAction } from '@/actions/auth';
 import { SERVICE_UNAVAILABLE_MESSAGE, SESSION_UNAVAILABLE_DIGEST } from '@/lib/service-unavailable';
 import { SIGN_OUT_UNCONFIRMED_MESSAGE, toRequestFailure } from '@/lib/request-failure';
+import { signOut } from '@/lib/sign-out';
 import { reportErrorBoundary } from '@/lib/telemetry';
 import { clearClipboard } from '@/lib/utils/clear-clipboard';
 import { Alert, Button } from '@/components/ui';
@@ -29,9 +29,8 @@ export default function DashboardError({
     startTransition(async () => {
       // Notify client components to clear PHI state before logout — Rule 4
       window.dispatchEvent(new CustomEvent('flashnote:logout'));
-      const cleared = await clearClipboard();
       // Stay here on failure: /login would send a live session straight back.
-      const failure = await logoutAction(!cleared).catch(toRequestFailure('request_failed'));
+      const failure = await signOut(clearClipboard()).catch(toRequestFailure('request_failed'));
       if (failure) setFailed(true);
     });
   }

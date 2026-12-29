@@ -7,7 +7,6 @@ import { loginAction } from '@/actions/auth';
 
 vi.mock('@/actions/auth', () => ({
   loginAction: vi.fn(),
-  logoutAction: vi.fn(),
   requestPasswordResetAction: vi.fn(),
 }));
 

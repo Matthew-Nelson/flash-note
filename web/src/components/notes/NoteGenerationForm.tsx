@@ -8,6 +8,7 @@ import type { GenerateNoteResponse } from '@/actions/notes';
 import { GeneratedNote } from './GeneratedNote';
 import { GeneratingNote, MIN_SKELETON_MS } from './GeneratingNote';
 import { Alert, Button, ConfirmDialog } from '@/components/ui';
+import { trackSave } from '@/lib/pending-saves';
 import { reportActionFailure } from '@/lib/telemetry';
 import type { ActionResult } from '@/lib/types/actions';
 import type { NoteSection, NoteType, NotePatient } from '@/lib/types';
@@ -289,7 +290,7 @@ function NoteDraftForm({
       formData.set('modality', modality);
       if (duration.trim()) formData.set('durationMinutes', duration);
       formData.set('generationTimeMs', String(note.metadata.generationTimeMs));
-      const result = await saveNoteAction(formData).catch(toRequestFailure('save_unconfirmed'));
+      const result = await trackSave(saveNoteAction(formData)).catch(toRequestFailure('save_unconfirmed'));
       if (generation !== generationRef.current) return;
       if (result.success) {
         dispatch({ type: 'saveConfirmed' });

@@ -7,7 +7,6 @@ import { createMockSession } from '@/test/factories/session-factory';
 // Implementations are passed to vi.fn(impl) because mockReset: true wipes anything armed with
 // .mockResolvedValue() / .mockReturnValue() before each test.
 
-const mockRedirect = vi.hoisted(() => vi.fn());
 const mockLogin = vi.hoisted(() => vi.fn());
 const mockRegister = vi.hoisted(() => vi.fn());
 const mockCompletePasswordReset = vi.hoisted(() => vi.fn());
@@ -19,12 +18,10 @@ const mockCreateToken = vi.hoisted(() => vi.fn());
 const mockSendVerificationEmail = vi.hoisted(() => vi.fn());
 const mockSendPasswordResetEmail = vi.hoisted(() => vi.fn());
 const mockSetSessionCookie = vi.hoisted(() => vi.fn(() => Promise.resolve(undefined)));
-const mockClearSessionCookie = vi.hoisted(() => vi.fn(() => Promise.resolve(undefined)));
 const mockGetSessionToken = vi.hoisted(() => vi.fn<() => Promise<string | null>>(() => Promise.resolve(null)));
 const mockGetSession = vi.hoisted(() => vi.fn());
 const mockFindUserByEmail = vi.hoisted(() => vi.fn());
 const mockFindUserById = vi.hoisted(() => vi.fn());
-const mockDeleteSession = vi.hoisted(() => vi.fn());
 const mockFindByCode = vi.hoisted(() => vi.fn());
 const mockValidateCodeRedeemable = vi.hoisted(() => vi.fn());
 const mockAuditLog = vi.hoisted(() => vi.fn<(entry: unknown) => Promise<undefined>>(() => Promise.resolve(undefined)));
@@ -35,13 +32,6 @@ const mockConfig = vi.hoisted(() => ({
   EMAIL_FROM_NAME: 'FlashNote',
   EMAIL_FROM_ADDRESS: 'noreply@flashnote.test',
   TRUSTED_PROXY_COUNT: 1,
-}));
-
-vi.mock('next/navigation', () => ({
-  redirect: (...args: unknown[]) => {
-    mockRedirect(...args);
-    throw new Error('NEXT_REDIRECT');
-  },
 }));
 
 vi.mock('next/headers', () => ({
@@ -96,7 +86,6 @@ vi.mock('@/server/lib/rate-limit', () => ({
 
 vi.mock('@/server/lib/session-cookie', () => ({
   setSessionCookie: mockSetSessionCookie,
-  clearSessionCookie: mockClearSessionCookie,
   getSessionToken: mockGetSessionToken,
   hashSessionToken: (token: string) => `hash of ${token}`,
 }));
@@ -108,10 +97,6 @@ vi.mock('@/server/lib/get-session', () => ({
 vi.mock('@/server/dal/users', () => ({
   findUserByEmail: mockFindUserByEmail,
   findUserById: mockFindUserById,
-}));
-
-vi.mock('@/server/dal/sessions', () => ({
-  deleteSession: mockDeleteSession,
 }));
 
 vi.mock('@/server/dal/invite-codes', () => ({
@@ -134,7 +119,6 @@ import {
   loginAction,
   registerAction,
   confirmFictionalOnlyAction,
-  logoutAction,
   requestPasswordResetAction,
   resetPasswordAction,
   verifyEmailAction,
@@ -473,91 +457,6 @@ describe('auth actions', () => {
     it('returns a generic error when recording fails', async () => {
       mockConfirmFictionalOnly.mockRejectedValue(new Error('db down'));
       expect(await confirmFictionalOnlyAction(confirmed())).toEqual({ success: false, error: 'internal_error' });
-    });
-  });
-
-  describe('logoutAction', () => {
-    it('deletes current session only and clears cookie', async () => {
-      mockGetSession.mockResolvedValueOnce(createMockSession({
-        sessionId: 'session-1',
-        userId: 'user-1',
-        email: 'a@b.com',
-      }));
-      mockDeleteSession.mockResolvedValueOnce(undefined);
-
-      // redirect throws, so catch it
-      await expect(logoutAction()).rejects.toThrow('NEXT_REDIRECT');
-
-      // Deletes the specific session, not all sessions
-      expect(mockDeleteSession).toHaveBeenCalledWith('session-1');
-      expect(mockClearSessionCookie).toHaveBeenCalled();
-      expect(mockRedirect).toHaveBeenCalledWith('/login');
-      expect(mockAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'LOGOUT',
-          status: 'SUCCESS',
-        })
-      );
-    });
-
-    it('still clears cookie and redirects when deleteSession fails, audits FAILURE', async () => {
-      mockGetSession.mockResolvedValueOnce(createMockSession({
-        sessionId: 'session-1',
-        userId: 'user-1',
-        email: 'a@b.com',
-      }));
-      mockDeleteSession.mockRejectedValueOnce(new Error('db error'));
-
-      await expect(logoutAction()).rejects.toThrow('NEXT_REDIRECT');
-
-      expect(mockClearSessionCookie).toHaveBeenCalled();
-      expect(mockRedirect).toHaveBeenCalledWith('/login');
-      expect(mockAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'LOGOUT',
-          status: 'FAILURE',
-          metadata: { reason: 'session_deletion_failed' },
-        })
-      );
-    });
-
-    it('clears the cookie and logs that the session row remains when the session lookup fails', async () => {
-      mockGetSession.mockRejectedValueOnce(new SessionUnavailableError());
-
-      await expect(logoutAction()).rejects.toThrow('NEXT_REDIRECT');
-
-      expect(mockClearSessionCookie).toHaveBeenCalled();
-      expect(mockRedirect).toHaveBeenCalledWith('/login');
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        { source: 'action_logout', errorType: 'session_lookup_failed', audit: true },
-        'Signed out without deleting the session: its lookup failed'
-      );
-    });
-
-    it('carries a failed clipboard clear to the login page as a fixed code', async () => {
-      mockGetSession.mockResolvedValueOnce(null);
-
-      await expect(logoutAction(true)).rejects.toThrow('NEXT_REDIRECT');
-
-      expect(mockRedirect).toHaveBeenCalledWith('/login?notice=clipboard_not_cleared');
-    });
-
-    // The argument comes from the client, so only a real `true` counts.
-    it.each([false, 'true', '/elsewhere', {}])('redirects to plain /login for %o', async (value) => {
-      mockGetSession.mockResolvedValueOnce(null);
-
-      await expect(logoutAction(value)).rejects.toThrow('NEXT_REDIRECT');
-
-      expect(mockRedirect).toHaveBeenCalledWith('/login');
-    });
-
-    it('just clears cookie and redirects when no session', async () => {
-      mockGetSession.mockResolvedValueOnce(null);
-
-      await expect(logoutAction()).rejects.toThrow('NEXT_REDIRECT');
-
-      expect(mockDeleteSession).not.toHaveBeenCalled();
-      expect(mockClearSessionCookie).toHaveBeenCalled();
     });
   });
 

@@ -39,7 +39,7 @@ const test = base.extend({
   },
 });
 
-test('signs in, generates a note, saves it and opens it again', async ({ page }) => {
+test('signs in, generates a note, saves it, opens it again and signs out', async ({ page }) => {
   await signInNewUser(page, { label: 'smoke' });
 
   await page.goto('/dashboard/notes/new');
@@ -57,4 +57,7 @@ test('signs in, generates a note, saves it and opens it again', async ({ page })
   for (const text of Object.values(GENERATED_NOTE)) {
     await expect(page.getByText(text, { exact: true })).toBeVisible();
   }
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
 });

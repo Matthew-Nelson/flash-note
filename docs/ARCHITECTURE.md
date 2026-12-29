@@ -27,6 +27,7 @@ web/src/
     api/
       webhooks/stripe/    # Stripe webhook
       health/             # Health check; reports whether the database answers
+      sign-out/           # Ends the session, without depending on the router
       telemetry/          # Client error reports, sent on to the server logger
       session-end/        # Clears the cookie of a session that has ended, then /login
       cleanup/webhook-events/  # Deletes old webhook events; nothing calls it yet

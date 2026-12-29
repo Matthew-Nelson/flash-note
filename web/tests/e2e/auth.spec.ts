@@ -215,12 +215,7 @@ for (const { name, lose } of [
 ]) {
   test(`a lost sign-out response can be retried when ${name}`, async ({ page }) => {
     const user = await signInNewUser(page, { label: 'lost-sign-out' });
-    let lost = false;
-    await page.route('**/dashboard', async (route) => {
-      if (lost || !route.request().headers()['next-action']) return route.fallback();
-      lost = true;
-      await lose(route, user.id);
-    });
+    await page.route('**/api/sign-out', (route) => lose(route, user.id), { times: 1 });
 
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'sign' })).toHaveText(

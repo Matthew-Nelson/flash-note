@@ -3,11 +3,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import DashboardError from './error';
 
-// Mock logoutAction
-const mockLogoutAction = vi.hoisted(() => vi.fn<(clipboardNotCleared: boolean) => Promise<void>>());
+// Mock signOut
+const mockSignOut = vi.hoisted(() => vi.fn<(clipboardCleared: boolean) => Promise<void>>());
 const mockReportErrorBoundary = vi.hoisted(() => vi.fn());
-vi.mock('@/actions/auth', () => ({
-  logoutAction: (clipboardNotCleared: boolean): Promise<void> => mockLogoutAction(clipboardNotCleared),
+vi.mock('@/lib/sign-out', () => ({
+  signOut: async (clipboardCleared: Promise<boolean>): Promise<void> => mockSignOut(await clipboardCleared),
 }));
 vi.mock('@/lib/telemetry', () => ({
   reportErrorBoundary: mockReportErrorBoundary,
@@ -79,19 +79,19 @@ describe('DashboardError', () => {
     expect(signInElement.closest('a')).toBeNull();
   });
 
-  it('calls logoutAction when Return to sign in is clicked', async () => {
-    mockLogoutAction.mockResolvedValue(undefined);
+  it('calls signOut when Return to sign in is clicked', async () => {
+    mockSignOut.mockResolvedValue(undefined);
 
     render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
     await user.click(screen.getByText('Return to sign in'));
 
     await vi.waitFor(() => {
-      expect(mockLogoutAction).toHaveBeenCalledOnce();
+      expect(mockSignOut).toHaveBeenCalledOnce();
     });
   });
 
-  it('dispatches flashnote:logout event before logoutAction (Rule 4)', async () => {
-    mockLogoutAction.mockResolvedValue(undefined);
+  it('dispatches flashnote:logout event before signOut (Rule 4)', async () => {
+    mockSignOut.mockResolvedValue(undefined);
     const logoutListener = vi.fn();
     window.addEventListener('flashnote:logout', logoutListener);
 
@@ -100,37 +100,37 @@ describe('DashboardError', () => {
 
     await vi.waitFor(() => {
       expect(logoutListener).toHaveBeenCalledOnce();
-      expect(mockLogoutAction).toHaveBeenCalledOnce();
+      expect(mockSignOut).toHaveBeenCalledOnce();
     });
 
-    // Event dispatched before logoutAction
+    // Event dispatched before signOut
     const eventCallOrder = logoutListener.mock.invocationCallOrder[0];
-    const logoutCallOrder = mockLogoutAction.mock.invocationCallOrder[0];
-    expect(eventCallOrder).toBeLessThan(logoutCallOrder);
+    const signOutCallOrder = mockSignOut.mock.invocationCallOrder[0];
+    expect(eventCallOrder).toBeLessThan(signOutCallOrder);
 
     window.removeEventListener('flashnote:logout', logoutListener);
   });
 
-  it('clears clipboard before calling logoutAction (Rule 4)', async () => {
-    mockLogoutAction.mockResolvedValue(undefined);
+  it('clears clipboard before calling signOut (Rule 4)', async () => {
+    mockSignOut.mockResolvedValue(undefined);
 
     render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
     await user.click(screen.getByText('Return to sign in'));
 
     await vi.waitFor(() => {
       expect(mockClipboardWriteText).toHaveBeenCalledWith('');
-      expect(mockLogoutAction).toHaveBeenCalledOnce();
+      expect(mockSignOut).toHaveBeenCalledOnce();
     });
 
     // Clipboard clear happens before logout
     const clipboardCallOrder = mockClipboardWriteText.mock.invocationCallOrder[0];
-    const logoutCallOrder = mockLogoutAction.mock.invocationCallOrder[0];
-    expect(clipboardCallOrder).toBeLessThan(logoutCallOrder);
+    const signOutCallOrder = mockSignOut.mock.invocationCallOrder[0];
+    expect(clipboardCallOrder).toBeLessThan(signOutCallOrder);
   });
 
-  it('shows Signing out... while logoutAction is pending', async () => {
+  it('shows Signing out... while signOut is pending', async () => {
     let resolveLogout!: () => void;
-    mockLogoutAction.mockReturnValue(
+    mockSignOut.mockReturnValue(
       new Promise<void>((resolve) => {
         resolveLogout = resolve;
       })
@@ -148,7 +148,7 @@ describe('DashboardError', () => {
   });
 
   it('stays put and offers another try when the response to sign-out is lost', async () => {
-    mockLogoutAction.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    mockSignOut.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const logoutListener = vi.fn();
     window.addEventListener('flashnote:logout', logoutListener);
 
@@ -159,44 +159,44 @@ describe('DashboardError', () => {
       'We couldn’t confirm that you’re signed out. Refresh the page and try again.',
     );
     expect(window.location.href).toBe('');
-    // Rule 4: PHI clearing must still happen even when logoutAction fails
+    // Rule 4: PHI clearing must still happen even when signOut fails
     expect(logoutListener).toHaveBeenCalledOnce();
     expect(mockClipboardWriteText).toHaveBeenCalledWith('');
 
     // Resolved below: React holds every later transition behind one left open.
     let finish!: () => void;
-    mockLogoutAction.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    mockSignOut.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
     await user.click(await screen.findByRole('button', { name: 'Return to sign in' }));
-    expect(mockLogoutAction).toHaveBeenCalledTimes(2);
+    expect(mockSignOut).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     finish();
 
     window.removeEventListener('flashnote:logout', logoutListener);
   });
 
-  it('still calls logoutAction when clipboard.writeText rejects', async () => {
+  it('still calls signOut when clipboard.writeText rejects', async () => {
     mockClipboardWriteText.mockRejectedValueOnce(new Error('Clipboard permission denied'));
-    mockLogoutAction.mockResolvedValue(undefined);
+    mockSignOut.mockResolvedValue(undefined);
 
     render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
     await user.click(screen.getByText('Return to sign in'));
 
     await vi.waitFor(() => {
-      expect(mockLogoutAction).toHaveBeenCalledOnce();
+      expect(mockSignOut).toHaveBeenCalledOnce();
     });
   });
 
   it.each([
     ['is refused', () => mockClipboardWriteText.mockRejectedValueOnce(new Error('denied'))],
     ['is unavailable', () => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })],
-  ])('tells logoutAction when clearing the clipboard %s', async (_how, breakClipboard) => {
+  ])('tells signOut when clearing the clipboard %s', async (_how, breakClipboard) => {
     breakClipboard();
-    mockLogoutAction.mockResolvedValue(undefined);
+    mockSignOut.mockResolvedValue(undefined);
 
     render(<DashboardError error={new Error('test')} retry={vi.fn()} />);
     await user.click(screen.getByText('Return to sign in'));
 
-    await vi.waitFor(() => expect(mockLogoutAction).toHaveBeenCalledWith(true));
+    await vi.waitFor(() => expect(mockSignOut).toHaveBeenCalledWith(false));
   });
 
   it('has an aria-live region for the sign-out button (Rule 13)', () => {
