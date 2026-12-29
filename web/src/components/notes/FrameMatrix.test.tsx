@@ -52,13 +52,13 @@ describe('FrameMatrix', () => {
   it('swells out from the middle with the voice, then settles', () => {
     render(<FrameMatrix dictation={dictation} />);
     const quiet = play(500);
-    expect(quiet).toMatchObject({ frames: 45, lit: 0, turn: 0 });
+    expect(quiet).toMatchObject({ frames: 75, lit: 0, turn: 0 });
 
     loudness = 0.8;
     const speaking = play(500);
     expect(speaking.tallest).toBeGreaterThan(quiet.tallest * 1.5);
     expect(speaking.lit).toBeGreaterThan(20);
-    expect(speaking.columnTurns[7]).toBeGreaterThan((speaking.columnTurns[0] ?? 0) * 1.3);
+    expect(speaking.columnTurns[11]).toBeGreaterThan((speaking.columnTurns[0] ?? 0) * 1.3);
 
     loudness = 0;
     expect(play(3_000)).toMatchObject({ lit: 0 });
@@ -82,12 +82,12 @@ describe('FrameMatrix', () => {
     render(<FrameMatrix dictation={dictation} />);
     expect(play(100).frames).toBe(0);
     become('starting');
-    expect(play(100).frames).toBe(45);
+    expect(play(100).frames).toBe(75);
     become('idle');
-    expect(play(300).frames).toBe(45);
+    expect(play(300).frames).toBe(75);
     expect(play(1_000).frames).toBe(0);
     become('starting');
-    expect(play(100).frames).toBe(45);
+    expect(play(100).frames).toBe(75);
   });
 
   it('brightens without turning or growing for someone who asked for less motion', () => {

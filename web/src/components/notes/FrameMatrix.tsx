@@ -5,8 +5,8 @@ import { useEffect, useRef } from 'react';
 import type { Dictation } from '@/lib/audio/dictation';
 import { VOICE_BANDS } from '@/lib/audio/recorder';
 
-const COLUMN_GAP = 12;
-const ROW_GAP = 15;
+const COLUMN_GAP = 8;
+const ROW_GAP = 9;
 /** How much later each column hears the voice than the one nearer the middle. */
 const COLUMN_DELAY = 0.0144;
 const SAMPLE_SECONDS = 0.045;
@@ -74,6 +74,7 @@ class Voice {
 }
 
 function draw(c: CanvasRenderingContext2D, width: number, height: number, voice: Voice, still: boolean) {
+  c.lineWidth = 0.75;
   // An odd number, so that one column is in the middle
   const reach = Math.max(0, Math.floor((width / COLUMN_GAP - 1) / 2));
   for (let column = -reach; column <= reach; column++) {
@@ -87,13 +88,13 @@ function draw(c: CanvasRenderingContext2D, width: number, height: number, voice:
       const speech = clamp((row === 0 ? swell * 1.05 : (swell - 0.2) * 1.15)
         * (0.82 + 0.3 * between(voice.bands, edge * 0.8 + (row + 1) * 0.09)));
       const loudness = mix(speech, wave, voice.finishing);
-      const size = still ? 4 : 2.6 + loudness * 4.6;
+      const size = still ? 2.4 : 1.7 + loudness * 2.5;
 
       c.save();
       c.translate(width / 2 + column * COLUMN_GAP, height / 2 + row * ROW_GAP);
       if (!still) c.rotate((column < 0 ? -1 : 1) * loudness * 0.75);
       c.beginPath();
-      c.roundRect(-2.4, -size, 4.8, size * 2, 2.4);
+      c.roundRect(-1.5, -size, 3, size * 2, 1.5);
       if (loudness > 0.02) {
         // Lit from above
         const light = c.createLinearGradient(0, -size, 0, size);
