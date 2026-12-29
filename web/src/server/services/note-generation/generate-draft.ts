@@ -84,7 +84,7 @@ export async function generateDraft(
   if (!loadedTemplate) {
     logger.error(
       {
-        source: 'action_generate_note',
+        source: 'service_generate_draft',
         errorType: 'template_unavailable',
         userId: session.userId,
       },
@@ -109,7 +109,7 @@ export async function generateDraft(
 
   // Generate note
   logger.info(
-    { source: 'action_generate_note', userId: session.userId, noteType },
+    { source: 'service_generate_draft', userId: session.userId, noteType },
     'Note generation started'
   );
 
@@ -139,13 +139,13 @@ export async function generateDraft(
     });
 
     logger.info(
-      { source: 'action_generate_note', userId: session.userId, noteType, durationMs: result.metadata.generationTimeMs },
+      { source: 'service_generate_draft', userId: session.userId, noteType, durationMs: result.metadata.generationTimeMs },
       'Note generation completed'
     );
 
     // Security monitoring — log suspicious patterns synchronously before audit
     if (result.securityMetadata.suspiciousPatternDetected) {
-      logger.warn({ source: 'action_generate_note', errorType: 'suspicious_patterns', audit: true, userId: session.userId, noteType, suspiciousPatternCount: result.securityMetadata.suspiciousPatternCount }, 'Suspicious prompt patterns detected');
+      logger.warn({ source: 'service_generate_draft', errorType: 'suspicious_patterns', audit: true, userId: session.userId, noteType, suspiciousPatternCount: result.securityMetadata.suspiciousPatternCount }, 'Suspicious prompt patterns detected');
     }
 
     // Audit log (errors swallowed internally by auditService.log)
@@ -198,7 +198,7 @@ export async function generateDraft(
       await auditAccessDenied(session.userId, { noteType, errorCode });
       return { success: false, error: errorCode };
     }
-    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'action_generate_note', errorType: errorCode, userId: session.userId, noteType, isLLMError: error instanceof LLMError }, 'Note generation failed');
+    logger.error({ err: error instanceof Error ? error : new Error(String(error)), source: 'service_generate_draft', errorType: errorCode, userId: session.userId, noteType, isLLMError: error instanceof LLMError }, 'Note generation failed');
 
     // Audit failure (errors swallowed internally by auditService.log)
     await auditService.log({
