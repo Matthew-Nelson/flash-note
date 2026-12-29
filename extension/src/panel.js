@@ -13,4 +13,5 @@ async function show() {
 }
 
 chrome.permissions.onAdded.addListener(show);
+chrome.permissions.onRemoved.addListener(show);
 show();

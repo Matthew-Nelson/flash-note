@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const h = vi.hoisted(() => ({
@@ -12,6 +12,7 @@ vi.mock('@/actions/patients', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/dashboard/patients/new',
   useRouter: () => ({ push: h.push, refresh: vi.fn(), replace: vi.fn() }),
 }));
 
@@ -27,6 +28,30 @@ describe('PatientCreateForm', () => {
     expect(screen.getByLabelText(/phone/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/patient context/i)).toBeInTheDocument();
+  });
+
+  it('clears everything typed, and any error, on sign-out', async () => {
+    const user = userEvent.setup();
+    render(<PatientCreateForm />);
+    const typed: [RegExp, string][] = [
+      [/first name/i, 'Fictional'],
+      [/last name/i, 'Patient'],
+      [/date of birth/i, '1980-01-02'],
+      [/phone/i, '5555550100'],
+      [/email/i, 'not-an-email'],
+      [/patient context/i, 'Fictional context'],
+    ];
+    for (const [label, value] of typed) await user.type(screen.getByLabelText(label), value);
+    await user.selectOptions(screen.getByLabelText(/pronoun/i), 'they/them');
+    await user.click(screen.getByRole('button', { name: /save patient/i }));
+    expect(screen.getByText(/please check the highlighted fields/i)).toBeInTheDocument();
+
+    act(() => { window.dispatchEvent(new CustomEvent('flashnote:logout')); });
+
+    for (const [label] of typed) expect(screen.getByLabelText(label)).toHaveValue('');
+    expect(screen.getByLabelText(/pronoun/i)).toHaveValue('');
+    expect(screen.getByLabelText(/email/i)).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText(/please check the highlighted fields/i)).not.toBeInTheDocument();
   });
 
   it('displays validation errors when required fields are empty', async () => {

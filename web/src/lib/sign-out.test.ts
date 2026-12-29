@@ -201,6 +201,20 @@ describe('sign-out in another window', () => {
     await vi.waitFor(() => expect(replace.mock.calls).toEqual([['/login'], [target]]));
   });
 
+  it('keeps the notice about an unconfirmed save when this window’s own sign-out failed first', async () => {
+    const here = await openWindow();
+    const there = await openWindow();
+    const { trackSave } = await import('./pending-saves');
+    there.followSignOutElsewhere(vi.fn());
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    void trackSave(Promise.resolve({ success: false }));
+    await expect(there.signOut(Promise.resolve(true))).rejects.toThrow();
+
+    void here.signOut(Promise.resolve(true));
+
+    await vi.waitFor(() => expect(replace.mock.calls).toEqual([['/login'], [SAVE_UNCONFIRMED]]));
+  });
+
   it('says nothing when the session may still be live', async () => {
     const [here, there] = [await openWindow(), await openWindow()];
     const clear = vi.fn();

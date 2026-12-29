@@ -37,8 +37,10 @@ export function proxy(request: NextRequest) {
 
   const cspHeader = cspDirectives.join('; ');
 
-  // Use Report-Only in dev to avoid breaking HMR, enforce in production
-  const cspHeaderName = isDev
+  // Report-only in dev, except to try the side panel: only an enforced policy overrides
+  // the X-Frame-Options in next.config.ts. It must be the whole policy, because Next.js
+  // takes its script nonce from the enforced header when there is one.
+  const cspHeaderName = isDev && !process.env.EXTENSION_ID
     ? 'Content-Security-Policy-Report-Only'
     : 'Content-Security-Policy';
 
@@ -93,9 +95,6 @@ export function proxy(request: NextRequest) {
   });
 
   response.headers.set(cspHeaderName, cspHeader);
-  // A report-only policy doesn't override the X-Frame-Options in next.config.ts, so
-  // without this the side panel could not show a development server.
-  if (isDev && process.env.EXTENSION_ID) response.headers.set('Content-Security-Policy', frameAncestors());
 
   return response;
 }

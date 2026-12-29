@@ -111,13 +111,13 @@ describe('Proxy', () => {
         expect(framing(proxy(createRequest('https://flashnote.co/login')))).toBe("frame-ancestors 'none'");
       });
 
-      it('enforces the rule in development, where the rest of the policy only reports', () => {
+      it('enforces the whole policy in development, where Next.js must still find the nonce', () => {
         vi.stubEnv('NODE_ENV', 'development');
         vi.stubEnv('EXTENSION_ID', EXTENSION_ID);
         const response = proxy(createRequest('https://flashnote.co/login'));
-        expect(response.headers.get('Content-Security-Policy'))
-          .toBe(`frame-ancestors chrome-extension://${EXTENSION_ID}`);
-        expect(response.headers.has('Content-Security-Policy-Report-Only')).toBe(true);
+        expect(framing(response)).toBe(`frame-ancestors chrome-extension://${EXTENSION_ID}`);
+        expect(response.headers.get('Content-Security-Policy')).toMatch(/script-src [^;]*'nonce-[a-f0-9-]+'/);
+        expect(response.headers.has('Content-Security-Policy-Report-Only')).toBe(false);
       });
     });
 

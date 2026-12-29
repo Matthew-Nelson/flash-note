@@ -2,7 +2,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { DashboardShell, useSidebar } from './DashboardShell';
 
 const elsewhere = vi.hoisted(() => ({ clear: () => {} }));
@@ -53,18 +53,20 @@ describe('DashboardShell', () => {
     vi.stubGlobal('matchMedia', () => new EventTarget());
   });
 
-  it('has cleared patient data by the time it answers a sign-out in another window', () => {
+  it('shows nothing about patients by the time it answers a sign-out in another window', () => {
+    const clearDraft = vi.fn();
     function Note() {
-      const [text, setText] = useState('Fictional note text');
-      usePhiCleanup(useRef(() => setText('')));
-      return <p data-testid="note">{text}</p>;
+      usePhiCleanup(useRef(clearDraft));
+      return <p>Saved note for Fictional Patient</p>; // As the server sent it, so no cleanup removes it
     }
     render(<DashboardShell user={{ email: 'test@example.com' }}><Note /></DashboardShell>);
 
     act(() => {
       elsewhere.clear();
-      expect(screen.getByTestId('note')).toBeEmptyDOMElement();
+      expect(screen.queryByText(/Fictional Patient/)).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Signed out' })).toBeInTheDocument();
     });
+    expect(clearDraft).toHaveBeenCalledOnce();
   });
 
   it('renders children', () => {

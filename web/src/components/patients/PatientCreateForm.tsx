@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Alert, Button, Input } from '@/components/ui';
 import { createPatientAction } from '@/actions/patients';
+import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import { trackSave } from '@/lib/pending-saves';
 import { toRequestFailure } from '@/lib/request-failure';
 import { createPatientSchema } from '@/lib/schemas/patients';
@@ -38,6 +39,18 @@ export function PatientCreateForm({ inline }: {
 
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
+
+  usePhiCleanup(useRef(() => {
+    setFirstName('');
+    setLastName('');
+    setDateOfBirth('');
+    setPronoun('');
+    setPhone('');
+    setEmail('');
+    setContext('');
+    setErrorCode(null);
+    setFieldErrors(null);
+  }));
 
   function handleSubmit(e: React.FormEvent): void {
     e.preventDefault();

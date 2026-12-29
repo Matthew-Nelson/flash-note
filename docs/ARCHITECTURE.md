@@ -114,7 +114,7 @@ Every other page passes through. The matcher skips `/api/*`, so Route Handlers g
 
 `extension/` holds no patient data, credentials, or app logic. Its side panel frames `/dashboard`, and its only site permission is the app's own address. That permission is why Chrome sends the `SameSite=Lax` session cookie to the frame. The panel and ordinary tabs therefore share one session, and the extension never handles the token.
 
-Signing out in one window tells the others through a `BroadcastChannel` (`web/src/lib/sign-out.ts`). `DashboardShell` then clears patient data at once, waits briefly for a save in progress, and loads `/login`, which says so if that save could not be confirmed. A session that ends by expiry or a password reset sends no such message.
+Signing out in one window tells the others through a `BroadcastChannel` (`web/src/lib/sign-out.ts`). `DashboardShell` then replaces the page with a "Signed out" screen at once, waits briefly for a save in progress, and loads `/login`, which says so if that save could not be confirmed. A session that ends by expiry or a password reset sends no such message.
 
 The `key` in `extension/src/manifest.json` is public. It fixes the extension's ID, which must match the server's `EXTENSION_ID`. To try it locally, set `EXTENSION_ID` as in `web/.env.example`, then:
 

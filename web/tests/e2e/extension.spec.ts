@@ -107,7 +107,9 @@ test('a sign-out in a tab during a save says the note may not be saved', async (
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
-  await expect(app.getByText('flexion 120')).toHaveCount(0); // Gone while the save is still waiting
+  // Well before the panel stops waiting for the save, which would load the login page
+  await expect(app.getByRole('heading', { name: 'Signed out' })).toBeVisible({ timeout: 2_000 });
+  await expect(app.getByRole('button', { name: 'Save note' })).toHaveCount(0);
   held.resolve();
 
   await expect(app.getByText(/couldn’t confirm that your last change was saved/)).toBeVisible();
@@ -129,6 +131,10 @@ test('explains what to do when Chrome withholds access to the site', async ({ co
 
   await setAccess('ON_ALL_SITES');
   await expect(app.getByRole('button', { name: 'Sign in' })).toBeVisible();
+
+  await setAccess('ON_CLICK');
+  await expect(page.getByRole('heading', { name: 'FlashNote needs access to its site' })).toBeVisible();
+  await expect(page.locator('#app')).toBeHidden();
 });
 
 test('no other page can frame the app', async ({ page }) => {

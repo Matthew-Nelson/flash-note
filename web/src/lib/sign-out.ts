@@ -23,7 +23,7 @@ const otherWindows = () => (windows ??= new BroadcastChannel('flashnote:sign-out
 export function followSignOutElsewhere(clear: () => void): () => void {
   async function leave(): Promise<void> {
     clear();
-    const saved = await savesFinished(SAVE_WAIT_MS);
+    const saved = (await savesFinished(SAVE_WAIT_MS)) && !saveUnconfirmed;
     window.location.replace(saved ? '/login' : '/login?notice=save_unconfirmed');
   }
   const channel = otherWindows();
