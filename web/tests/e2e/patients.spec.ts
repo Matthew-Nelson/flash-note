@@ -8,7 +8,7 @@ import { createNote, createPatient, setPatientContext, uniqueWord } from './help
  */
 
 test.describe('Patients', () => {
-  test('creating a patient opens their record and lists them', async ({ page }) => {
+  test('creating a patient opens their record and lists them', { tag: '@webkit' }, async ({ page }) => {
     await signInNewUser(page, { label: 'patient-create' });
     const firstName = uniqueWord('Ada');
     const lastName = uniqueWord('Lovelace');
@@ -112,7 +112,7 @@ test.describe('Patients', () => {
     await expect(page.getByLabel('Search patients')).toHaveValue('');
   });
 
-  test('signing out clears a search before the session ends (Rule 4)', async ({ page }) => {
+  test('signing out clears a search before the session ends (Rule 4)', { tag: '@webkit' }, async ({ page }) => {
     const user = await signInNewUser(page, { label: 'patient-search-logout' });
     const lastName = uniqueWord('Private');
     await createPatient(user.id, { firstName: 'Pat', lastName });
@@ -167,7 +167,7 @@ test.describe('Patients', () => {
 
   });
 
-  test('adds a patient without leaving the draft and clears the link on logout', async ({ page }) => {
+  test('adds a patient without leaving the draft and clears the link on logout', { tag: '@webkit' }, async ({ page }) => {
     await signInNewUser(page, { label: 'create-inline' });
     await page.goto('/dashboard/notes/new');
     const notes = page.getByLabel('Session Notes');
@@ -186,7 +186,7 @@ test.describe('Patients', () => {
     await expect(notes).toHaveValue('');
   });
 
-  test('a note started from a patient is reviewed, saved, and listed on their record', async ({ page }) => {
+  test('a note started from a patient is reviewed, saved, and listed on their record', { tag: '@webkit' }, async ({ page }) => {
     const user = await signInNewUser(page, { label: 'patient-note' });
     const lastName = uniqueWord('Hopper');
     const patient = await createPatient(user.id, { firstName: 'Grace', lastName });

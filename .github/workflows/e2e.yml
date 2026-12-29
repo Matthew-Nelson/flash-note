@@ -88,7 +88,7 @@ jobs:
           DATABASE_URL_TEST: postgres://test:test@localhost:5432/flashnote_test
 
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium webkit
         working-directory: ./web
 
       # Playwright's webServer recreates flashnote_e2e, runs migrations, and
