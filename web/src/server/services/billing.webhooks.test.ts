@@ -54,8 +54,8 @@ describe('BillingService', () => {
       expect(mockUpdateUserSubscription).not.toHaveBeenCalled();
     });
 
-    // The Stripe mock above stubs constructEvent for the wiring tests. These two
-    // delegate to the real SDK verifier so the signature check itself runs.
+    // The Stripe mock in billing-service-setup.ts stubs constructEvent for wiring tests.
+    // These two delegate to the real SDK verifier so the signature check itself runs.
     it('rejects a payload signed with a different secret (real Stripe verification, Rule 6)', async () => {
       const actual = await vi.importActual<typeof import('stripe')>('stripe');
       const realWebhooks = new actual.default('sk_test_mock').webhooks;
