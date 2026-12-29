@@ -7,7 +7,7 @@ const noAccess = document.getElementById('no-access');
 // session cookie from the frame, and signing in would fail with no explanation.
 async function show() {
   const allowed = await chrome.permissions.contains({ origins });
-  if (allowed && !app.src) app.src = new URL('/dashboard', origins[0].replace('*', '')).href;
+  if (allowed && !app.src) app.src = new URL('/panel', origins[0].replace('*', '')).href;
   app.hidden = !allowed;
   noAccess.hidden = allowed;
 }

@@ -56,6 +56,13 @@ test('signs in inside the panel, and tabs share the session', async ({ context, 
   await expect(dashboard(page)).toBeVisible();
 });
 
+test('the panel address can be pointed elsewhere by a deploy alone', async ({ page }) => {
+  const response = await page.request.get('/panel', { maxRedirects: 0 });
+  // Browsers cache a permanent redirect, and would keep following it after a change
+  expect(response.status()).toBe(307);
+  expect(response.headers()['location']).toBe('/dashboard');
+});
+
 test('opens signed in after a login in a tab, and a sign-out there clears unsaved notes', async ({ context, page }) => {
   await loginViaUI(page, await createUser());
   const { page: panel, app } = await openPanel(context);
