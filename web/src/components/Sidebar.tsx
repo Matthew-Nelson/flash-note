@@ -164,7 +164,7 @@ function SidebarContent({
             <p className="text-fn-sm text-fn-sidebar-text-active truncate">{user.email}</p>
           </div>
         </div>
-        <LogoutButton />
+        <LogoutButton inSidebar />
       </div>
     </nav>
   );

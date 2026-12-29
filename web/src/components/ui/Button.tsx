@@ -1,7 +1,7 @@
 import { type ButtonHTMLAttributes, type ReactNode, forwardRef } from 'react';
 import { Spinner } from './Spinner';
 
-type ButtonVariant = 'primary' | 'secondary' | 'destructive';
+type ButtonVariant = 'primary' | 'secondary' | 'destructive' | 'sidebar';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -28,7 +28,7 @@ const DESTRUCTIVE_CLASSES =
 
 function variantClasses(variant: ButtonVariant): string {
   if (variant === 'destructive') return DESTRUCTIVE_CLASSES;
-  return variant === 'primary' ? 'btn-primary' : 'btn-secondary';
+  return `btn-${variant}`;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
