@@ -230,6 +230,10 @@ ID fields use `z.guid()`, never `z.uuid()`. The seeded SOAP template and section
 
 ### Error codes
 
-Reuse an existing code before adding one. For notes and patients, declare action codes in `web/src/lib/types/actions.ts` and use `NoteActionResult` or `PatientActionResult`. Throw `NoteTransactionAbort` or `PatientTransactionAbort` for expected transaction refusals in those services. Note and patient codes get their user-facing text in `web/src/components/notes/error-messages.ts` and `web/src/components/patients/error-messages.ts`. The generation form overrides some note messages and owns the pilot generation codes. Auth and billing pages map their own.
+Reuse an existing code before adding one. Declare action codes in `web/src/lib/types/actions.ts`.
+
+For notes and patients, use `NoteActionResult` or `PatientActionResult`. Throw `NoteTransactionAbort` or `PatientTransactionAbort` for expected transaction refusals in those services. Note and patient codes get their user-facing text in `web/src/components/notes/error-messages.ts` and `web/src/components/patients/error-messages.ts`. The generation form overrides some note messages and owns the pilot generation codes.
+
+Auth and billing actions use `ActionResult<Data, ErrorCode>` with a union per action. Their pages map codes locally. In a fallback branch, use `result.error satisfies ...` to list the codes intentionally given generic handling. This makes new codes a type error while keeping a safe runtime fallback.
 
 Common ones: `unauthenticated`, `email_not_verified`, `invalid_credentials`, `trial_expired`, `subscription_required`, `rate_limit_exceeded`, and `service_unavailable` (the session or a rate limit could not be checked, so the request was refused). `session_expired` is the `?reason=` a page sends to `/login`, not a code that actions return.
