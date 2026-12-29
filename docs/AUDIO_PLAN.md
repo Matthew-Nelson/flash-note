@@ -1,8 +1,8 @@
 # Audio capture work plan
 
-**Status:** approved 2026-12-29, phase 0 under way. One decision is [still open](#open-decision). Delete this file when the work ships.
+**Status:** approved 2026-12-29, phase 0 under way. The [extension design](#chrome-extension) was redrawn after the side panel shipped and awaits approval. One decision is [still open](#open-decision). Delete this file when the work ships.
 
-Clinicians speak, and FlashNote turns it into shorthand they review before a note is generated. There are two modes, dictation and full visit, and two places to use them, the web app and a Chrome extension that sits beside the EMR. The extension is the main destination.
+Clinicians speak, and FlashNote turns it into shorthand they review before a note is generated. There are two modes, dictation and full visit, and two places to use them, the web app and the [Chrome extension](./ARCHITECTURE.md#browser-extension), whose side panel shows the app beside the EMR. The extension is the main destination.
 
 **The goal:** a clinician finishes a visit, checks the note quickly, and never wonders where a number came from.
 
@@ -13,7 +13,7 @@ All testing uses fictional, role-played visits. [Before real patients](#before-r
 - **Store as little as possible.** We never write audio to disk or a database. Dictation stores no separate transcript. A full visit stores its transcript only until the note is saved.
 - **The reviewed shorthand is kept with the note**, as typed shorthand is today (`clinical_notes.quick_notes`). For dictation, that is close to the clinician's own words. Quotes from a full visit are never copied into it.
 - **Software can't catch every mishearing.** If "fifteen" is transcribed as "fifty", every later check agrees with the mistake. Numbers, sides, and negations are therefore shown for the clinician to confirm.
-- **One recorder and one server** serve both platforms.
+- **One recorder and one server** serve both platforms, and both are in the web app.
 
 ## Recorder
 
@@ -49,7 +49,7 @@ These are different problems. A lost connection delays the text. An interrupted 
 - **Every request** checks access, rate limit, content type, and size, and capture routes check ownership in the DAL. The rate limit must absorb a backlog after an hour offline.
 - **Transcription doesn't use up note attempts,** but it stops when an operator pauses the pilot.
 - **Logs and audit rows hold IDs and counts,** never audio or text. Reading a stored transcript is audited, like viewing a note.
-- **A request carries a cookie or an extension token, never both.** Cookie requests need a custom header, as in `/api/sign-out`, and a matching `Origin`.
+- **Every request needs a custom header,** as in `/api/sign-out`, and FlashNote's own `Origin`. It also names the user the recording belongs to, and the server refuses it if someone else is now signed in.
 
 ### Capture rules (phase 3)
 
@@ -61,25 +61,26 @@ These are different problems. A lost connection delays the text. An interrupted 
 
 ## Chrome extension
 
+The side panel already shows the real app with the web login. Recording inside it would stop when the panel closes, so the recorder runs in a hidden page of the extension, an [offscreen document](https://developer.chrome.com/docs/extensions/reference/api/offscreen). That page does what the panel does: it frames FlashNote, at a new `/recorder` address.
+
 | Part | Job |
 |---|---|
-| Side panel | Choose mode, start and stop, level meter, status |
-| Offscreen document | Holds the microphone, recorder, audio, dictated text, and uploads |
-| Service worker | Opens the other two, holds the token, talks to FlashNote pages, shows the recording badge |
+| Note form, in the panel or a tab | Start and stop, level meter, status, and the text |
+| Recorder page, framed in the offscreen document | Holds the microphone, recorder, audio, and uploads |
+| Panel page | Opens the offscreen document when the app asks |
+| Service worker | Shows the recording badge |
 | Permission page | A normal tab that asks for the microphone once |
 
-- **The recorder is in an [offscreen document](https://developer.chrome.com/docs/extensions/reference/api/offscreen)** so that closing the panel should not stop it. Chrome sets no time limit on one opened for microphone use. The service worker can't hold it, because Chrome [stops an idle one after 30 seconds](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle).
-- **FlashNote pages [message the extension directly](https://developer.chrome.com/docs/extensions/develop/concepts/messaging).** The extension accepts messages only from FlashNote's own address, and pages send only to its pinned ID. This does three jobs:
-  - **Connect:** a signed-in clinician approves the extension on a FlashNote page, which passes it a token. No redirect or code exchange is needed.
-  - **Hand off:** the review page asks the extension for the dictated text, so the server doesn't store it. The extension keeps its copy until the note is saved or discarded, because the page loses its own on a reload.
-  - **Sign out:** the page tells the extension to clear its audio, text, and token.
-- **Everything in the extension belongs to one user.** It stores an opaque user ID when it connects. A page signed in as anyone else gets nothing, and the extension clears itself. This matters on a shared computer, where a session can expire or be replaced without anyone pressing sign out.
-- **The token works only on the audio routes and ends with the web session.** Its row has a foreign key to the session with cascade delete, and each lookup repeats every check in `findSessionByTokenHash` and `guardAction`, because expiry alone deletes nothing. Extension use extends the session as web use does. The extension keeps the token in `chrome.storage.session`, which is in memory. The offscreen document can't read that, so the service worker passes the token to it by message.
+- **The recorder is the web app's own code.** It uses the web login and the same routes, so there is no extension token, connect page, shared package, or bundler. Recorder fixes ship with a web deploy, not a store release.
+- **The two pages talk over a `BroadcastChannel`,** as sign-out already does. The panel page accepts a request to open the recorder only from the frame it created, at FlashNote's address.
+- **Closing the panel doesn't stop a recording.** Dictated text waits in the recorder page until a note form takes it, so reopening the panel brings it back. The offscreen document closes once nothing is recording or waiting.
+- **Signing out in any window clears the recorder,** because it hears the same message as every other window.
+- **A recording belongs to one user.** The recorder page keeps the opaque ID of the user who started it. It gives text only to a form for the same user, and clears itself if someone else signs in. This matters on a shared computer, where a session can expire or be replaced without anyone pressing sign out.
 - **Recording can't start if any access limit would end it partway.**
 - **Updates wait.** The extension listens for `onUpdateAvailable` and reloads only when nothing is recording or waiting.
-- **Requests omit cookies.** Host permission can make Chrome [treat extension requests as same-site](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies), so the session cookie could otherwise be attached. Phase 0 tests whether we can drop host permission and allow the extension's origin with CORS.
-- **It never reads or changes the EMR page.** Notes still get there by copy and paste.
-- **It holds no patient names until phase 4.** Recordings are labelled by time. The clinician picks the patient on the FlashNote page, where the note's patient is decided.
+- **Audio needs no access to the EMR page.**
+
+**Tested** on 2026-12-29 with a throwaway copy of the extension and a stand-in server, in Chromium 153: the framed page recorded, uploaded with an `HttpOnly`, `SameSite=Lax` cookie, and heard sign-out, including with third-party cookies blocked. Only the extension held the microphone permission. These were recordings of a few seconds, so long ones are still to be proved in phase 0.
 
 ## Full visits
 
@@ -106,7 +107,8 @@ A throwaway extension and scripts, kept outside this repo.
 - [ ] On an iPhone and an iPad, record through a lost connection, a locked screen, a phone call, and an app switch
 - [ ] Update the extension while it is recording, and confirm the recording survives
 - [ ] Ask for the microphone from the permission page, then use it from the offscreen document
-- [ ] Connect, hand off, and sign out by page messaging, on a production build with its content security policy
+- [x] Record and upload with the web login from a FlashNote page framed in the offscreen document, and hear a sign-out there
+- [ ] Repeat that with the real app, on a production build with its content security policy
 - [ ] Transcribe scripted visits with `gemini-3.5-transcribe` and the default Flash-Lite model, with a physical therapy word list. Count wrong numbers, sides, and negations
 
 The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini/3-5-transcribe) is generally available and offered in the `us` region the pilot uses. Its page doesn't say whether it accepts the browser's WebM audio.
@@ -127,13 +129,11 @@ The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/
 
 ### 2. Dictation in the extension
 
-- [ ] Recorder moved to a shared package, now that it has two users
-- [ ] Connect page and disconnect button. Sign-in returns to the page that asked for it; today it always goes to `/dashboard`
-- [ ] Scoped token. Tests show that it fails on every other route, and after sign-out, session expiry, and pilot expiry
-- [ ] Tests show that a second user on the same browser can't collect the first user's text
-- [ ] The four extension parts, hand-off, and sign-out
-- [ ] CI builds and checks the extension
-- [ ] `ARCHITECTURE.md` and `CLAUDE.md` record the extension API
+- [ ] Recorder page, offscreen document, permission page, and recording badge
+- [ ] `microphone` in the `allow` list of the frame that records
+- [ ] Tests show that a recording survives closing the panel, and that its text reaches the reopened one
+- [ ] Tests show that a second user on the same browser can't collect the first user's text or upload their audio
+- [ ] `ARCHITECTURE.md` describes the recorder page
 - [ ] Private distribution to named testers
 
 **Done when** a tester dictates beside a mock EMR and pastes in the finished note, and signing out mid-recording leaves nothing in the extension.
@@ -147,12 +147,6 @@ The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/
 - [ ] Resume after a crash
 
 **Done when** full visits meet the accuracy target.
-
-### 4. Finish the note in the side panel
-
-- [ ] Choose the patient, generate, review, save, and copy without leaving the EMR tab
-
-This gives the extension access to patient names and notes, so it needs its own security review.
 
 ## Before real patients
 
@@ -169,15 +163,14 @@ These add to the [launch checklist](./LAUNCH_CHECKLIST.md).
 
 **When a session ends without a sign-out click, what happens to a recording?** A password reset, or a sixth sign-in elsewhere, can end one partway. Needed before phase 2.
 
-- **Recommended:** stop recording, hold what is waiting in memory for 10 minutes, and release it only if the same user reconnects. The cost is audio staying on that computer for those minutes.
+- **Recommended:** stop recording, hold what is waiting in memory for 10 minutes, and upload it only if the same user signs in again. The cost is audio staying on that computer for those minutes.
 - **Alternative:** clear it at once. Simpler and stricter, but the last minutes of the visit are lost.
 
 ## Decided, and what it costs
 
 - **No audio playback during review.** Audio is released as soon as its text comes back. The cost is that the clinician checks a doubtful number from memory, helped by the recap.
-- **An API for our own extension, inside this app.** [ARCHITECTURE.md](./ARCHITECTURE.md#decisions) assumes one web client and no API. The web app uses the same routes for audio, an exception to the [Server Actions rule](../CLAUDE.md#server-actions), because Next.js [runs actions one at a time](https://nextjs.org/docs/app/guides/server-actions#sequential-dispatch-on-the-client) and an upload would hold up "Generate". Both files change in the phase that ships this.
-- **Extension access ends with the web session.** Revoking is automatic. The cost is reconnecting after a Chrome restart, an extension update, sign-out, or 7 days.
-- **A shared package and an extension package, in phase 2.** The cost is a bundler and changes to CI and the Dockerfile.
+- **Route Handlers for audio, inside this app.** This is an exception to the [Server Actions rule](../CLAUDE.md#server-actions), because Next.js [runs actions one at a time](https://nextjs.org/docs/app/guides/server-actions#sequential-dispatch-on-the-client) and an upload would hold up "Generate". `CLAUDE.md` changes in the phase that ships this.
+- **Extension audio uses the web login, not a token of its own** (awaiting approval). Access ends with the web session. The cost is that the recorder page holds the full login rather than an audio-only pass, as the side panel already does.
 
 ## Not included
 
