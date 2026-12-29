@@ -1,7 +1,6 @@
 /**
  * Shared type definitions used by both client and server code.
  *
- * Re-exports client types for backwards compatibility with @/lib/types imports.
  * Server-only types (with passwordHash, lockout fields, etc.) live in server/types.ts.
  */
 
@@ -21,16 +20,7 @@ export type NoteType =
   | 'progress_note'
   | 'discharge';
 
-// Client-side types (re-exported for @/lib/types compatibility)
-export type {
-  User,
-  StoredAuth,
-  AuthResponse,
-  ApiSuccessResponse,
-  ApiErrorResponse,
-  ApiResponse,
-  SessionEndReason,
-} from './client';
+export type { SessionEndReason } from './client';
 
 // ============================================================================
 // PHI Storage domain types

@@ -118,13 +118,6 @@ export const validateInviteCodeSchema = z.object({
  */
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
-export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
-export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
-export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
-export type RequestPasswordResetInput = z.infer<typeof requestPasswordResetSchema>;
-export type FullResetPasswordInput = z.infer<typeof fullResetPasswordSchema>;
-export type ValidateResetTokenInput = z.infer<typeof validateResetTokenSchema>;
-export type ValidateInviteCodeInput = z.infer<typeof validateInviteCodeSchema>;
 
 /**
  * Validation helper - returns first error message or null

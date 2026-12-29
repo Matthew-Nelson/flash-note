@@ -83,8 +83,6 @@ export const saveNoteSchema = z.object({
   generationTimeMs: z.coerce.number().int().min(0).nullable().optional(),
 });
 
-export type SaveNoteInput = z.infer<typeof saveNoteSchema>;
-
 /**
  * updateNoteSectionsSchema — accepted by updateNoteSectionsAction.
  *
@@ -106,8 +104,6 @@ export const updateNoteSectionsSchema = z.object({
     ),
 });
 
-export type UpdateNoteSectionsInput = z.infer<typeof updateNoteSectionsSchema>;
-
 /**
  * updateSectionStyleSchema — per-user style preferences overlay.
  * At least one of verbosity/styling must be present.
@@ -123,8 +119,6 @@ export const updateSectionStyleSchema = z
     'At least one of verbosity or styling is required'
   );
 
-export type UpdateSectionStyleInput = z.infer<typeof updateSectionStyleSchema>;
-
 const noteTypeFilterSchema = z.enum(['daily_note', 'initial_eval', 'progress_note', 'discharge']);
 
 /**
@@ -138,8 +132,6 @@ export const notesListParamsSchema = listPageParamsSchema.extend({
   noteType: singleParam(noteTypeFilterSchema).optional().catch(undefined),
   patientId: singleParam(z.guid()).optional().catch(undefined),
 });
-
-export type NotesListParams = z.infer<typeof notesListParamsSchema>;
 
 /**
  * Body of a notes search. Unlike the URL params, a bad filter is rejected:
