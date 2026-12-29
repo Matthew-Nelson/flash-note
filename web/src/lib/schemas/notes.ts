@@ -9,12 +9,15 @@ import { listPageParamsSchema, listSearchSchema, singleParam } from './list-para
  * save, and update clinical notes.
  */
 
+/** Longest shorthand a generation or a save accepts. */
+export const QUICK_NOTES_MAX_LENGTH = 5000;
+
 export const generateNoteSchema = z.object({
   noteType: z.enum(['daily_note', 'initial_eval', 'progress_note', 'discharge']),
   modality: z.enum(['in_person', 'telehealth']).optional(),
   duration: z.coerce.number().int().min(1).max(480).optional(),
   patientContext: z.string().overwrite(toStorableText).trim().max(500).optional(),
-  quickNotes: z.string().overwrite(toStorableText).trim().min(10, 'Please provide more detail').max(5000),
+  quickNotes: z.string().overwrite(toStorableText).trim().min(10, 'Please provide more detail').max(QUICK_NOTES_MAX_LENGTH),
   // Optional: generation falls back to the default SOAP template, and a note
   // does not need a patient.
   templateId: z.guid().optional(),
@@ -77,7 +80,7 @@ export const saveNoteSchema = z.object({
   draft: generatedDraftSchema,
   /** Goes up each time the browser saves, so a late save can't undo a newer one. */
   attempt: z.coerce.number().int().min(1).max(1000),
-  quickNotes: z.string().overwrite(toStorableText).trim().min(10).max(5000),
+  quickNotes: z.string().overwrite(toStorableText).trim().min(10).max(QUICK_NOTES_MAX_LENGTH),
   modality: z.enum(['in_person', 'telehealth']).nullable().optional(),
   durationMinutes: z.coerce.number().int().min(1).max(480).nullable().optional(),
   generationTimeMs: z.coerce.number().int().min(0).nullable().optional(),

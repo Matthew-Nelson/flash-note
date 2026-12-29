@@ -209,7 +209,7 @@ Read each applicable section before changing a UI mutation, Server Action, Route
 
 ### Server Actions
 
-All mutations from the UI use Server Actions.
+All mutations from the UI use Server Actions, except audio uploads and signing out, which use Route Handlers.
 
 - Note, patient, and style-preference actions must call `guardAction` (`web/src/server/lib/action-guard.ts`) before any data access and return its refusal unchanged. Other signed-in actions use `requireSession` from the same file.
 - Validate input with Zod before any database access that uses it.
@@ -219,7 +219,7 @@ All mutations from the UI use Server Actions.
 
 ### Route Handlers
 
-Use `app/api/.../route.ts` only for what can't be a Server Action, such as webhooks. Server Action CSRF protection does not apply to them:
+Use `app/api/.../route.ts` only for what can't be a Server Action, such as webhooks. Audio uploads are one, because Next.js runs a page's actions one at a time and an upload would hold up the rest. Server Action CSRF protection does not apply to them:
 
 - A handler that changes data must verify a signature or secret, or implement CSRF protection.
 - A new one that must stay open and accepts input must be rate limited, validate that input with Zod, and return no user data. `/api/telemetry` is the example to follow.

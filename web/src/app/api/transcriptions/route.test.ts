@@ -1,0 +1,160 @@
+import { NextRequest } from 'next/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { MAX_AUDIO_BYTES, RECORDING_USER_HEADER } from '@/lib/audio/transcription-api';
+import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
+import { SessionUnavailableError } from '@/server/lib/session-unavailable-error';
+import { createMockSession } from '@/test/factories/session-factory';
+import { fakeRedis, resetFakeRedis } from '@/test/fake-redis';
+
+// The access checks and the rate limiter run for real; what they read from is replaced.
+const mockGetSession = vi.hoisted(() => vi.fn());
+const mockAuditLog = vi.hoisted(() => vi.fn());
+const mockQuery = vi.hoisted(() => vi.fn());
+const mockConfig = vi.hoisted(() => ({ PILOT_MODE: false, USE_MOCK_AI: true }));
+const mockLogger = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
+vi.mock('@/server/lib/get-session', () => ({ getSession: mockGetSession }));
+vi.mock('@/server/db/config', () => ({ config: mockConfig }));
+vi.mock('@/server/db', () => ({ db: { query: mockQuery }, getPoolClient: vi.fn() }));
+vi.mock('@/server/lib/redis', () => ({ redis: fakeRedis }));
+vi.mock('@/server/lib/request-context', () => ({
+  getRequestContext: () => Promise.resolve({ ipAddress: '203.0.113.7', userAgent: 'TestAgent/1.0' }),
+}));
+vi.mock('@/server/services/audit', () => ({ auditService: { log: mockAuditLog } }));
+vi.mock('@/server/lib/logger', () => ({ logger: mockLogger }));
+
+const { POST } = await import('./route');
+
+const USER = '11111111-1111-4111-8111-111111111111';
+const OTHER_USER = '22222222-2222-4222-8222-222222222222';
+const WEBM = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4]);
+const MP4 = new Uint8Array([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70]);
+
+function send(body: BodyInit = WEBM, headers: Record<string, string> = {}) {
+  return POST(new NextRequest('https://flashnote.co/api/transcriptions', {
+    method: 'POST',
+    headers: { 'content-type': 'audio/webm;codecs=opus', [RECORDING_USER_HEADER]: USER, ...headers },
+    body,
+  }));
+}
+
+async function expectRefusal(response: Response, status: number, error: string) {
+  expect(response.status).toBe(status);
+  expect(await response.json()).toEqual({ error });
+}
+
+describe('POST /api/transcriptions', () => {
+  beforeEach(() => {
+    resetFakeRedis();
+    Object.assign(mockConfig, { PILOT_MODE: false, USE_MOCK_AI: true });
+    mockGetSession.mockResolvedValue(createMockSession({ userId: USER }));
+  });
+
+  it('returns the text, and records only the size and duration', async () => {
+    const response = await send();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const { text } = await response.json() as { text: string };
+    expect(text).toContain('Mock transcription');
+
+    expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith({
+      userId: USER, action: 'AUDIO_TRANSCRIBED', status: 'SUCCESS',
+      metadata: { bytes: WEBM.byteLength, durationMs: expect.any(Number) },
+      ipAddress: '203.0.113.7', userAgent: 'TestAgent/1.0',
+    });
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  it('accepts MP4, which older versions of Safari record', async () => {
+    expect((await send(MP4, { 'content-type': 'audio/mp4' })).status).toBe(200);
+  });
+
+  it('refuses a request without the header, as another site would send', async () => {
+    const request = new NextRequest('https://flashnote.co/api/transcriptions', {
+      method: 'POST', headers: { 'content-type': 'audio/webm' }, body: WEBM,
+    });
+    expect((await POST(request)).status).toBe(403);
+    expect(mockGetSession).not.toHaveBeenCalled();
+  });
+
+  it('refuses audio recorded by someone other than the signed-in user', async () => {
+    await expectRefusal(await send(WEBM, { [RECORDING_USER_HEADER]: OTHER_USER }), 409, 'recording_user_changed');
+    expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      userId: USER, action: 'ACCESS_DENIED', metadata: { reason: 'recording_user_changed', resource: 'transcription' },
+    }));
+  });
+
+  it('refuses when there is no session, or it could not be checked', async () => {
+    mockGetSession.mockResolvedValueOnce(null);
+    await expectRefusal(await send(), 401, 'unauthenticated');
+    mockGetSession.mockRejectedValueOnce(new SessionUnavailableError());
+    await expectRefusal(await send(), 503, 'service_unavailable');
+  });
+
+  it('refuses without a subscription', async () => {
+    mockGetSession.mockResolvedValue(createMockSession({ userId: USER, subscriptionStatus: 'canceled' }));
+    await expectRefusal(await send(), 403, 'subscription_required');
+    expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'ACCESS_DENIED' }));
+  });
+
+  it('follows pilot access instead of a subscription in the pilot', async () => {
+    mockConfig.PILOT_MODE = true;
+    mockGetSession.mockResolvedValue(createMockSession({ userId: USER, subscriptionStatus: 'canceled' }));
+    mockQuery.mockResolvedValueOnce({ rows: [{ paused: false, has_access: true }] });
+    expect((await send()).status).toBe(200);
+    mockQuery.mockResolvedValueOnce({ rows: [{ paused: true, has_access: true }] });
+    await expectRefusal(await send(), 403, 'pilot_generation_paused');
+    mockQuery.mockResolvedValueOnce({ rows: [{ paused: false, has_access: false }] });
+    await expectRefusal(await send(), 403, 'pilot_access_required');
+  });
+
+  it('refuses when access could not be checked, without logging the message', async () => {
+    mockConfig.PILOT_MODE = true;
+    for (const failure of [new Error('secret detail'), new PilotGenerationDenied('pilot_generation_limit')]) {
+      mockQuery.mockRejectedValueOnce(failure);
+      await expectRefusal(await send(), 500, 'internal_error');
+    }
+    expect(mockLogger.error).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify([mockLogger.error.mock.calls, mockAuditLog.mock.calls])).not.toContain('secret detail');
+    expect(mockAuditLog).toHaveBeenLastCalledWith(expect.objectContaining({
+      action: 'AUDIO_TRANSCRIBED', status: 'FAILURE', metadata: { durationMs: expect.any(Number) },
+    }));
+  });
+
+  it('refuses while no transcription provider is connected', async () => {
+    mockConfig.USE_MOCK_AI = false;
+    await expectRefusal(await send(), 403, 'transcription_unavailable');
+  });
+
+  it('refuses other types, and bytes that are not what they claim to be', async () => {
+    await expectRefusal(await send(WEBM, { 'content-type': 'text/plain' }), 400, 'validation_error');
+    await expectRefusal(await send(MP4), 400, 'validation_error');
+    await expectRefusal(await send(new Uint8Array()), 400, 'validation_error');
+  });
+
+  it('stops reading a file that is too large, whatever length it declares', async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 1024 * 1024;
+        controller.enqueue(new Uint8Array(1024 * 1024));
+      },
+    });
+    const request = new NextRequest('https://flashnote.co/api/transcriptions', {
+      method: 'POST',
+      headers: { 'content-type': 'audio/webm', [RECORDING_USER_HEADER]: USER },
+      body: endless,
+      duplex: 'half',
+    });
+    await expectRefusal(await POST(request), 400, 'validation_error');
+    expect(sent).toBeLessThan(MAX_AUDIO_BYTES * 2);
+  });
+
+  it('blocks a user past the limit and leaves others alone', async () => {
+    for (let index = 0; index < 60; index++) expect((await send()).status).toBe(200);
+    await expectRefusal(await send(), 429, 'rate_limit_exceeded');
+
+    mockGetSession.mockResolvedValue(createMockSession({ userId: OTHER_USER }));
+    expect((await send(WEBM, { [RECORDING_USER_HEADER]: OTHER_USER })).status).toBe(200);
+  });
+});

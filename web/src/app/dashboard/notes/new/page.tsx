@@ -6,6 +6,7 @@ import { auditService } from '@/server/services/audit';
 import { auditAccessDenied } from '@/server/lib/audit-access-denied';
 import { limitRecordViews } from '@/server/lib/limit-record-views';
 import { getRequestContext } from '@/server/lib/request-context';
+import { isTranscriptionAvailable } from '@/server/services/transcription';
 import { AuditAction } from '@/server/types';
 import { patientIdSchema } from '@/lib/schemas/patients';
 
@@ -59,6 +60,7 @@ export default async function NewNotePage({ searchParams }: Props) {
             context: selectedPatient.context,
           }}
           initialPatientId={selectedPatient?.id ?? null}
+          dictationUserId={isTranscriptionAvailable() ? session.userId : null}
         />
       </main>
     </>

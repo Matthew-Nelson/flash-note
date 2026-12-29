@@ -83,6 +83,7 @@ Details:
 - `tests/e2e/helpers/db.ts` is for arrangement only (users, email tokens, patients, notes); assertions go through the UI.
 - The `fill` helper in `fixtures/web.ts` waits for React hydration before filling, because under `next dev` input events sent before hydration are lost.
 - `extension.spec.ts` loads the real extension around the real app. Playwright can't drive Chrome's side panel, so it opens the panel page in a tab.
+- `dictation.spec.ts` records from Chromium's built-in fake microphone. The transcription is a mock, so it shows that audio arrives, not that words are right. Real microphones, iPhones and iPads are checked by hand.
 
 ### Runner settings
 

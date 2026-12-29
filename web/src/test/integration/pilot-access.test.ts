@@ -227,7 +227,13 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
 
     const login = await auth.login('recruiter@example.test', password, {});
     if (!login.success) throw new Error('Expected verified recruiter to sign in');
+    // Transcription needs access and an open pilot, but no attempt: the recruiter has none left
+    await generation.assertPilotOpen(recruiter);
+    await expect(generation.assertPilotOpen(operatorId)).rejects.toMatchObject({ code: 'pilot_access_required' });
+    await database.pool.query("UPDATE pilot_access SET expires_at = NOW() - INTERVAL '1 second' WHERE user_id = $1", [firstPt]);
+    await expect(generation.assertPilotOpen(firstPt)).rejects.toMatchObject({ code: 'pilot_access_required' });
     await generation.updatePilotGeneration(operatorId, 'pause');
+    await expect(generation.assertPilotOpen(recruiter)).rejects.toMatchObject({ code: 'pilot_generation_paused' });
     await expect(generation.reservePilotAttempt(recruiter)).rejects.toMatchObject({ code: 'pilot_generation_paused' });
     expect(await sessions.findSessionByTokenHash(hash(login.token))).toMatchObject({ user_id: recruiter });
     await generation.updatePilotGeneration(operatorId, 'reset');

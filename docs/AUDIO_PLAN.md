@@ -1,6 +1,6 @@
 # Audio capture work plan
 
-**Status:** approved 2026-12-29, phase 0 under way. The [extension design](#chrome-extension) was redrawn after the side panel shipped and awaits approval. One decision is [still open](#open-decision). Delete this file when the work ships.
+**Status:** approved 2026-12-29, phases 0 and 1 under way. One decision is [still open](#open-decision). Delete this file when the work ships.
 
 Clinicians speak, and FlashNote turns it into shorthand they review before a note is generated. There are two modes, dictation and full visit, and two places to use them, the web app and the [Chrome extension](./ARCHITECTURE.md#browser-extension), whose side panel shows the app beside the EMR. The extension is the main destination.
 
@@ -49,7 +49,7 @@ These are different problems. A lost connection delays the text. An interrupted 
 - **Every request** checks access, rate limit, content type, and size, and capture routes check ownership in the DAL. The rate limit must absorb a backlog after an hour offline.
 - **Transcription doesn't use up note attempts,** but it stops when an operator pauses the pilot.
 - **Logs and audit rows hold IDs and counts,** never audio or text. Reading a stored transcript is audited, like viewing a note.
-- **Every request needs a custom header,** as in `/api/sign-out`, and FlashNote's own `Origin`. It also names the user the recording belongs to, and the server refuses it if someone else is now signed in.
+- **Every request needs a custom header,** as in `/api/sign-out`. It names the user the recording belongs to, and the server refuses it if someone else is now signed in.
 
 ### Capture rules (phase 3)
 
@@ -117,13 +117,16 @@ The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/
 
 ### 1. Dictation in the web app
 
-- [ ] `CLAUDE.md` records the exception for audio routes
-- [ ] Recorder in `web/`, tested with failed and out-of-order uploads
-- [ ] Transcription route and service, plus a mock for `USE_MOCK_AI`
-- [ ] Listening UI in the note form, inserting text at the cursor without exceeding the limit
+- [x] `CLAUDE.md` records the exception for audio routes
+- [x] Recorder in `web/`, tested with failed uploads and lost connections
+- [x] Transcription route, plus a mock for `USE_MOCK_AI`
+- [ ] Transcription with the real model
+- [x] Plain controls in the note form. Text goes in at the cursor and is never cut short; past the limit, the form says how much to remove
+- [ ] The chosen listening UI
+- [ ] A warning before sign-out while audio is still waiting
 - [ ] Lost connections and interrupted microphones handled as described above, on computers, phones, and tablets
 - [ ] Numbers, sides, and negations highlighted for checking
-- [ ] `Permissions-Policy` allows the microphone for our own pages (`web/next.config.ts`)
+- [x] `Permissions-Policy` allows the microphone for our own pages (`web/next.config.ts`)
 
 **Done when** dictated visits meet the accuracy target, and tests show that nothing is stored before the note is saved.
 
@@ -131,6 +134,7 @@ The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/
 
 - [ ] Recorder page, offscreen document, permission page, and recording badge
 - [ ] `microphone` in the `allow` list of the frame that records
+- [ ] One recording at a time in each browser
 - [ ] Tests show that a recording survives closing the panel, and that its text reaches the reopened one
 - [ ] Tests show that a second user on the same browser can't collect the first user's text or upload their audio
 - [ ] `ARCHITECTURE.md` describes the recorder page
@@ -170,7 +174,7 @@ These add to the [launch checklist](./LAUNCH_CHECKLIST.md).
 
 - **No audio playback during review.** Audio is released as soon as its text comes back. The cost is that the clinician checks a doubtful number from memory, helped by the recap.
 - **Route Handlers for audio, inside this app.** This is an exception to the [Server Actions rule](../CLAUDE.md#server-actions), because Next.js [runs actions one at a time](https://nextjs.org/docs/app/guides/server-actions#sequential-dispatch-on-the-client) and an upload would hold up "Generate". `CLAUDE.md` changes in the phase that ships this.
-- **Extension audio uses the web login, not a token of its own** (awaiting approval). Access ends with the web session. The cost is that the recorder page holds the full login rather than an audio-only pass, as the side panel already does.
+- **Extension audio uses the web login, not a token of its own.** Access ends with the web session. The cost is that the recorder page holds the full login rather than an audio-only pass, as the side panel already does.
 
 ## Not included
 

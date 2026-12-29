@@ -9,7 +9,7 @@ import type { SessionData } from '@/server/types';
 
 interface ActionGuardOptions {
   /** Recorded in the audit entry when access is denied */
-  resource: 'note' | 'note_generation' | 'patient' | 'style_preferences';
+  resource: 'note' | 'note_generation' | 'transcription' | 'patient' | 'style_preferences';
   /**
    * Actions with the same bucket share one per-user limit. Required, so that
    * going without a limit here is a visible choice: pass null only when the

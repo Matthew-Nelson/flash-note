@@ -2,6 +2,7 @@
 
 import { useDraftGuard } from '@/hooks/use-draft-guard';
 import { useState, useEffect, useReducer, useRef, useSyncExternalStore, useTransition } from 'react';
+import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { generateNoteAction, saveNoteAction } from '@/actions/notes';
 import type { GenerateNoteResponse } from '@/actions/notes';
@@ -12,11 +13,13 @@ import { trackSave } from '@/lib/pending-saves';
 import { reportActionFailure } from '@/lib/telemetry';
 import type { ActionResult, NoteActionError, PilotGenerationError } from '@/lib/types/actions';
 import type { NoteSection, NoteType, NotePatient } from '@/lib/types';
-import { generateNoteSchema } from '@/lib/schemas/notes';
+import { generateNoteSchema, QUICK_NOTES_MAX_LENGTH } from '@/lib/schemas/notes';
 import { toStorableText } from '@/lib/utils/storable-text';
+import { Dictation } from '@/lib/audio/dictation';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import { loadNotePatient } from '@/actions/patients';
 import { NOTE_TYPE_LABELS } from '@/lib/utils/note-type-labels';
+import { DictationControl } from './DictationControl';
 import { NotePatientPicker, type PatientPickerMode } from './NotePatientPicker';
 import { SessionNotesFields } from './SessionNotesFields';
 import { VisitDetailsFields } from './VisitDetailsFields';
@@ -64,6 +67,8 @@ export interface NoteGenerationFormProps {
   selectedPatient?: NotePatient | null;
   /** Preselected patientId — submitted as part of the generation FormData. */
   initialPatientId?: string | null;
+  /** The signed-in user, whose recording it will be. Null where dictation isn't available. */
+  dictationUserId?: string | null;
 }
 
 // Before hydration a native date edit can be overwritten by the client default.
@@ -87,6 +92,7 @@ export function NoteGenerationForm(props: NoteGenerationFormProps) {
 function NoteDraftForm({
   selectedPatient: initialPatient,
   initialPatientId = null,
+  dictationUserId = null,
   onStored,
   onPhiCleared,
 }: NoteGenerationFormProps & { onStored: () => void; onPhiCleared: () => void }) {
@@ -104,6 +110,8 @@ function NoteDraftForm({
   const [duration, setDuration] = useState<string>('');
   const [quickNotes, setQuickNotes] = useState('');
   const shorthand = toStorableText(quickNotes).trim();
+  // Dictated text is never cut short, so it can go past the limit that typing stops at
+  const charactersOver = shorthand.length - QUICK_NOTES_MAX_LENGTH;
   const [patientContext, setPatientContext] = useState('');
   // The inputs stay outside the stage: they outlive a discard, and saving reads
   // them.
@@ -111,6 +119,10 @@ function NoteDraftForm({
   const draft = stage.name === 'reviewing' || stage.name === 'saving' ? stage.note : null;
   const errorCode = stage.name === 'editing' ? stage.error : null;
   const fieldErrors = stage.name === 'editing' ? stage.fieldErrors : null;
+  const shortNotesError = fieldErrors?.quickNotes ? 'Quick notes must be at least 10 characters.' : null;
+  const quickNotesError = charactersOver > 0
+    ? `Session notes are over the ${QUICK_NOTES_MAX_LENGTH.toLocaleString('en-US')}-character limit. Shorten them by ${charactersOver.toLocaleString('en-US')} to generate.`
+    : shortNotesError;
   // Save errors use the shared note copy: the local table above is worded for
   // generation ("sign in to generate notes").
   const saveErrorCode = stage.name === 'reviewing' ? stage.saveError : null;
@@ -126,8 +138,26 @@ function NoteDraftForm({
     if (saveErrorCode || errorCode) errorRef.current?.focus();
   }, [saveErrorCode, errorCode]);
 
+  const quickNotesRef = useRef<HTMLTextAreaElement>(null);
+
+  /** At the cursor, which the field remembers when focus moves away. */
+  function insertDictation(text: string) {
+    const field = quickNotesRef.current;
+    if (!field) return;
+    const before = field.value.slice(0, field.selectionEnd);
+    const after = field.value.slice(field.selectionEnd);
+    const spoken = (/\S$/.test(before) ? ' ' : '') + toStorableText(text) + (/^\S/.test(after) ? ' ' : '');
+    // Rendered now, because setting the value moves the cursor to the end
+    flushSync(() => setQuickNotes(before + spoken + after));
+    field.setSelectionRange(before.length + spoken.length, before.length + spoken.length);
+    dispatch({ type: 'fieldEdited', field: 'quickNotes' });
+  }
+
+  const [dictation] = useState(() => new Dictation(dictationUserId ?? ''));
+  const dictating = useSyncExternalStore(dictation.subscribe, () => dictation.getState().phase !== 'idle', () => false);
+
   const isStored = stage.name === 'saving' && stage.stored;
-  const hasDraft = !isStored && !!(quickNotes.trim() || patientContext.trim() || draft || picker === 'create');
+  const hasDraft = !isStored && !!(dictating || quickNotes.trim() || patientContext.trim() || draft || picker === 'create');
 
   useDraftGuard(hasDraft);
 
@@ -153,7 +183,6 @@ function NoteDraftForm({
 
   // Discard unmounts the focused Discard button; put focus back on the input
   // the clinician returns to edit. Only after a discard, not on first render.
-  const quickNotesRef = useRef<HTMLTextAreaElement>(null);
   const focusNotesAfterDiscard = useRef(false);
   useEffect(() => {
     if (!draft && !isPending && focusNotesAfterDiscard.current) {
@@ -166,6 +195,7 @@ function NoteDraftForm({
   // away from /dashboard/notes/new via usePhiCleanup.
   function clearPhi() {
     generationRef.current += 1;
+    dictation.discard();
     onPhiCleared();
     returnPatientFocus.current = false;
     setPicker(null);
@@ -211,7 +241,7 @@ function NoteDraftForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!validVisitDate || picker || (selectedPatient?.context && patientContext.trim())) return;
+    if (dictating || !validVisitDate || picker || (selectedPatient?.context && patientContext.trim())) return;
     const formData = new FormData();
     formData.set('noteType', noteType);
     formData.set('modality', modality);
@@ -386,7 +416,8 @@ function NoteDraftForm({
                   <button
                     type="button"
                     className="btn-secondary ml-auto px-3 [--fn-control-h:var(--fn-control-h-sm)]"
-                    disabled={isPending || !!picker}
+                    // The picker makes the form inert, and with it the button that stops recording
+                    disabled={isPending || !!picker || dictating}
                     ref={patientTriggerRef}
                     onClick={() => {
                       if (selectedPatient) {
@@ -446,7 +477,10 @@ function NoteDraftForm({
                   setQuickNotes(value);
                   dispatch({ type: 'fieldEdited', field: 'quickNotes' });
                 }}
-                quickNotesInvalid={!!fieldErrors?.quickNotes}
+                quickNotesError={quickNotesError}
+                dictationControl={dictationUserId && (
+                  <DictationControl dictation={dictation} onText={insertDictation} disabled={isPending} />
+                )}
                 patientContext={patientContext}
                 onPatientContextChange={setPatientContext}
                 hasSavedContext={!!selectedPatient?.context}
@@ -457,7 +491,7 @@ function NoteDraftForm({
               <div className="flex justify-end px-3 py-2 border-t border-fn-border">
                 <Button
                   type="submit"
-                  disabled={!validVisitDate || isPending || !!picker || !!(selectedPatient?.context && patientContext.trim())}
+                  disabled={!validVisitDate || isPending || dictating || !!picker || !!(selectedPatient?.context && patientContext.trim())}
                   className="w-full md:w-auto"
                 >
                   Generate Professional Note

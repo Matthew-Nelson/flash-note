@@ -1,10 +1,13 @@
+import { QUICK_NOTES_MAX_LENGTH } from '@/lib/schemas/notes';
 import { PilotReminder, usePilotMode } from '../PilotReminder';
 
 interface SessionNotesFieldsProps {
   quickNotesRef: React.Ref<HTMLTextAreaElement>;
   quickNotes: string;
   onQuickNotesChange: (value: string) => void;
-  quickNotesInvalid: boolean;
+  quickNotesError: string | null;
+  /** Shown above the field, where dictation is available. */
+  dictationControl: React.ReactNode;
   patientContext: string;
   onPatientContextChange: (value: string) => void;
   hasSavedContext: boolean;
@@ -13,7 +16,7 @@ interface SessionNotesFieldsProps {
 }
 
 export function SessionNotesFields({
-  quickNotesRef, quickNotes, onQuickNotesChange, quickNotesInvalid,
+  quickNotesRef, quickNotes, onQuickNotesChange, quickNotesError, dictationControl,
   patientContext, onPatientContextChange, hasSavedContext, creatingPatient, isPending,
 }: SessionNotesFieldsProps) {
   const pilotMode = usePilotMode();
@@ -34,6 +37,7 @@ export function SessionNotesFields({
             {wordCount} {wordCount === 1 ? 'word' : 'words'}
           </span>
         </div>
+        {dictationControl}
         {/* The new patient form above shows its own */}
         {!creatingPatient && <PilotReminder id="session-notes-reminder" className="mb-1" />}
         <textarea
@@ -48,23 +52,23 @@ export function SessionNotesFields({
             event.preventDefault();
             if (!event.repeat && !isPending) event.currentTarget.form?.requestSubmit();
           }}
-          aria-invalid={quickNotesInvalid}
+          aria-invalid={!!quickNotesError}
           required
           aria-required="true"
           aria-describedby={[
             pilotMode && 'session-notes-reminder',
-            quickNotesInvalid && 'quickNotes-error',
+            quickNotesError && 'quickNotes-error',
           ].filter(Boolean).join(' ') || undefined}
-          maxLength={5000}
+          maxLength={QUICK_NOTES_MAX_LENGTH}
           rows={9}
           placeholder="Pt reports decreased L knee pain 5/10, AROM flexion 95deg, performed manual therapy and therapeutic exercise..."
-          className={`input-field w-full block px-3 py-2 text-base leading-relaxed resize-y min-h-[220px] xl:min-h-[max(14rem,calc(100dvh-22rem))] ${quickNotesInvalid ? 'input-field-error' : ''}`}
+          className={`input-field w-full block px-3 py-2 text-base leading-relaxed resize-y min-h-[220px] xl:min-h-[max(14rem,calc(100dvh-22rem))] ${quickNotesError ? 'input-field-error' : ''}`}
           disabled={isPending}
         />
         <div aria-live="assertive">
-          {quickNotesInvalid && (
+          {quickNotesError && (
             <p id="quickNotes-error" className="text-fn-error text-fn-sm">
-              Quick notes must be at least 10 characters.
+              {quickNotesError}
             </p>
           )}
         </div>

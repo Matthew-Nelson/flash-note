@@ -70,6 +70,25 @@ export async function reservePilotAttempt(userId: string, latestStartMs = Infini
   }
 }
 
+/**
+ * Refuse a user without pilot access, or everyone while an operator has paused the
+ * pilot. For AI use that does not count as a note attempt.
+ */
+export async function assertPilotOpen(userId: string): Promise<void> {
+  const { rows: [pilot] } = await db.query<{ paused: boolean; has_access: boolean }>(
+    `SELECT c.paused, EXISTS (
+       SELECT 1 FROM pilot_access a JOIN users u ON u.id = a.user_id
+       WHERE a.user_id = $1 AND a.disabled_at IS NULL AND a.expires_at > clock_timestamp()
+         AND u.email_verified AND NOT u.is_deleted
+     ) AS has_access
+     FROM pilot_generation_control c WHERE c.singleton`,
+    [userId],
+  );
+  if (!pilot) throw new PilotGenerationControlMissing();
+  if (pilot.paused) throw new PilotGenerationDenied('pilot_generation_paused');
+  if (!pilot.has_access) throw new PilotGenerationDenied('pilot_access_required');
+}
+
 export async function getPilotGenerationStatus() {
   const { rows: [status] } = await db.query<{ cycle: number; paused: boolean; attempts: number }>(
     `SELECT c.cycle, c.paused, COUNT(a.id)::int AS attempts

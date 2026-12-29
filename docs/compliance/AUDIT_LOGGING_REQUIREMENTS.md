@@ -60,7 +60,7 @@ All audit actions are defined in the `AuditAction` enum in `web/src/server/types
 | Email verification | `EMAIL_VERIFICATION_SENT`, `EMAIL_VERIFICATION_SUCCESS`, `EMAIL_VERIFICATION_FAILED`, `EMAIL_VERIFICATION_RESENT` |
 | Password reset | `PASSWORD_RESET_REQUESTED`, `PASSWORD_RESET_SUCCESS`, `PASSWORD_RESET_FAILED`, `PASSWORD_RESET_TOKEN_INVALID` |
 | Session management | `SESSION_DEVICE_CHANGE`, `SESSION_LIMIT_EXCEEDED` |
-| Note generation | `NOTE_GENERATED` |
+| Note generation | `NOTE_GENERATED`, `AUDIO_TRANSCRIBED` |
 | Patients (PHI) | `PATIENT_CREATED`, `PATIENT_UPDATED`, `PATIENT_ARCHIVED`, `PATIENT_VIEWED` |
 | Clinical notes (PHI) | `NOTE_SAVED`, `NOTE_UPDATED`, `NOTE_ARCHIVED`, `NOTE_VIEWED`, `NOTE_HISTORY_VIEWED` |
 | Subscription / billing | `SUBSCRIPTION_CREATED`, `SUBSCRIPTION_CANCELLED`, `SUBSCRIPTION_RENEWED`, `PAYMENT_FAILED` |
@@ -133,6 +133,7 @@ If the audit row for a password reset or an email verification cannot be written
 | `INVITE_CODE_VALIDATION_FAILED` | `actions/auth.ts`: `registerAction` (and `validateInviteCodeAction`, which nothing calls); `server/services/auth.ts`: `register` |
 | `ACCESS_DENIED` | `server/lib/audit-access-denied.ts`: `auditAccessDenied`; `actions/patients.ts`: `loadNotePatient` |
 | `NOTE_GENERATED` | `server/services/note-generation/generate-draft.ts`: `generateDraft`, on success and on failure |
+| `AUDIO_TRANSCRIBED` | `app/api/transcriptions/route.ts`, one row for each file, on success and on failure |
 | `PATIENT_VIEWED` | `app/dashboard/patients/[id]/page.tsx`; `app/dashboard/notes/new/page.tsx`; `actions/patients.ts`: `searchNotePatients`, `loadNotePatient`; `actions/notes.ts`: `loadRecentWork` |
 | `NOTE_VIEWED` | `app/dashboard/notes/[id]/page.tsx`; `actions/notes.ts`: `loadRecentWork` |
 | `NOTE_HISTORY_VIEWED` | `app/dashboard/notes/[id]/page.tsx` |
