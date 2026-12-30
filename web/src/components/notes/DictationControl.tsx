@@ -93,9 +93,9 @@ function useScreenAwake(active: boolean) {
   }, [active]);
 }
 
-/** The clear border makes a small circle that is still a full-size touch target. */
-const ROUND_BUTTON =
-  'grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border-4 border-transparent bg-clip-padding transition focus-visible:-outline-offset-4';
+/** The clear border leaves a circle inside the bar's edge, but all of it can be pressed. */
+const BAR_BUTTON =
+  'grid h-full w-fn-control shrink-0 cursor-pointer place-items-center rounded-full border-[3px] border-transparent bg-clip-padding transition focus-visible:outline-offset-[-3px]';
 
 /** Hidden parts stay in the page, so that they can fade, but can't be focused or read out. */
 function fade(shown: boolean, late = false): string {
@@ -107,7 +107,7 @@ function fade(shown: boolean, late = false): string {
 function Icon({ path }: { path: string }) {
   return (
     <svg
-      aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none"
+      aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none"
       stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
     >
       <path d={path} />
@@ -133,20 +133,20 @@ export function DictationControl({ dictation, onText, disabled }: {
   useEffect(() => dictation.discard, [dictation]);
 
   return (
-    <div className="p-2">
+    <div className="p-1.5">
       {phase !== 'held' && (
         <div className={`dictation-dock ${open ? 'dictation-dock-open' : ''}`}>
-          <div className="relative ml-auto h-11 max-w-[280px]">
+          <div className="relative max-w-[var(--dictation-width)] ml-auto h-fn-control">
             {/* Unfolds from the button. Clipping it, unlike changing its width, never moves what is inside. */}
             <div
-              className={`dictation-bar absolute inset-0 flex items-center gap-1 bg-fn-bg-inverse pr-12 text-xs text-[#d2edaa] ${
+              className={`dictation-bar absolute inset-0 flex items-center gap-2 bg-fn-sidebar-bg pr-[calc(var(--fn-control-h)+0.5rem)] text-fn-xs text-[#d2edaa] ${
                 open ? 'dictation-bar-open' : ''
               }`}
             >
               <button
                 type="button"
                 aria-label="Cancel dictation"
-                className={`${ROUND_BUTTON} bg-white/10 text-white hover:bg-white/20 focus-visible:outline-[#d2edaa] ${fade(cancellable)}`}
+                className={`${BAR_BUTTON} bg-white/10 text-white hover:bg-white/20 focus-visible:outline-[#d2edaa] ${fade(cancellable)}`}
                 onClick={() => {
                   dictation.discard();
                   mainButtonRef.current?.focus();
@@ -154,15 +154,15 @@ export function DictationControl({ dictation, onText, disabled }: {
               >
                 <Icon path="M6 6l12 12M18 6L6 18" />
               </button>
-              <span className={`w-12 shrink-0 tabular-nums ${fade(recording)}`}>{formatTime(state.seconds)}</span>
+              <span className={`w-10 shrink-0 tabular-nums ${fade(recording)}`}>{formatTime(state.seconds)}</span>
               <div className={`h-full min-w-0 flex-1 ${fade(recording || phase === 'finishing')}`}>
                 <FrameMatrix dictation={dictation} />
               </div>
               {/* Late, so that a wait too short to read doesn't flash by */}
-              <span aria-hidden="true" className={`absolute left-12 right-12 truncate ${fade(phase === 'starting', true)}`}>
+              <span aria-hidden="true" className={`absolute inset-x-[calc(var(--fn-control-h)+0.5rem)] truncate ${fade(phase === 'starting', true)}`}>
                 Waiting for mic…
               </span>
-              <span aria-hidden="true" className={`absolute left-4 ${fade(phase === 'finishing', true)}`}>
+              <span aria-hidden="true" className={`absolute left-2 ${fade(phase === 'finishing', true)}`}>
                 {offline ? 'Waiting…' : 'Transcribing…'}
               </span>
             </div>
@@ -174,10 +174,10 @@ export function DictationControl({ dictation, onText, disabled }: {
               disabled={disabled}
               // Not `disabled` while busy: that would drop keyboard focus from the button
               aria-disabled={busy}
-              className={`${ROUND_BUTTON} absolute right-0 top-0 duration-300 disabled:cursor-not-allowed disabled:opacity-60 ${
+              className={`${BAR_BUTTON} absolute right-0 top-0 duration-300 disabled:cursor-not-allowed disabled:opacity-60 ${
                 open
                   ? 'bg-[#d2edaa] text-fn-text-primary focus-visible:outline-white'
-                  : 'bg-fn-bg-inverse text-[#d2edaa] hover:bg-fn-primary'
+                  : 'bg-fn-sidebar-bg text-[#d2edaa] hover:bg-fn-primary focus-visible:outline-[#d2edaa]'
               } ${busy ? 'cursor-default' : ''}`}
               onClick={() => {
                 if (recording) void dictation.stop();
@@ -198,20 +198,20 @@ export function DictationControl({ dictation, onText, disabled }: {
       {/* The bar shows the ordinary states. Trouble needs words. */}
       <p
         aria-live="polite"
-        className={open && (state.muted || offline) ? 'mt-2 px-2 text-fn-sm text-fn-text-secondary' : 'sr-only'}
+        className={open && (state.muted || offline) ? 'mt-1.5 px-1.5 text-fn-sm text-fn-text-secondary' : 'sr-only'}
       >
         {statusText(state)}
       </p>
 
       <div aria-live="assertive">
         {error && (
-          <Alert variant="error" className="mt-3">
+          <Alert variant="error" className="mt-1.5">
             {Object.hasOwn(ERROR_MESSAGES, error) ? ERROR_MESSAGES[error] : FALLBACK_MESSAGE}
           </Alert>
         )}
       </div>
       {(phase === 'held' || (phase === 'finishing' && offline)) && (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
           {phase === 'held' && <Button type="button" size="sm" onClick={() => dictation.retry()}>Try again</Button>}
           <Button type="button" variant="secondary" size="sm" onClick={() => dictation.keepFinishedText()}>
             Discard untranscribed audio
@@ -221,7 +221,7 @@ export function DictationControl({ dictation, onText, disabled }: {
 
       <div aria-live="polite">
         {notices.length > 0 && (
-          <Alert variant="warning" className="mt-3">
+          <Alert variant="warning" className="mt-1.5">
             {notices.map((notice) => <p key={notice}>{NOTICE_MESSAGES[notice]}</p>)}
           </Alert>
         )}
