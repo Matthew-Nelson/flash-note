@@ -29,6 +29,7 @@ export {
   OverloadedError,
   AuthenticationError,
   InvalidRequestError,
+  UnreadableAudioError,
   ContentBlockedError,
   OutputTruncatedError,
   TimeoutError,

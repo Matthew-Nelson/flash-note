@@ -20,6 +20,7 @@ import {
   OutOfTimeError,
   NetworkError,
   ProviderError,
+  UnreadableAudioError,
 } from './errors';
 import { getPTNoteJsonSchema } from './schemas';
 import { GeminiResponseSchema, parseGeminiResponse, parseTranscript, type GeminiResponse } from './gemini-response';
@@ -308,6 +309,9 @@ export class GeminiProvider extends BaseLLMProvider {
 
     switch (status) {
       case 400:
+        // Only Google's wording tells a bad file from a request it rejects. If that changes,
+        // a bad file counts as a rejected request, and its audio is kept.
+        if (data.error?.message?.includes('malformed or corrupted')) return new UnreadableAudioError(this.name);
         return new InvalidRequestError(this.name, data.error?.status);
       case 401:
       case 403:

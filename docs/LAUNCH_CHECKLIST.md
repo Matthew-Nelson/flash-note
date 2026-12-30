@@ -258,7 +258,7 @@ NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server sc
 NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts dictation-off "$PILOT_OPERATOR_ID"
 ```
 
-`dictation-off` hides the microphone on the next page load and refuses uploads at once. A page that is already recording keeps its audio and says dictation isn't available. Typing and note generation carry on. `pause` stops both.
+`dictation-off` hides the microphone on the next page load and refuses uploads at once. A file already on its way to Google may still finish. A page that is already recording keeps its audio and says dictation isn't available. Typing and note generation carry on. `pause` stops both.
 
 Turn it on in this order, and turn it off if a step fails:
 

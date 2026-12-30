@@ -23,7 +23,10 @@ const GeminiErrorSchema = z.object({
 
 const GeminiCandidateSchema = z.object({
   content: z.object({
-    parts: z.array(z.object({ text: z.string().optional() })).optional(),
+    parts: z.array(z.object({
+      text: z.string().optional(),
+      audioTranscription: z.object({ text: z.string().optional() }).optional(),
+    })).optional(),
   }).optional(),
   finishReason: z.string().optional(),
 });
@@ -81,12 +84,18 @@ function readUsage({ usageMetadata }: GeminiResponse): LLMUsage {
   return { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens };
 }
 
-/** Audio without speech finishes normally, with no content, so empty text is an answer. */
+/**
+ * Audio without speech finishes normally, with no content, so empty text is an answer.
+ * Google sends the words in both fields. Reading either keeps speech from passing for silence.
+ */
 export function parseTranscript(rawJson: unknown): { text: string; usage: LLMUsage } {
   const data = parseFinished(rawJson);
   const candidate = data.candidates?.[0];
   if (candidate?.finishReason !== 'STOP') throw new ParseError('gemini', 'No finished transcript in Gemini response');
-  const text = (candidate.content?.parts ?? []).map((part) => part.text?.trim()).filter(Boolean).join(' ');
+  const text = (candidate.content?.parts ?? [])
+    .map((part) => (part.text || part.audioTranscription?.text)?.trim())
+    .filter(Boolean)
+    .join(' ');
   return { text, usage: readUsage(data) };
 }
 

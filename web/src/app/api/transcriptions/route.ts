@@ -34,14 +34,16 @@ const STATUS: Record<TranscriptionError, number> = {
 };
 
 /**
- * Failures that trying again would only repeat, at a cost. A bad file is skipped. A problem
- * with our own access holds the audio. Anything else is worth another try.
+ * Failures that trying again would only repeat, at a cost. A file is skipped only when it is
+ * known to be the cause. Otherwise the browser stops and holds the audio, since the next file
+ * would fail too. Anything not listed is worth another try.
  */
 const PERMANENT: Partial<Record<LLMErrorCode, TranscriptionError>> = {
-  invalid_request: 'validation_error',
+  unreadable_audio: 'validation_error',
   content_blocked: 'validation_error',
   output_truncated: 'validation_error',
-  parse_error: 'validation_error',
+  invalid_request: 'transcription_unavailable',
+  parse_error: 'transcription_unavailable',
   auth_error: 'transcription_unavailable',
 };
 
@@ -60,6 +62,16 @@ async function findAccessRefusal(session: SessionData): Promise<TranscriptionErr
     if (error instanceof PilotGenerationDenied && error.code !== 'pilot_generation_limit') return error.code;
     throw error;
   }
+}
+
+/** The refusal if this user has no access, or an operator has paused the pilot or turned dictation off. */
+async function refuseIfClosed(session: SessionData): Promise<Response | null> {
+  const refusal = await findAccessRefusal(session);
+  if (refusal) {
+    await auditAccessDenied(session.userId, { reason: refusal, resource: 'transcription' });
+    return refuse(refusal);
+  }
+  return (await isTranscriptionAvailable()) ? null : refuse('transcription_unavailable');
 }
 
 /**
@@ -86,12 +98,8 @@ export async function POST(request: NextRequest): Promise<Response> {
   const context = await getRequestContext();
   const startedAt = Date.now();
   try {
-    const refusal = await findAccessRefusal(guard.data);
-    if (refusal) {
-      await auditAccessDenied(userId, { reason: refusal, resource: 'transcription' });
-      return refuse(refusal);
-    }
-    if (!(await isTranscriptionAvailable())) return refuse('transcription_unavailable');
+    const closed = await refuseIfClosed(guard.data);
+    if (closed) return closed;
 
     const limited = await refuseOverLimit(transcriptionRateLimit, userId);
     if (limited) return refuse(limited.error);
@@ -100,6 +108,10 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (!type.success) return refuse('validation_error');
     const audio = await readAudio(request.body);
     if (!audio || !matchesAudioType(audio, type.data)) return refuse('validation_error');
+
+    // Again, because a slow connection can take a minute to send the file
+    const closedSince = await refuseIfClosed(guard.data);
+    if (closedSince) return closedSince;
 
     const { text, usage } = await transcribe(audio, type.data);
 

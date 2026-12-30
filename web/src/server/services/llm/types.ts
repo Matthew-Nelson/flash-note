@@ -48,6 +48,7 @@ export type LLMErrorCode =
   | 'overloaded' // 503 - retryable
   | 'auth_error' // 401 - not retryable
   | 'invalid_request' // 400 - not retryable
+  | 'unreadable_audio' // 400 for a file that can't be decoded - not retryable
   | 'content_blocked' // Safety filter - not retryable
   | 'output_truncated' // MAX_TOKENS - not retryable but warning
   | 'timeout' // Client timeout - retryable

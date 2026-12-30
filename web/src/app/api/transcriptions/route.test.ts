@@ -117,7 +117,7 @@ describe('POST /api/transcriptions', () => {
   it('follows pilot access instead of a subscription in the pilot', async () => {
     mockConfig.PILOT_MODE = true;
     mockGetSession.mockResolvedValue(createMockSession({ userId: USER, subscriptionStatus: 'canceled' }));
-    mockQuery.mockResolvedValueOnce({ rows: [{ paused: false, has_access: true }] });
+    mockQuery.mockResolvedValue({ rows: [{ paused: false, has_access: true }] });
     expect((await send()).status).toBe(200);
     mockQuery.mockResolvedValueOnce({ rows: [{ paused: true, has_access: true }] });
     await expectRefusal(await send(), 403, 'pilot_generation_paused');
@@ -159,6 +159,29 @@ describe('POST /api/transcriptions', () => {
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
+    it('sends nothing if dictation is turned off, or the pilot paused, while the file arrives', async () => {
+      const arriving = (change: () => void) => new ReadableStream<Uint8Array>({
+        pull(controller) {
+          change();
+          controller.enqueue(WEBM);
+          controller.close();
+        },
+      }, { highWaterMark: 0 });
+      const upload = (body: ReadableStream) => POST(new NextRequest('https://flashnote.co/api/transcriptions', {
+        method: 'POST', headers: { 'content-type': 'audio/webm', [RECORDING_USER_HEADER]: USER }, body, duplex: 'half',
+      }));
+
+      const off = arriving(() => mockQuery.mockResolvedValue({ rows: [{ dictation_enabled: false }] }));
+      await expectRefusal(await upload(off), 403, 'transcription_unavailable');
+
+      mockConfig.PILOT_MODE = true;
+      const open = { paused: false, has_access: true, dictation_enabled: true };
+      mockQuery.mockResolvedValue({ rows: [open] });
+      const paused = arriving(() => mockQuery.mockResolvedValue({ rows: [{ ...open, paused: true }] }));
+      await expectRefusal(await upload(paused), 403, 'pilot_generation_paused');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
     it('returns what was said, and records only how much it used', async () => {
       answer(200, {
         candidates: [{ content: { parts: [{ text: 'secret words' }] }, finishReason: 'STOP' }],
@@ -172,7 +195,9 @@ describe('POST /api/transcriptions', () => {
 
     it.each([
       ['an overloaded provider, which is worth another try', 503, {}, 500, 'internal_error'],
-      ['a file the provider rejects, which is skipped', 400, { error: { message: 'secret words' } }, 400, 'validation_error'],
+      ['a file the provider cannot decode, which is skipped', 400, { error: { message: 'The provided file is malformed or corrupted and could not be decoded. secret words' } }, 400, 'validation_error'],
+      ['any other rejection, which holds the audio', 400, { error: { message: 'secret words' } }, 403, 'transcription_unavailable'],
+      ['an answer it cannot read, which holds the audio', 200, { candidates: [{ content: { parts: [{ text: 'secret words' }] } }] }, 403, 'transcription_unavailable'],
       ['an answer cut short, which is skipped', 200, { candidates: [{ content: { parts: [{ text: 'secret words' }] }, finishReason: 'MAX_TOKENS' }] }, 400, 'validation_error'],
       ['our own access failing, which holds the audio', 403, {}, 403, 'transcription_unavailable'],
     ])('reports %s, without repeating what was said', async (_, providerStatus, body, status, error) => {

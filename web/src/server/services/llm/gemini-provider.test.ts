@@ -997,6 +997,11 @@ describe('GeminiProvider', () => {
       });
     });
 
+    it('reads text given only as a transcription', async () => {
+      answer({ content: { parts: [{ audioTranscription: { text: 'Knee flexion 95.' } }] }, finishReason: 'STOP' });
+      expect((await provider.transcribe(new Uint8Array(), request)).text).toBe('Knee flexion 95.');
+    });
+
     it('returns empty text for silence, which finishes with no content', async () => {
       answer({ finishReason: 'STOP' });
       expect((await provider.transcribe(new Uint8Array(), request)).text).toBe('');

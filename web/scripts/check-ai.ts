@@ -84,7 +84,7 @@ async function main() {
       const { transcribe } = await import('../src/server/services/transcription');
       const { text, usage } = await transcribe(speak(SPOKEN), 'audio/mp4');
       console.log(`\nDictation: ${text}\n`, usage);
-      const missing = [/\b95\b/, /\b4-/, /no swelling/i].filter((fact) => !fact.test(text));
+      const missing = [/left knee/i, /\b95\b/, /\b4- ?(\/|out of) ?5\b/, /no swelling/i].filter((fact) => !fact.test(text));
       if (missing.length > 0) throw new Error(`Dictation is missing: ${missing.join(', ')}`);
     } else {
       console.log('Dictation was not checked: that needs the speech tools in macOS.');
