@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { Alert, Button, Spinner } from '@/components/ui';
 import { IDLE, type Dictation, type DictationNotice, type DictationState } from '@/lib/audio/dictation';
@@ -93,9 +93,6 @@ function useScreenAwake(active: boolean) {
   }, [active]);
 }
 
-/** The bar stays open this long after the text arrives. */
-const LANDING_MS = 500;
-
 /** The clear border makes a small circle that is still a full-size touch target. */
 const ROUND_BUTTON =
   'grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border-4 border-transparent bg-clip-padding transition focus-visible:-outline-offset-4';
@@ -128,25 +125,12 @@ export function DictationControl({ dictation, onText, disabled }: {
   const { phase, error, offline, notices } = state;
   const recording = phase === 'recording';
   const busy = phase === 'starting' || phase === 'finishing';
-  // The text has arrived, and the frames are flying up to it
-  const [landing, setLanding] = useState(false);
-  const open = recording || busy || landing;
+  const open = recording || busy;
   const cancellable = phase === 'starting' || recording;
   const mainButtonRef = useRef<HTMLButtonElement>(null);
 
   useScreenAwake(recording);
   useEffect(() => dictation.discard, [dictation]);
-  useEffect(() => {
-    if (!landing) return;
-    const timer = setTimeout(() => setLanding(false), LANDING_MS);
-    return () => clearTimeout(timer);
-  }, [landing]);
-
-  function land(text: string) {
-    // First, because the form renders as soon as it has the text
-    setLanding(true);
-    onText(text);
-  }
 
   return (
     <div className="p-2">
@@ -170,7 +154,10 @@ export function DictationControl({ dictation, onText, disabled }: {
               >
                 <Icon path="M6 6l12 12M18 6L6 18" />
               </button>
-              <span className={`tabular-nums ${fade(recording)}`}>{formatTime(state.seconds)}</span>
+              <span className={`w-12 shrink-0 tabular-nums ${fade(recording)}`}>{formatTime(state.seconds)}</span>
+              <div className={`h-full min-w-0 flex-1 ${fade(recording || phase === 'finishing')}`}>
+                <FrameMatrix dictation={dictation} />
+              </div>
               {/* Late, so that a wait too short to read doesn't flash by */}
               <span aria-hidden="true" className={`absolute left-12 right-12 truncate ${fade(phase === 'starting', true)}`}>
                 Waiting for mic…
@@ -178,9 +165,6 @@ export function DictationControl({ dictation, onText, disabled }: {
               <span aria-hidden="true" className={`absolute left-4 ${fade(phase === 'finishing', true)}`}>
                 {offline ? 'Waiting…' : 'Transcribing…'}
               </span>
-            </div>
-            <div className={`pointer-events-none absolute bottom-0 left-[100px] right-12 h-[108px] ${fade(recording || phase === 'finishing' || landing)}`}>
-              <FrameMatrix dictation={dictation} />
             </div>
             {/* One button throughout, so it keeps keyboard focus */}
             <button
@@ -197,13 +181,13 @@ export function DictationControl({ dictation, onText, disabled }: {
               } ${busy ? 'cursor-default' : ''}`}
               onClick={() => {
                 if (recording) void dictation.stop();
-                else if (!busy) void dictation.start(land);
+                else if (!busy) void dictation.start(onText);
               }}
             >
               <span className={`col-start-1 row-start-1 ${fade(!open)}`}>
                 <Icon path="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
               </span>
-              <span className={`col-start-1 row-start-1 ${fade(recording || landing)}`}><Icon path="M5 12.5l4.5 4.5L19 7.5" /></span>
+              <span className={`col-start-1 row-start-1 ${fade(recording)}`}><Icon path="M5 12.5l4.5 4.5L19 7.5" /></span>
               <span className={`col-start-1 row-start-1 ${fade(busy)}`}>
                 <Spinner size="sm" aria-hidden="true" style={{ borderColor: 'currentColor', borderTopColor: 'transparent' }} />
               </span>
@@ -229,10 +213,7 @@ export function DictationControl({ dictation, onText, disabled }: {
       {(phase === 'held' || (phase === 'finishing' && offline)) && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {phase === 'held' && <Button type="button" size="sm" onClick={() => dictation.retry()}>Try again</Button>}
-          <Button type="button" variant="secondary" size="sm" onClick={() => {
-            dictation.keepFinishedText();
-            setLanding(false);
-          }}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => dictation.keepFinishedText()}>
             Discard untranscribed audio
           </Button>
         </div>

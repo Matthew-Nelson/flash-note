@@ -31,7 +31,6 @@ function play(ms: number) {
     tallest: Math.max(...context.roundRect.mock.calls.map((call) => Number(call[3]))),
     lit: context.fill.mock.calls.length,
     turn: Math.max(0, ...turns),
-    highest: Math.min(...context.translate.mock.calls.map(([, y]) => Number(y))),
     /** By column, from the left. Each has three rows. */
     columnTurns: turns.filter((_, index) => index % 3 === 1),
   };
@@ -73,6 +72,15 @@ describe('FrameMatrix', () => {
     const late = play(850).columnTurns;
     expect(late.at(-1)).toBeLessThan(0.01);
     expect(late[0]).toBeGreaterThan(0.1);
+
+    // Again, before the last drawing has stopped
+    play(500);
+    become('idle');
+    play(50);
+    become('starting');
+    play(50);
+    become('recording');
+    expect(play(200).columnTurns.at(-1)).toBeGreaterThan(0.1);
   });
 
   it('shows nothing heard while the device has muted the microphone', () => {
@@ -89,23 +97,6 @@ describe('FrameMatrix', () => {
     expect(waiting.lit).toBeGreaterThan(0);
     // Speech never turns a frame past 0.75
     expect(waiting.turn).toBeGreaterThan(1.5);
-  });
-
-  it('sends the frames up to the notes when the text arrives, but not when canceled', () => {
-    state = { ...state, phase: 'finishing' };
-    render(<FrameMatrix dictation={dictation} />);
-    const waiting = play(1_000).highest;
-    become('idle');
-    expect(play(300).highest).toBeLessThan(waiting - 20);
-
-    // Again before the last drawing has stopped
-    become('starting');
-    play(50);
-    become('recording');
-    const resting = play(100).highest;
-    become('idle');
-    expect(play(300).highest).toBe(resting);
-    expect(resting).toBe(waiting);
   });
 
   it('draws only while there is a dictation, and until the bar has folded away', () => {
