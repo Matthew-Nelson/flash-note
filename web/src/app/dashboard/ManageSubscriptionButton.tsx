@@ -43,7 +43,7 @@ export function ManageSubscriptionButton({
   };
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col sm:items-start">
       <Button variant="secondary" size="sm" onClick={handleClick} loading={loading} disabled={loading}>
         {label}
       </Button>

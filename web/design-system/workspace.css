@@ -113,6 +113,11 @@
     inset: -0.75rem -0.375rem;
   }
 
+  /* The list's edge cuts off the area above the first row, so it goes below instead */
+  .record-table tbody tr:first-child td > a::after {
+    bottom: -1.125rem;
+  }
+
   /* As tall as its line, which the area is measured from */
   .record-table td > a {
     display: inline-block;

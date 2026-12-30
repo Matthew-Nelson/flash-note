@@ -186,8 +186,6 @@ module.exports = {
       padding: {
         'fn-card': 'var(--fn-card-pad)',
       },
-      maxWidth: {
-      },
       animation: {
         'fn-fade-in': 'fn-fade-in 0.3s ease-out',
         'fn-fade-in-up': 'fn-fade-in-up 0.3s ease-out',

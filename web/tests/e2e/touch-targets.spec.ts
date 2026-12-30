@@ -83,18 +83,20 @@ test.describe('Touch targets', () => {
     const patient = await createPatient(user.id, { firstName: 'Test', lastName: 'Rows' });
     for (const subjective of ['First visit.', 'Second visit.']) await createNote(user.id, { subjective, patientId: patient.id });
     await page.goto('/dashboard/notes');
-    for (const name of ['Visit undated', 'Test Rows']) {
-      const link = page.getByRole('table').getByRole('link', { name }).last();
-      await expect(link).toBeVisible();
-      const height = await link.evaluate((element) => {
-        const { left, top, bottom, width } = element.getBoundingClientRect();
-        let hits = 0;
-        for (let y = top - 30; y < bottom + 30; y++) {
-          if (element.contains(document.elementFromPoint(left + width / 2, y))) hits++;
-        }
-        return hits;
-      });
-      expect(height, name).toBeGreaterThanOrEqual(43);
+    for (const row of [0, 1]) {
+      for (const name of ['Visit undated', 'Test Rows']) {
+        const link = page.getByRole('table').getByRole('link', { name }).nth(row);
+        await expect(link).toBeVisible();
+        const height = await link.evaluate((element) => {
+          const { left, top, bottom, width } = element.getBoundingClientRect();
+          let hits = 0;
+          for (let y = top - 30; y < bottom + 30; y++) {
+            if (element.contains(document.elementFromPoint(left + width / 2, y))) hits++;
+          }
+          return hits;
+        });
+        expect(height, `${name}, row ${row + 1}`).toBeGreaterThanOrEqual(43);
+      }
     }
   });
 });
