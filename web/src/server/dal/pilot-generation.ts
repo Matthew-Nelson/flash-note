@@ -89,23 +89,39 @@ export async function assertPilotOpen(userId: string): Promise<void> {
   if (!pilot.has_access) throw new PilotGenerationDenied('pilot_access_required');
 }
 
+/** Whether an operator has turned dictation on. It is off by default. */
+export async function isDictationEnabled(): Promise<boolean> {
+  const { rows: [control] } = await db.query<{ dictation_enabled: boolean }>(
+    'SELECT dictation_enabled FROM pilot_generation_control WHERE singleton',
+  );
+  if (!control) throw new PilotGenerationControlMissing();
+  return control.dictation_enabled;
+}
+
 export async function getPilotGenerationStatus() {
-  const { rows: [status] } = await db.query<{ cycle: number; paused: boolean; attempts: number }>(
-    `SELECT c.cycle, c.paused, COUNT(a.id)::int AS attempts
+  const { rows: [status] } = await db.query<{
+    cycle: number; paused: boolean; dictation_enabled: boolean; attempts: number;
+  }>(
+    `SELECT c.cycle, c.paused, c.dictation_enabled, COUNT(a.id)::int AS attempts
      FROM pilot_generation_control c LEFT JOIN pilot_generation_attempts a ON a.cycle = c.cycle
-     WHERE c.singleton GROUP BY c.cycle, c.paused`,
+     WHERE c.singleton GROUP BY c.cycle, c.paused, c.dictation_enabled`,
   );
   if (!status) throw new PilotGenerationControlMissing();
   return status;
 }
 
-export async function updatePilotGeneration(operatorId: string, action: 'pause' | 'resume' | 'reset'): Promise<void> {
+export async function updatePilotGeneration(
+  operatorId: string,
+  action: 'pause' | 'resume' | 'reset' | 'dictation-on' | 'dictation-off',
+): Promise<void> {
   await withTransaction(async (client) => {
-    const { rows: [control] } = await client.query<{ cycle: number; paused: boolean }>(
+    const { rows: [control] } = await client.query<{ cycle: number; paused: boolean; dictation_enabled: boolean }>(
       `UPDATE pilot_generation_control
        SET cycle = cycle + CASE WHEN $1 = 'reset' THEN 1 ELSE 0 END,
-           paused = CASE WHEN $1 = 'reset' THEN paused ELSE $1 = 'pause' END
-       WHERE singleton RETURNING cycle, paused`,
+           paused = CASE WHEN $1 IN ('pause', 'resume') THEN $1 = 'pause' ELSE paused END,
+           dictation_enabled = CASE WHEN $1 IN ('dictation-on', 'dictation-off') THEN $1 = 'dictation-on'
+                                    ELSE dictation_enabled END
+       WHERE singleton RETURNING cycle, paused, dictation_enabled`,
       [action],
     );
     if (!control) throw new PilotGenerationControlMissing();

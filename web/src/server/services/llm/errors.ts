@@ -135,6 +135,23 @@ export class InvalidRequestError extends LLMError {
 }
 
 /**
+ * A recording that can't be decoded (400) - not retryable, and the file's own fault, not ours.
+ */
+export class UnreadableAudioError extends LLMError {
+  constructor(provider: LLMProviderType, cause?: Error) {
+    super(
+      'unreadable_audio',
+      `${provider} could not decode the audio`,
+      provider,
+      false, // not retryable
+      undefined,
+      cause,
+    );
+    this.name = 'UnreadableAudioError';
+  }
+}
+
+/**
  * Content blocked error - safety filter triggered, not retryable.
  */
 export class ContentBlockedError extends LLMError {

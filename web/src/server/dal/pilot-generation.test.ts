@@ -6,6 +6,7 @@ vi.mock('@/server/services/audit', () => ({ auditService: { logWithClient: vi.fn
 import { auditService } from '@/server/services/audit';
 import {
   getPilotGenerationStatus,
+  isDictationEnabled,
   PilotGenerationDenied,
   PilotReservationExpired,
   reservePilotAttempt,
@@ -124,5 +125,10 @@ describe('pilot generation transactions', () => {
       .mockResolvedValueOnce({ rows: [] });
     await expect(getPilotGenerationStatus()).resolves.toEqual({ cycle: 2, paused: false, attempts: 4 });
     await expect(getPilotGenerationStatus()).rejects.toThrow('control is missing');
+  });
+
+  it('fails rather than offering dictation when control is missing', async () => {
+    mockDbQuery.mockResolvedValueOnce({ rows: [] });
+    await expect(isDictationEnabled()).rejects.toThrow('control is missing');
   });
 });

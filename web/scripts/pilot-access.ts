@@ -8,7 +8,7 @@ const command = z.union([
   z.tuple([z.literal('issue'), operatorId, z.enum(['pt', 'recruiter']), z.email().max(255), z.string().min(1)]),
   z.tuple([z.literal('revoke'), operatorId, z.email().max(255)]),
   z.tuple([z.enum(['disable', 'enable', 'extend']), operatorId, z.guid()]),
-  z.tuple([z.enum(['pause', 'resume', 'reset']), operatorId]),
+  z.tuple([z.enum(['pause', 'resume', 'reset', 'dictation-on', 'dictation-off']), operatorId]),
   z.tuple([z.literal('status')]),
 ]).safeParse(process.argv.slice(2));
 
@@ -17,7 +17,7 @@ async function main() {
     console.error('Usage: pilot-access issue <operator-id> <pt|recruiter> <email> <new-private-file>');
     console.error('       pilot-access revoke <operator-id> <invited-email>');
     console.error('       pilot-access <disable|enable|extend> <operator-id> <user-id>');
-    console.error('       pilot-access <pause|resume|reset> <operator-id>');
+    console.error('       pilot-access <pause|resume|reset|dictation-on|dictation-off> <operator-id>');
     console.error('       pilot-access status');
     process.exitCode = 1;
     return;

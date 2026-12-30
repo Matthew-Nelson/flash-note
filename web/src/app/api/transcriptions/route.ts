@@ -10,6 +10,7 @@ import { logger } from '@/server/lib/logger';
 import { transcriptionRateLimit } from '@/server/lib/rate-limit';
 import { getRequestContext } from '@/server/lib/request-context';
 import { auditService } from '@/server/services/audit';
+import { LLMError, type LLMErrorCode } from '@/server/services/llm';
 import { checkSubscriptionAccess } from '@/server/services/subscription';
 import { isTranscriptionAvailable, matchesAudioType, readAudio, transcribe } from '@/server/services/transcription';
 import { AuditAction, type SessionData } from '@/server/types';
@@ -32,6 +33,20 @@ const STATUS: Record<TranscriptionError, number> = {
   service_unavailable: 503,
 };
 
+/**
+ * Failures that trying again would only repeat, at a cost. A file is skipped only when it is
+ * known to be the cause. Otherwise the browser stops and holds the audio, since the next file
+ * would fail too. Anything not listed is worth another try.
+ */
+const PERMANENT: Partial<Record<LLMErrorCode, TranscriptionError>> = {
+  unreadable_audio: 'validation_error',
+  content_blocked: 'validation_error',
+  output_truncated: 'validation_error',
+  invalid_request: 'transcription_unavailable',
+  parse_error: 'transcription_unavailable',
+  auth_error: 'transcription_unavailable',
+};
+
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const refuse = (error: TranscriptionError) => Response.json({ error }, { status: STATUS[error], headers: NO_STORE });
 
@@ -47,6 +62,16 @@ async function findAccessRefusal(session: SessionData): Promise<TranscriptionErr
     if (error instanceof PilotGenerationDenied && error.code !== 'pilot_generation_limit') return error.code;
     throw error;
   }
+}
+
+/** The refusal if this user has no access, or an operator has paused the pilot or turned dictation off. */
+async function refuseIfClosed(session: SessionData): Promise<Response | null> {
+  const refusal = await findAccessRefusal(session);
+  if (refusal) {
+    await auditAccessDenied(session.userId, { reason: refusal, resource: 'transcription' });
+    return refuse(refusal);
+  }
+  return (await isTranscriptionAvailable()) ? null : refuse('transcription_unavailable');
 }
 
 /**
@@ -73,12 +98,8 @@ export async function POST(request: NextRequest): Promise<Response> {
   const context = await getRequestContext();
   const startedAt = Date.now();
   try {
-    const refusal = await findAccessRefusal(guard.data);
-    if (refusal) {
-      await auditAccessDenied(userId, { reason: refusal, resource: 'transcription' });
-      return refuse(refusal);
-    }
-    if (!isTranscriptionAvailable()) return refuse('transcription_unavailable');
+    const closed = await refuseIfClosed(guard.data);
+    if (closed) return closed;
 
     const limited = await refuseOverLimit(transcriptionRateLimit, userId);
     if (limited) return refuse(limited.error);
@@ -88,22 +109,33 @@ export async function POST(request: NextRequest): Promise<Response> {
     const audio = await readAudio(request.body);
     if (!audio || !matchesAudioType(audio, type.data)) return refuse('validation_error');
 
-    const text = await transcribe(audio, type.data);
+    // Again, because a slow connection can take a minute to send the file
+    const closedSince = await refuseIfClosed(guard.data);
+    if (closedSince) return closedSince;
+
+    const { text, usage } = await transcribe(audio, type.data);
 
     await auditService.log({
       userId,
       action: AuditAction.AUDIO_TRANSCRIBED,
       status: 'SUCCESS',
-      metadata: { bytes: audio.byteLength, durationMs: Date.now() - startedAt },
+      metadata: {
+        bytes: audio.byteLength,
+        durationMs: Date.now() - startedAt,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+      },
       ...context,
     });
     return Response.json({ text }, { headers: NO_STORE });
   } catch (error) {
-    // The name only: a provider's message could repeat what was said
+    const errorCode = error instanceof LLMError ? error.code : undefined;
+    // The name and code only: a provider's message could repeat what was said
     logger.error({
       source: 'route_transcriptions',
       errorType: 'transcription_failed',
       errorName: error instanceof Error ? error.name : 'unknown',
+      errorCode,
       userId,
       durationMs: Date.now() - startedAt,
     }, 'Transcription failed');
@@ -114,6 +146,6 @@ export async function POST(request: NextRequest): Promise<Response> {
       metadata: { durationMs: Date.now() - startedAt },
       ...context,
     });
-    return refuse('internal_error');
+    return refuse((errorCode && PERMANENT[errorCode]) ?? 'internal_error');
   }
 }

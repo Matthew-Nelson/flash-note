@@ -51,7 +51,9 @@ vi.mock('@/components/notes', () => ({
   ),
 }));
 
-const mockTranscriptionAvailable = vi.hoisted(() => vi.fn(() => false));
+const mockTranscriptionAvailable = vi.hoisted(() => vi.fn(() => Promise.resolve(false)));
+const mockLoggerError = vi.hoisted(() => vi.fn());
+vi.mock('@/server/lib/logger', () => ({ logger: { error: mockLoggerError } }));
 vi.mock('@/server/services/transcription', () => ({ isTranscriptionAvailable: mockTranscriptionAvailable }));
 vi.mock('@/server/services/audit', () => ({ auditService: { log: vi.fn() } }));
 const mockLimitRecordViews = vi.hoisted(() => vi.fn());
@@ -103,12 +105,20 @@ describe('NewNotePage', () => {
     expect(screen.getByTestId('note-generation-form')).toBeInTheDocument();
   });
 
+  it('still opens for typing, without dictation, when its switch cannot be read', async () => {
+    mockGetSession.mockResolvedValue(createMockSession());
+    mockTranscriptionAvailable.mockRejectedValueOnce(new Error('connection lost'));
+    render(await NewNotePage({ searchParams: makeSearchParams() }));
+    expect(screen.getByTestId('note-generation-form')).toHaveAttribute('data-dictation-user-id', '');
+    expect(mockLoggerError).toHaveBeenCalledOnce();
+  });
+
   it('offers dictation, for the signed-in user, only when speech can be transcribed', async () => {
     mockGetSession.mockResolvedValue(createMockSession());
     const { unmount } = render(await NewNotePage({ searchParams: makeSearchParams() }));
     expect(screen.getByTestId('note-generation-form')).toHaveAttribute('data-dictation-user-id', '');
     unmount();
-    mockTranscriptionAvailable.mockReturnValueOnce(true);
+    mockTranscriptionAvailable.mockResolvedValueOnce(true);
     render(await NewNotePage({ searchParams: makeSearchParams() }));
     expect(screen.getByTestId('note-generation-form')).toHaveAttribute('data-dictation-user-id', 'user-uuid');
   });

@@ -218,7 +218,7 @@ A password reset page opened nine seconds before the new version took over could
 
 ### Operator reference
 
-Before deploying a change to the prompts, the response schema, or the Gemini provider, run `pnpm check:ai <gcp-project> [gcloud-account]` from `web`. It sends one fictional case to the pilot's Vertex AI endpoint, with up to three retries, and fails on an error or an empty section. Supply `DATABASE_URL` for a local database migrated from the same checkout, because the section instructions come from there. The call is billed but does not count toward the pilot allowance.
+Before deploying a change to the prompts, the response schema, or the Gemini provider, run `pnpm check:ai <gcp-project> [gcloud-account]` from `web`. It sends one fictional case to the pilot's Vertex AI endpoint, with up to three retries, and fails on an error or an empty section. On a Mac it then sends a few seconds of computer speech for transcription and looks for a few key words and numbers. Compare the transcript it prints with `SPOKEN` in `web/scripts/check-ai.ts`, because it can pass with a wrong measurement. Run it before deploying a change to transcription too. Supply `DATABASE_URL` for a local database migrated from the same checkout, because the section instructions come from there. The call is billed but does not count toward the pilot allowance.
 
 Before deploying, set a server-side statement timeout on the Neon login role used by the pilot runtime. When connected directly as that role to the pilot database, run `ALTER ROLE CURRENT_USER IN DATABASE neondb SET statement_timeout = '30s';`. Confirm `SHOW statement_timeout;` returns `30s` through the pooled URL once its existing server connections have expired. A shared login role also gets this setting on new direct connections to the same database.
 
@@ -247,7 +247,36 @@ NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server sc
 
 `revoke` cancels unredeemed invites for an email address. Use `disable` once the invite has been redeemed. `extend` adds seven days from today or the current end date, whichever is later. It does not re-enable a disabled account or reset its generation attempts. Use `recruiter` in place of `pt` for a recruiter account. Migration 007 assigns existing pilot grants the recruiter allowance. Use a named pilot account for operator smoke tests so its attempts count toward the shared allowance.
 
-The same CLI accepts `status`, `pause <operator-id>`, `resume <operator-id>`, and `reset <operator-id>`. Review the current-cycle count alongside actual Vertex AI usage before resetting. Reservations consume an allowance even if delivery to Vertex AI is uncertain. Reset starts a fresh cycle for all accounts and preserves the previous attempt history and pause state. A pause blocks new reservations. Requests that already hold a reservation may finish.
+The same CLI accepts `status`, `pause <operator-id>`, `resume <operator-id>`, and `reset <operator-id>`, plus the [dictation switch](#dictation). Review the current-cycle count alongside actual Vertex AI usage before resetting. Reservations consume an allowance even if delivery to Vertex AI is uncertain. Reset starts a fresh cycle for all accounts and preserves the previous attempt history and pause state. A pause blocks new reservations. Requests that already hold a reservation may finish.
+
+#### Dictation
+
+Dictation stays off until someone turns it on, and later deploys don't change the choice. It applies to every account.
+
+```sh
+NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts dictation-on "$PILOT_OPERATOR_ID"
+NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts dictation-off "$PILOT_OPERATOR_ID"
+```
+
+`dictation-off` hides the microphone on the next page load and refuses uploads at once. The last check comes once a file has fully arrived, so one that has passed it may still be sent to Google in the next few seconds. A page that is already recording keeps its audio and says dictation isn't available. Typing and note generation carry on. `pause` stops both.
+
+Turn it on in this order, and turn it off if a step fails:
+
+- [ ] Deploy with it off. Check that no microphone shows and that typed notes still work.
+- [ ] Turn it on with no tester active. Dictate a fictional visit through `pilot.flashnote.co` in Chrome and in Safari, on a computer, an iPhone, and an iPad.
+- [ ] Check that the audit log has an `AUDIO_TRANSCRIBED` row for each file, and that the service's logs hold none of the words.
+- [ ] Before a tester uses it, [numbers, sides, and abduction or adduction are highlighted](./AUDIO_PLAN.md#1-dictation-in-the-web-app) for checking.
+- [ ] Tell testers to dictate only made-up visits, away from patients. A microphone can record a real person nearby, which typing can't.
+
+Transcription doesn't count toward the note attempts. Each user can send 60 files a minute, and the Google Cloud budgets only send alerts. To see use:
+
+```sql
+SELECT user_id, created_at::date AS day, status, COUNT(*) AS files,
+       SUM((metadata->>'inputTokens')::int) AS input_tokens,
+       SUM((metadata->>'outputTokens')::int) AS output_tokens
+FROM audit_logs WHERE action = 'AUDIO_TRANSCRIBED'
+GROUP BY 1, 2, 3 ORDER BY 2 DESC, 1;
+```
 
 #### Per-account usage
 
@@ -282,7 +311,7 @@ The pilot is not approved for real patient information. Signup and the in-app re
 |-------|--------------------|
 | Neon tables | `patients` (name, date of birth, phone, email, context), `clinical_notes` (note text, original shorthand, and the patient or additional context given to the AI), and `note_versions` (the text of every saved section, including AI text the clinician replaced before saving). `note_generations` has a row for every generated draft, saved or not, with a fingerprint instead of its text. Archiving a note or patient only hides it. |
 | Neon history, branches, and snapshots | Earlier states of those tables. The repo does not record the history window or whether other branches or snapshots exist, so check the Neon project. |
-| Vertex AI | Each generation sends the shorthand and patient context to Google, and automatic retries send them again, even if the note was never saved. The app does not control what Google keeps. Check Google's current data governance terms for Vertex AI, including caching and abuse monitoring. |
+| Vertex AI | Dictation sends the recorded audio, which can include anyone nearby. Each generation sends the shorthand and patient context to Google, and automatic retries send them again, even if the note was never saved. The app does not control what Google keeps. Check Google's current data governance terms for Vertex AI, including caching and abuse monitoring. |
 | Cloudflare | Traffic to `pilot.flashnote.co` passes through the Worker in `edge/`. It is set not to cache or log requests. Check Cloudflare's own terms for what it keeps. |
 | Cloud Run logs | The app avoids logging patient data and redacts known fields (`web/src/server/lib/logger.ts`), but that does not prove the logs are clean. Searching for a patient's name puts it in a query, so get advice first. |
 | `audit_logs` | Record IDs, times, and IP addresses. It is not meant to hold patient details, and its rows cannot be changed or deleted. |

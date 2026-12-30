@@ -555,6 +555,12 @@ describe('GeminiProvider', () => {
       );
     });
 
+    it('does not retry a model that is gone', async () => {
+      mockFetch.mockResolvedValue(Response.json({ error: { status: 'NOT_FOUND' } }, { status: 404 }));
+      await expect(provider.generatePTNote('system', 'user', requestConfig)).rejects.toThrow(InvalidRequestError);
+      expect(mockFetch).toHaveBeenCalledOnce();
+    });
+
     it('should throw ProviderError for unexpected status codes after retries exhausted', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
@@ -968,6 +974,54 @@ describe('GeminiProvider', () => {
       await expect(
         adcProvider.generatePTNote('test system', 'test user', requestConfig),
       ).rejects.toThrow(AuthenticationError);
+    });
+  });
+
+  describe('transcribe', () => {
+    const request = {
+      model: 'gemini-3.5-transcribe', mimeType: 'audio/webm', vocabulary: ['Neer'], maxTokens: 100, timeoutMs: 1_000,
+    };
+    const answer = (candidate: Record<string, unknown>) => mockFetch.mockResolvedValueOnce(
+      Response.json({ candidates: [candidate], usageMetadata: { promptTokenCount: 25, candidatesTokenCount: 4 } }),
+    );
+
+    it('sends the audio to the transcription model and joins the parts of its answer', async () => {
+      answer({ content: { parts: [{ text: 'Knee flexion 95.' }, { text: ' No swelling. ' }] }, finishReason: 'STOP' });
+      expect(await provider.transcribe(new Uint8Array([1, 2, 3]), request)).toEqual({
+        text: 'Knee flexion 95. No swelling.',
+        usage: { inputTokens: 25, outputTokens: 4, totalTokens: 29 },
+      });
+
+      const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+      expect(url).toMatch(/\/models\/gemini-3\.5-transcribe:generateContent$/);
+      expect(JSON.parse(init.body as string)).toMatchObject({
+        contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/webm', data: 'AQID' } }] }],
+        generationConfig: {
+          maxOutputTokens: 100,
+          audioTranscriptionConfig: { languageCodes: ['en-US'], customVocabulary: ['Neer'] },
+        },
+      });
+    });
+
+    it('reads text given only as a transcription', async () => {
+      answer({ content: { parts: [{ audioTranscription: { text: 'Knee flexion 95.' } }] }, finishReason: 'STOP' });
+      expect((await provider.transcribe(new Uint8Array(), request)).text).toBe('Knee flexion 95.');
+    });
+
+    it('returns empty text for silence, which finishes with no content', async () => {
+      answer({ finishReason: 'STOP' });
+      expect((await provider.transcribe(new Uint8Array(), request)).text).toBe('');
+    });
+
+    it('refuses an answer that never finished', async () => {
+      answer({ content: { parts: [{ text: 'Knee flexion' }] } });
+      await expect(provider.transcribe(new Uint8Array(), request)).rejects.toThrow(ParseError);
+    });
+
+    it('tries once, because the browser does the retrying', async () => {
+      mockFetch.mockResolvedValue(new Response(null, { status: 503 }));
+      await expect(provider.transcribe(new Uint8Array(), request)).rejects.toThrow(OverloadedError);
+      expect(mockFetch).toHaveBeenCalledOnce();
     });
   });
 

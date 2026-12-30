@@ -9,7 +9,7 @@ import 'server-only';
 
 import { logger } from '@/server/lib/logger';
 import { BaseLLMProvider } from './provider';
-import type { LLMProviderType, LLMRequestConfig, LLMRetryConfig, PTNoteResult } from './types';
+import type { LLMProviderType, LLMRequestConfig, LLMRetryConfig, LLMUsage, PTNoteResult } from './types';
 import {
   LLMError,
   RateLimitError,
@@ -20,9 +20,10 @@ import {
   OutOfTimeError,
   NetworkError,
   ProviderError,
+  UnreadableAudioError,
 } from './errors';
 import { getPTNoteJsonSchema } from './schemas';
-import { GeminiResponseSchema, parseGeminiResponse, type GeminiResponse } from './gemini-response';
+import { GeminiResponseSchema, parseGeminiResponse, parseTranscript, type GeminiResponse } from './gemini-response';
 import { z } from 'zod';
 
 // Schema for GCP metadata server ADC token response
@@ -70,6 +71,15 @@ export interface GeminiProviderConfig {
    */
   useADC?: boolean;
   retryConfig?: LLMRetryConfig;
+}
+
+export interface TranscriptionRequest {
+  model: string;
+  mimeType: string;
+  /** Terms to listen for. */
+  vocabulary: readonly string[];
+  maxTokens: number;
+  timeoutMs: number;
 }
 
 /**
@@ -136,18 +146,7 @@ export class GeminiProvider extends BaseLLMProvider {
     config: LLMRequestConfig,
     deadline: number,
   ): Promise<PTNoteResult> {
-    const url = `${this.apiUrl}/models/${this.model}:generateContent`;
-
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    };
-
-    if (this.useADC) {
-      const token = await this.getADCToken(deadline);
-      headers['Authorization'] = `Bearer ${token}`;
-    } else {
-      headers['x-goog-api-key'] = this.apiKey!;
-    }
+    const headers = await this.authHeaders(deadline);
 
     // Checked before beforeAttempt, which spends one of a pilot user's attempts.
     this.assertTimeForAttempt(deadline);
@@ -162,33 +161,68 @@ export class GeminiProvider extends BaseLLMProvider {
       this.assertTimeForAttempt(deadline);
     }
     const timeoutMs = Math.min(config.timeoutMs, deadline - Date.now());
+    return parseGeminiResponse(await this.post(this.model, headers, {
+      systemInstruction: {
+        parts: [{ text: systemPrompt }],
+      },
+      contents: [
+        {
+          // Vertex AI rejects a turn without a role. The direct Gemini API allows it.
+          role: 'user',
+          parts: [{ text: userPrompt }],
+        },
+      ],
+      generationConfig: {
+        maxOutputTokens: config.maxTokens,
+        responseMimeType: 'application/json',
+        responseSchema: this.geminiSchema,
+        ...(config.thinkingLevel && { thinkingConfig: { thinkingLevel: config.thinkingLevel } }),
+      },
+      // Explicit safety thresholds — top-level sibling per Vertex AI spec.
+      safetySettings: GEMINI_SAFETY_SETTINGS,
+    }, timeoutMs));
+  }
+
+  /** Turn speech into text. Tries once: the browser holds the audio and does the retrying. */
+  async transcribe(
+    audio: Uint8Array,
+    { model, mimeType, vocabulary, maxTokens, timeoutMs }: TranscriptionRequest,
+  ): Promise<{ text: string; usage: LLMUsage }> {
+    const deadline = Date.now() + timeoutMs;
+    const headers = await this.authHeaders(deadline);
+    return parseTranscript(await this.post(model, headers, {
+      contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data: Buffer.from(audio).toString('base64') } }] }],
+      generationConfig: {
+        maxOutputTokens: maxTokens,
+        audioTranscriptionConfig: { languageCodes: ['en-US'], customVocabulary: vocabulary },
+      },
+      safetySettings: GEMINI_SAFETY_SETTINGS,
+    }, deadline - Date.now()));
+  }
+
+  private async authHeaders(deadline: number): Promise<Record<string, string>> {
+    return {
+      'Content-Type': 'application/json',
+      ...(this.useADC
+        ? { Authorization: `Bearer ${await this.getADCToken(deadline)}` }
+        : { 'x-goog-api-key': this.apiKey! }),
+    };
+  }
+
+  private async post(
+    model: string,
+    headers: Record<string, string>,
+    body: Record<string, unknown>,
+    timeoutMs: number,
+  ): Promise<unknown> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const response = await fetch(url, {
+      const response = await fetch(`${this.apiUrl}/models/${model}:generateContent`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemPrompt }],
-          },
-          contents: [
-            {
-              // Vertex AI rejects a turn without a role. The direct Gemini API allows it.
-              role: 'user',
-              parts: [{ text: userPrompt }],
-            },
-          ],
-          generationConfig: {
-            maxOutputTokens: config.maxTokens,
-            responseMimeType: 'application/json',
-            responseSchema: this.geminiSchema,
-            ...(config.thinkingLevel && { thinkingConfig: { thinkingLevel: config.thinkingLevel } }),
-          },
-          // Explicit safety thresholds — top-level sibling per Vertex AI spec.
-          safetySettings: GEMINI_SAFETY_SETTINGS,
-        }),
+        body: JSON.stringify(body),
         signal: controller.signal,
       });
 
@@ -198,13 +232,8 @@ export class GeminiProvider extends BaseLLMProvider {
         throw this.handleHttpError(response.status, response.headers, errorBody.data ?? {});
       }
 
-      const rawJson: unknown = await response.json();
-      clearTimeout(timeoutId);
-
-      return parseGeminiResponse(rawJson);
+      return await response.json();
     } catch (error) {
-      clearTimeout(timeoutId);
-
       if (error instanceof LLMError) {
         throw error;
       }
@@ -217,6 +246,8 @@ export class GeminiProvider extends BaseLLMProvider {
       }
 
       throw new NetworkError(this.name);
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -246,6 +277,8 @@ export class GeminiProvider extends BaseLLMProvider {
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!response.ok) {
+        // Busy or briefly down, which is worth another try, unlike a refusal
+        if (response.status === 429 || response.status >= 500) throw new ProviderError(this.name, response.status);
         throw new AuthenticationError(this.name);
       }
       rawToken = await response.json();
@@ -278,6 +311,12 @@ export class GeminiProvider extends BaseLLMProvider {
 
     switch (status) {
       case 400:
+        // Only Google's wording tells a bad file from a request it rejects. If that changes,
+        // a bad file counts as a rejected request, and its audio is kept.
+        if (data.error?.message?.includes('malformed or corrupted')) return new UnreadableAudioError(this.name);
+        return new InvalidRequestError(this.name, data.error?.status);
+      case 404:
+        // The model or address is gone, for example after Google retires it
         return new InvalidRequestError(this.name, data.error?.status);
       case 401:
       case 403:

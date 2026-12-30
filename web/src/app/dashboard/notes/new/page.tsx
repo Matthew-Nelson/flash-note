@@ -4,6 +4,7 @@ import { TopBar } from '@/components/TopBar';
 import { NoteGenerationForm } from '@/components/notes';
 import { auditService } from '@/server/services/audit';
 import { auditAccessDenied } from '@/server/lib/audit-access-denied';
+import { logger } from '@/server/lib/logger';
 import { limitRecordViews } from '@/server/lib/limit-record-views';
 import { getRequestContext } from '@/server/lib/request-context';
 import { isTranscriptionAvailable } from '@/server/services/transcription';
@@ -12,6 +13,19 @@ import { patientIdSchema } from '@/lib/schemas/patients';
 
 interface Props {
   searchParams: Promise<{ patientId?: string | string[] }>;
+}
+
+/** A switch that can't be read hides the microphone. Typing a note must not depend on it. */
+async function canDictate(userId: string): Promise<boolean> {
+  try {
+    return await isTranscriptionAvailable();
+  } catch (error) {
+    logger.error(
+      { err: error, source: 'page_new_note', errorType: 'dictation_switch_failed', userId },
+      'Could not read the dictation switch',
+    );
+    return false;
+  }
 }
 
 /**
@@ -60,7 +74,7 @@ export default async function NewNotePage({ searchParams }: Props) {
             context: selectedPatient.context,
           }}
           initialPatientId={selectedPatient?.id ?? null}
-          dictationUserId={isTranscriptionAvailable() ? session.userId : null}
+          dictationUserId={(await canDictate(session.userId)) ? session.userId : null}
         />
       </main>
     </>

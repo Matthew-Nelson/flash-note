@@ -111,7 +111,14 @@ A throwaway extension and scripts, kept outside this repo.
 - [ ] Repeat that with the real app, on a production build with its content security policy
 - [ ] Transcribe scripted visits with `gemini-3.5-transcribe` and the default Flash-Lite model, with a physical therapy word list. Count wrong numbers, sides, and negations
 
-The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini/3-5-transcribe) is generally available and offered in the `us` region the pilot uses. Its page doesn't say whether it accepts the browser's WebM audio.
+The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini/3-5-transcribe) is generally available and offered in the `us` region the pilot uses. It accepts the WebM and MP4 that browsers record.
+
+**First trial,** on 2026-12-30 with made-up visits read by macOS voices, which are clearer than a clinic:
+
+- Every number, side, and negation was right in a six-minute visit and a 47-second dictation. A spoken correction, from 50° to 40°, was kept.
+- **"Abduction" and "adduction" were confused.** With the word list, one of two runs swapped two strength grades between them. Without it, both were written as "abduction". The result reads normally, so nobody would notice without checking.
+- Silence and steady noise returned no text.
+- A word list that held "drop arm test" once added a "test" that nobody said.
 
 **Accuracy target:** across five scripted visits, an average of no more than one wrong number, side, or negation per visit. This is a working target, not an industry standard, since we found no agreed one. If full visits miss it, improve them before phase 3; dictation can still go ahead.
 
@@ -120,12 +127,12 @@ The [transcription model](https://docs.cloud.google.com/vertex-ai/generative-ai/
 - [x] `CLAUDE.md` records the exception for audio routes
 - [x] Recorder in `web/`, tested with failed uploads and lost connections
 - [x] Transcription route, plus a mock for `USE_MOCK_AI`
-- [ ] Transcription with the real model
+- [x] Transcription with the real model, behind an [operator switch](./LAUNCH_CHECKLIST.md#dictation)
 - [x] Controls in the note form. Text goes in at the cursor and is never cut short; past the limit, the form says how much to remove
 - [x] The listening UI: a microphone button that opens into a bar of logo frames, which move with the voice
 - [ ] A warning before sign-out while audio is still waiting
 - [ ] Lost connections and interrupted microphones handled as described above, on computers, phones, and tablets
-- [ ] Numbers, sides, and negations highlighted for checking
+- [ ] Numbers, sides, negations, and abduction or adduction highlighted for checking
 - [x] `Permissions-Policy` allows the microphone for our own pages (`web/next.config.ts`)
 
 **Done when** dictated visits meet the accuracy target, and tests show that nothing is stored before the note is saved.
