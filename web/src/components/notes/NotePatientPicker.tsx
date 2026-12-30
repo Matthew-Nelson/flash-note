@@ -26,24 +26,24 @@ export function NotePatientPicker({ picker, panelRef, lookupFailed, onSelect, on
   return (
     <>
       <div aria-live="polite">
-        {picker === 'loading' && <p className="py-4">Loading patient…</p>}
+        {picker === 'loading' && <p className="py-2">Loading patient…</p>}
       </div>
       <div aria-live="assertive">
         {lookupFailed && <Alert variant="error">Could not link this patient. Search again before continuing.</Alert>}
       </div>
       {picker === 'create' && (
-        <section ref={panelRef} className="card p-5 mb-5">
-          <h2 className="text-lg font-semibold mb-4">New patient</h2>
+        <section ref={panelRef} className="card p-3 mb-3">
+          <h2 className="text-fn-lg font-semibold mb-2">New patient</h2>
           <PatientCreateForm inline={{ onCreated: id => void onSelect(id), onCancel: () => onChange('search') }} />
         </section>
       )}
       {picker === 'search' && (
-        <section ref={panelRef} className="relative z-10 rounded-fn-lg bg-fn-bg-card border border-fn-border p-4 mb-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 className="font-semibold">Link a patient</h2>
+        <section ref={panelRef} className="relative z-10 rounded-fn-lg bg-fn-bg-card border border-fn-border p-3 mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <h2 className="text-fn-lg font-semibold">Link a patient</h2>
             <div className="flex gap-4">
-              <button type="button" className="text-fn-primary min-h-[44px] font-semibold" onClick={() => onChange('create')}>Add patient</button>
-              <button type="button" className="min-h-[44px] underline" onClick={() => onChange(null)}>Cancel</button>
+              <button type="button" className="text-fn-primary min-h-fn-control font-semibold" onClick={() => onChange('create')}>Add patient</button>
+              <button type="button" className="min-h-fn-control underline" onClick={() => onChange(null)}>Cancel</button>
             </div>
           </div>
           <PatientTypeahead

@@ -27,31 +27,31 @@ export function BillingSection({ billing }: { billing: BillingData }) {
   if (!hasBillingContent(billing)) return null;
 
   return (
-    <div className="card p-4">
-      <h3 className="text-fn-sm font-semibold text-fn-text-primary uppercase tracking-wide mb-3">
+    <div className="p-3 print:px-0">
+      <h3 className="label-caps text-fn-text-primary mb-1">
         Billing Reference
       </h3>
 
       {hasCharges && (
-        <div className="mb-4">
-          <p className="text-fn-2xs text-fn-text-secondary mb-2">Timed charges (explicit minutes provided):</p>
+        <div className="mb-2">
+          <p className="text-fn-2xs text-fn-text-secondary mb-1">Timed charges (explicit minutes provided):</p>
           <div className="overflow-x-auto">
             <table className="w-full text-fn-sm">
               <thead>
                 <tr className="border-b border-fn-border">
-                  <th className="text-left py-1.5 pr-3 text-fn-2xs font-medium text-fn-text-secondary">CPT</th>
-                  <th className="text-left py-1.5 pr-3 text-fn-2xs font-medium text-fn-text-secondary">Description</th>
-                  <th className="text-right py-1.5 pr-3 text-fn-2xs font-medium text-fn-text-secondary">Min</th>
-                  <th className="text-right py-1.5 text-fn-2xs font-medium text-fn-text-secondary">Units</th>
+                  <th className="text-left py-1 pr-3 text-fn-2xs font-medium text-fn-text-secondary">CPT</th>
+                  <th className="text-left py-1 pr-3 text-fn-2xs font-medium text-fn-text-secondary">Description</th>
+                  <th className="text-right py-1 pr-3 text-fn-2xs font-medium text-fn-text-secondary">Min</th>
+                  <th className="text-right py-1 text-fn-2xs font-medium text-fn-text-secondary">Units</th>
                 </tr>
               </thead>
               <tbody>
                 {billing.charges!.map((charge: BillingCharge, i: number) => (
                   <tr key={i} className="border-b border-fn-border/50">
-                    <td className="py-1.5 pr-3 font-mono text-fn-2xs">{charge.cptCode}</td>
-                    <td className="py-1.5 pr-3 text-fn-text-secondary text-fn-2xs">{charge.description}</td>
-                    <td className="py-1.5 pr-3 text-right text-fn-2xs">{charge.minutes}</td>
-                    <td className="py-1.5 text-right text-fn-2xs font-medium">{charge.units}</td>
+                    <td className="py-1 pr-3 font-mono text-fn-2xs">{charge.cptCode}</td>
+                    <td className="py-1 pr-3 text-fn-text-secondary text-fn-2xs">{charge.description}</td>
+                    <td className="py-1 pr-3 text-right text-fn-2xs">{charge.minutes}</td>
+                    <td className="py-1 text-right text-fn-2xs font-medium">{charge.units}</td>
                   </tr>
                 ))}
               </tbody>
@@ -59,7 +59,7 @@ export function BillingSection({ billing }: { billing: BillingData }) {
                 <tfoot>
                   <tr>
                     <td colSpan={2} className="pt-1.5 text-fn-2xs text-fn-text-secondary">Total</td>
-                    <td className="pt-1.5 text-right text-fn-2xs font-medium">
+                    <td className="pt-1.5 pr-3 text-right text-fn-2xs font-medium">
                       {billing.totalTimedMinutes ?? '—'}
                     </td>
                     <td className="pt-1.5 text-right text-fn-2xs font-medium">
@@ -74,8 +74,8 @@ export function BillingSection({ billing }: { billing: BillingData }) {
       )}
 
       {hasSuggestedCodes && (
-        <div className="mb-3">
-          <p className="text-fn-2xs text-fn-text-secondary mb-2">Suggested codes (no times provided):</p>
+        <div className="mb-2">
+          <p className="text-fn-2xs text-fn-text-secondary mb-1">Suggested codes (no times provided):</p>
           <div className="flex flex-wrap gap-2">
             {billing.suggestedCodes!.map((code: BillingSuggestedCode, i: number) => (
               <span key={i} className="inline-flex items-center gap-1.5 px-2 py-1 bg-fn-bg-secondary rounded text-fn-2xs border border-fn-border">
@@ -100,7 +100,7 @@ export function BillingSection({ billing }: { billing: BillingData }) {
         </div>
       )}
 
-      <div className="mt-3 print:hidden">
+      <div className="mt-2 print:hidden">
         <FullCopyButton text={buildBillingText(billing)} label="Copy billing codes" visibleText="Copy billing codes" />
       </div>
     </div>

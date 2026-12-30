@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { Alert, Button, Card, CardContent, Input } from '@/components/ui';
+import { Alert, Button, Input } from '@/components/ui';
 import { updatePatientAction } from '@/actions/patients';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import { trackSave } from '@/lib/pending-saves';
@@ -91,149 +91,145 @@ export function PatientInfoCard({ patient }: PatientInfoCardProps): React.ReactE
   const emailDisplay = email || '—';
 
   return (
-    <Card>
-      <CardContent>
-        {/* Unconditional aria-live region (Rule 13) */}
-        <div aria-live="polite" aria-atomic="true" className="sr-only">
-          {announcement}
-        </div>
+    <>
+      {/* Unconditional aria-live region (Rule 13) */}
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </div>
 
-        {errorCode && (
-          <Alert variant="error" className="mb-4">
-            {mapPatientError(errorCode)}
-          </Alert>
+      <div className="flex items-center justify-between gap-3 min-h-[var(--fn-control-h-sm)] mb-2">
+        <h2 id="patient-info-heading" className="text-fn-lg font-semibold text-fn-text-primary">
+          Patient info
+        </h2>
+        {!editing && (
+          <Button
+            variant="secondary"
+            size="sm"
+            type="button"
+            onClick={() => setEditing(true)}
+            aria-label="Edit patient info"
+          >
+            Edit
+          </Button>
         )}
+      </div>
 
-        {!editing ? (
-          <div className="space-y-3">
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <dt className="text-fn-xs font-semibold text-fn-text-secondary uppercase tracking-fn-wider">
-                  Date of birth
-                </dt>
-                <dd className="text-fn-base text-fn-text-primary">{dobDisplay}</dd>
-              </div>
-              <div>
-                <dt className="text-fn-xs font-semibold text-fn-text-secondary uppercase tracking-fn-wider">
-                  Pronoun
-                </dt>
-                <dd className="text-fn-base text-fn-text-primary">{pronounDisplay}</dd>
-              </div>
-              <div>
-                <dt className="text-fn-xs font-semibold text-fn-text-secondary uppercase tracking-fn-wider">
-                  Phone
-                </dt>
-                <dd className="text-fn-base text-fn-text-primary">{phoneDisplay}</dd>
-              </div>
-              <div>
-                <dt className="text-fn-xs font-semibold text-fn-text-secondary uppercase tracking-fn-wider">
-                  Email
-                </dt>
-                <dd className="text-fn-base text-fn-text-primary">{emailDisplay}</dd>
-              </div>
-            </dl>
-            <div>
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={() => setEditing(true)}
-              >
-                Edit
-              </Button>
-            </div>
+      {errorCode && (
+        <Alert variant="error" className="mb-3">
+          {mapPatientError(errorCode)}
+        </Alert>
+      )}
+
+      {!editing ? (
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+          <div>
+            <dt className="label-caps">Date of birth</dt>
+            <dd className="break-words text-fn-text-primary">{dobDisplay}</dd>
           </div>
-        ) : (
-          <form onSubmit={handleSave} noValidate className="space-y-4">
-            <PilotReminder id={`patient-info-reminder-${patient.id}`} />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="First name *"
-                name="firstName"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                required
-                aria-required="true"
-                maxLength={100}
-                disabled={isPending}
-              />
-              <Input
-                label="Last name *"
-                name="lastName"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                required
-                aria-required="true"
-                maxLength={100}
-                disabled={isPending}
-              />
-              <Input
-                label="Date of birth"
-                name="dateOfBirth"
-                type="date"
-                value={dob}
-                onChange={(e) => setDob(e.target.value)}
-                disabled={isPending}
-              />
-              <div>
-                <label
-                  htmlFor={`pronoun-${patient.id}`}
-                  className="label block text-fn-base font-semibold mb-1.5"
-                >
-                  Pronoun
-                </label>
-                <select
-                  id={`pronoun-${patient.id}`}
-                  name="pronoun"
-                  value={pronoun}
-                  onChange={(e) => setPronoun(e.target.value as Pronoun | '')}
-                  className="input-field w-full px-3 py-2.5 min-h-[44px]"
-                  disabled={isPending}
-                >
-                  <option value="">—</option>
-                  <option value="he/him">he/him</option>
-                  <option value="she/her">she/her</option>
-                  <option value="they/them">they/them</option>
-                  <option value="other">other</option>
-                </select>
-              </div>
-              <Input
-                label="Phone"
-                name="phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
-                maxLength={32}
-                disabled={isPending}
-                placeholder="(555) 123-4567"
-                inputMode="tel"
-                autoComplete="tel"
-              />
-              <Input
-                label="Email"
-                name="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                maxLength={255}
-                disabled={isPending}
-              />
-            </div>
-            <div className="flex items-center justify-end gap-3">
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={handleCancel}
+          <div>
+            <dt className="label-caps">Pronoun</dt>
+            <dd className="break-words text-fn-text-primary">{pronounDisplay}</dd>
+          </div>
+          <div>
+            <dt className="label-caps">Phone</dt>
+            <dd className="break-words text-fn-text-primary">{phoneDisplay}</dd>
+          </div>
+          <div className="col-span-2 sm:col-span-1 xl:col-span-2">
+            <dt className="label-caps">Email</dt>
+            <dd className="break-words text-fn-text-primary">{emailDisplay}</dd>
+          </div>
+        </dl>
+      ) : (
+        <form onSubmit={handleSave} noValidate className="space-y-3">
+          <PilotReminder id={`patient-info-reminder-${patient.id}`} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-3">
+            <Input
+              label="First name *"
+              name="firstName"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              required
+              aria-required="true"
+              maxLength={100}
+              disabled={isPending}
+            />
+            <Input
+              label="Last name *"
+              name="lastName"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              required
+              aria-required="true"
+              maxLength={100}
+              disabled={isPending}
+            />
+            <Input
+              label="Date of birth"
+              name="dateOfBirth"
+              type="date"
+              value={dob}
+              onChange={(e) => setDob(e.target.value)}
+              disabled={isPending}
+            />
+            <div>
+              <label
+                htmlFor={`pronoun-${patient.id}`}
+                className="label block text-fn-sm"
+              >
+                Pronoun
+              </label>
+              <select
+                id={`pronoun-${patient.id}`}
+                name="pronoun"
+                value={pronoun}
+                onChange={(e) => setPronoun(e.target.value as Pronoun | '')}
+                className="input-field w-full px-3"
                 disabled={isPending}
               >
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" loading={isPending}>
-                Save
-              </Button>
+                <option value="">—</option>
+                <option value="he/him">he/him</option>
+                <option value="she/her">she/her</option>
+                <option value="they/them">they/them</option>
+                <option value="other">other</option>
+              </select>
             </div>
-          </form>
-        )}
-      </CardContent>
-    </Card>
+            <Input
+              label="Phone"
+              name="phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
+              maxLength={32}
+              disabled={isPending}
+              placeholder="(555) 123-4567"
+              inputMode="tel"
+              autoComplete="tel"
+            />
+            <Input
+              label="Email"
+              name="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              maxLength={255}
+              disabled={isPending}
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              type="button"
+              onClick={handleCancel}
+              disabled={isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={isPending}>
+              Save
+            </Button>
+          </div>
+        </form>
+      )}
+    </>
   );
 }

@@ -1,6 +1,6 @@
 # FlashNote Design System — Paper, Ink, and Eucalyptus
 
-Reference for visual design tokens, typography, and principles. The live source of truth is the code: `web/design-system/design-tokens-teal.css` (tokens), `web/design-system/components.css` (component classes), `web/design-system/tailwind-preset-teal.js` (Tailwind utilities), and `web/src/app/globals.css` (imports them and sets global focus and print styles).
+Reference for visual design tokens, typography, and principles. The live source of truth is the code: `web/design-system/design-tokens-teal.css` (tokens), `web/design-system/components.css` (component classes), `web/design-system/workspace.css` (compact overrides for the signed-in pages), `web/design-system/tailwind-preset-teal.js` (Tailwind utilities), and `web/src/app/globals.css` (imports them and sets global focus and print styles).
 
 ---
 
@@ -79,15 +79,17 @@ Display headings use Georgia. Transactional email uses the recipient’s system 
 
 ### Scale
 
-| Token | Size | Usage |
+The signed-in pages override the scale. See [Signed-in workspace](#signed-in-workspace).
+
+| Token | Public pages | Signed-in pages |
 |-------|------|-------|
-| `--fn-text-2xs` | 11px | Uppercase labels |
-| `--fn-text-xs` | 12px | Helper text |
-| `--fn-text-sm` | 13px | Body small |
-| `--fn-text-base` | 14px | Body text, inputs |
-| `--fn-text-lg` | 18px | Logo |
-| `--fn-text-xl` | 20px | Page titles |
-| `--fn-text-2xl` | 24px | Note titles |
+| `--fn-text-2xs` | 12px | 12px |
+| `--fn-text-xs` | 12px | 12px |
+| `--fn-text-sm` | 14px | 14px |
+| `--fn-text-base` | 15px | 14px |
+| `--fn-text-lg` | 18px | 16px |
+| `--fn-text-xl` | 24px | 20px |
+| `--fn-text-2xl` | 24px | 20px |
 
 ### Letter Spacing
 
@@ -104,13 +106,13 @@ Display headings use Georgia. Transactional email uses the recipient’s system 
 
 ### Border Radius
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--fn-radius-sm` | 6px | Small elements |
-| `--fn-radius-base` | 8px | Default (buttons, inputs) |
-| `--fn-radius-lg` | 12px | Cards, panels |
-| `--fn-radius-xl` | 16px | Large containers |
-| `--fn-radius-badge` | 20px | Badges, pills |
+| Token | Public pages | Signed-in pages | Usage |
+|-------|-------|-------|-------|
+| `--fn-radius-sm` | 4px | 4px | Small elements |
+| `--fn-radius-base`, `--fn-radius-md` | 6px | 4px | Default (buttons, inputs) |
+| `--fn-radius-lg` | 10px | 4px | Cards, panels |
+| `--fn-radius-xl` | 12px | 4px | Large containers |
+| `--fn-radius-badge` | 20px | 20px | Badges, pills |
 
 ### Shadows
 
@@ -125,7 +127,7 @@ Display headings use Georgia. Transactional email uses the recipient’s system 
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| `--fn-sidebar-width` | 240px | Sidebar |
+| `--fn-sidebar-width` | 240px; 208px in the signed-in sidebar from `lg` | Sidebar. The drawer below `lg` keeps 240px |
 | `--fn-context-panel-width` | 340px | Right context panel (token and `w-fn-context-panel` utility are defined; no component currently uses them) |
 | `--fn-content-max-width` | 860px | Centered content (note result) |
 
@@ -141,6 +143,29 @@ Display headings use Georgia. Transactional email uses the recipient’s system 
 **Mobile sidebar strategy:** Below `lg`, the sidebar is hidden off-canvas and toggled via a hamburger button in the top bar. No icon-rail mode — full hide/show for simplicity.
 
 **Tablet consideration:** PTs commonly use tablets between patients. The range below `lg` (1024px) uses the drawer sidebar and should remain usable single-column.
+
+---
+
+## Signed-in workspace
+
+Everything under `/dashboard` is compact: more records on a screen, aligned columns, and lines instead of boxes and shadows. `DashboardShell` puts `fn-workspace` on its wrapper, and `web/design-system/workspace.css` overrides the shared tokens inside it. Landing, pricing, auth, and legal pages are outside the wrapper and keep the roomier values.
+
+| Token | Mouse only | Any touch pointer | Usage |
+|-------|-------|-------|-------|
+| `--fn-control-h` | 32px | 44px | Buttons, fields, nav links |
+| `--fn-control-h-sm` | 28px | 44px | Buttons inside rows and section headers |
+| `--fn-bar-h` | 48px | 56px | Top bar |
+| `--fn-row-pad` | 6px | 12px | Padding above and below a one-line row |
+| `--fn-card-pad` | 12px | 12px | Card padding (16px on public pages) |
+
+- **Touch.** Controls shrink only under `not all and (any-pointer: coarse)`. `any-pointer: fine` would also match a tablet with a trackpad and take away its 44px targets. Size controls with `min-h-fn-control`, not a fixed height. For the smaller size, add `[--fn-control-h:var(--fn-control-h-sm)]`. Give a short text link `touch-link`, which extends its touch area. `web/tests/e2e/touch-targets.spec.ts` checks the sizes.
+- **Text.** Use four sizes: 12, 14, 16, and 20px. SOAP text is 16px with a 26px line. Fields use 16px text on phones, so that iOS does not zoom in.
+- **Labels.** Use `label-caps` for column headers and section labels.
+- **Tables.** `record-table` lays out each row as a grid, so the same cells form columns on a wide screen and two or three lines on a phone. Add a class with the column widths, such as `notes-table`. The table elements need explicit ARIA roles, because `display: grid` removes the built-in ones.
+- **SOAP sections.** The draft, its loading placeholder, and the saved note share the classes in `web/src/components/notes/soap-section.ts`. From `xl`, the label sits in a gutter beside the text. Text lines stop at 720px.
+- **Source panels.** Original session notes and saved patient context use the `--fn-primary-50` tint, which sets them apart from the note.
+- **Current page.** The active sidebar link has a 3px pale green (`#D2EDAA`) bar on its left edge.
+- **Alignment.** Content starts at the left edge, in line with the page title, and is not centered.
 
 ---
 

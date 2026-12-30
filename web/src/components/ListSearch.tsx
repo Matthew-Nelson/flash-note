@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { PAGER_NAV_CLASSES } from '@/components/pager-classes';
 import { Button, Input } from '@/components/ui';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import { LIST_PAGE_SIZE, MAX_SEARCH_LENGTH } from '@/lib/search-limits';
@@ -191,25 +192,23 @@ export function ListSearch<T>({
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 mb-5">
-        <div className="flex-1 min-w-[12rem]">
-          <div className="mb-4 max-w-md">
-            <Input
-              ref={inputRef}
-              id={inputId}
-              label={label}
-              aria-label={ariaLabel}
-              type="search"
-              // Keeps the browser from saving the term or restoring it on Back.
-              autoComplete="off"
-              value={query}
-              onChange={handleChange}
-              placeholder={placeholder}
-              maxLength={MAX_SEARCH_LENGTH}
-            />
-          </div>
+      <div className="flex items-center gap-3 mb-3">
+        <label htmlFor={inputId} className="label sr-only sm:not-sr-only sm:whitespace-nowrap">{label}</label>
+        <div className="flex-1 max-w-sm">
+          <Input
+            ref={inputRef}
+            id={inputId}
+            aria-label={ariaLabel}
+            type="search"
+            // Keeps the browser from saving the term or restoring it on Back.
+            autoComplete="off"
+            value={query}
+            onChange={handleChange}
+            placeholder={placeholder}
+            maxLength={MAX_SEARCH_LENGTH}
+          />
         </div>
-        {toolbar}
+        <div className="ml-auto">{toolbar}</div>
       </div>
 
       {/* Always mounted, so assistive tech has a change to announce (Rule 13). */}
@@ -226,7 +225,7 @@ export function ListSearch<T>({
         <Button
           variant="secondary"
           size="sm"
-          className="mt-3"
+          className="mt-2"
           onClick={() => {
             // This button is about to unmount; don't drop keyboard focus.
             inputRef.current?.focus();
@@ -243,9 +242,9 @@ export function ListSearch<T>({
             <nav
               ref={pagerRef}
               aria-label="Search results pagination"
-              className="mt-4 flex items-center justify-between"
+              className={PAGER_NAV_CLASSES}
             >
-              <p className="text-fn-sm text-fn-text-secondary">
+              <p>
                 Page {result.page} of {totalPages} · {count}
               </p>
               <div className="flex gap-2">
@@ -283,7 +282,6 @@ function PagerButton({
   return (
     <Button
       variant="secondary"
-      size="sm"
       aria-disabled={!available}
       className={available ? '' : 'opacity-50 cursor-not-allowed'}
       onClick={available ? onClick : undefined}

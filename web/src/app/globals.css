@@ -1,5 +1,6 @@
 @import '../../design-system/design-tokens-teal.css';
 @import '../../design-system/components.css';
+@import '../../design-system/workspace.css';
 
 @tailwind base;
 @tailwind components;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { Alert, Button, Card, CardContent } from '@/components/ui';
+import { Alert, Button } from '@/components/ui';
 import { updatePatientContextAction } from '@/actions/patients';
 import { usePhiCleanup } from '@/hooks/use-phi-cleanup';
 import { trackSave } from '@/lib/pending-saves';
@@ -87,111 +87,110 @@ export function PatientContextField({ patient }: PatientContextFieldProps): Reac
   }
 
   return (
-    <Card>
-      <CardContent>
-        {/* Unconditional aria-live region (Rule 13) */}
-        <div aria-live="polite" aria-atomic="true" className="sr-only">
-          {announcement}
+    <>
+      {/* Unconditional aria-live region (Rule 13) */}
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </div>
+
+      {errorCode && (
+        <Alert variant="error" className="mb-3">
+          {mapPatientError(errorCode)}
+        </Alert>
+      )}
+
+      <div className="flex items-start justify-between gap-3 mb-2">
+        <div>
+          <h2
+            id={`context-heading-${patient.id}`}
+            className="text-fn-lg font-semibold text-fn-text-primary"
+          >
+            Patient context
+          </h2>
+          <p className="text-fn-text-secondary">
+            Injected into future notes generated for this patient. Max {MAX_CONTEXT} characters.
+          </p>
         </div>
-
-        {errorCode && (
-          <Alert variant="error" className="mb-4">
-            {mapPatientError(errorCode)}
-          </Alert>
+        {!editing && (
+          <Button
+            variant="secondary"
+            size="sm"
+            type="button"
+            onClick={handleEdit}
+            aria-label="Edit patient context"
+          >
+            Edit
+          </Button>
         )}
+      </div>
 
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div>
-            <h2
-              id={`context-heading-${patient.id}`}
-              className="text-fn-base font-semibold text-fn-text-primary"
+      {!editing ? (
+        <div
+          aria-labelledby={`context-heading-${patient.id}`}
+          className="text-fn-base text-fn-text-primary whitespace-pre-wrap break-words"
+        >
+          {savedValue ? (
+            savedValue
+          ) : (
+            <span className="text-fn-text-secondary italic">
+              No context saved yet.
+            </span>
+          )}
+        </div>
+      ) : (
+        <div>
+          <label
+            htmlFor={`context-${patient.id}`}
+            className="sr-only"
+          >
+            Patient context
+          </label>
+          <PilotReminder id={`context-reminder-${patient.id}`} className="mb-2" />
+          <textarea
+            id={`context-${patient.id}`}
+            name="context"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            maxLength={MAX_CONTEXT}
+            rows={5}
+            placeholder="Chronic L knee pain. Hx TKA 2024."
+            className="input-field block w-full px-3 py-2"
+            disabled={isPending}
+            aria-describedby={`${pilotMode ? `context-reminder-${patient.id} ` : ''}context-hint-${patient.id}`}
+          />
+          <div className="mt-1 flex items-center justify-between">
+            <p
+              id={`context-hint-${patient.id}`}
+              className="text-fn-xs text-fn-text-secondary"
             >
-              Patient context
-            </h2>
-            <p className="text-fn-xs text-fn-text-secondary mt-0.5">
-              Injected into future notes generated for this patient. Max {MAX_CONTEXT} characters.
+              {tooLong ? 'Over the character limit.' : 'Save or cancel your changes.'}
+            </p>
+            <p className="text-fn-xs text-fn-text-secondary tabular-nums">
+              {value.length} / {MAX_CONTEXT}
             </p>
           </div>
-          {!editing && (
+
+          <div className="mt-3 flex items-center justify-end gap-2">
             <Button
               variant="secondary"
               type="button"
-              onClick={handleEdit}
-              aria-label="Edit patient context"
-            >
-              Edit
-            </Button>
-          )}
-        </div>
-
-        {!editing ? (
-          <div
-            aria-labelledby={`context-heading-${patient.id}`}
-            className="text-fn-base text-fn-text-primary whitespace-pre-wrap break-words"
-          >
-            {savedValue ? (
-              savedValue
-            ) : (
-              <span className="text-fn-text-secondary italic">
-                No context saved yet.
-              </span>
-            )}
-          </div>
-        ) : (
-          <div>
-            <label
-              htmlFor={`context-${patient.id}`}
-              className="sr-only"
-            >
-              Patient context
-            </label>
-            <PilotReminder id={`context-reminder-${patient.id}`} className="mb-3" />
-            <textarea
-              id={`context-${patient.id}`}
-              name="context"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              maxLength={MAX_CONTEXT}
-              rows={5}
-              placeholder="Chronic L knee pain. Hx TKA 2024."
-              className="input-field w-full px-3 py-2"
+              onClick={handleCancel}
               disabled={isPending}
-              aria-describedby={`${pilotMode ? `context-reminder-${patient.id} ` : ''}context-hint-${patient.id}`}
-            />
-            <div className="mt-1.5 flex items-center justify-between">
-              <p
-                id={`context-hint-${patient.id}`}
-                className="text-fn-xs text-fn-text-secondary"
-              >
-                {tooLong ? 'Over the character limit.' : 'Save or cancel your changes.'}
-              </p>
-              <p className="text-fn-xs text-fn-text-secondary tabular-nums">
-                {value.length} / {MAX_CONTEXT}
-              </p>
-            </div>
-
-            <div className="mt-4 flex items-center justify-end gap-3">
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={handleCancel}
-                disabled={isPending}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                onClick={handleSave}
-                loading={isPending}
-                disabled={tooLong}
-              >
-                Save
-              </Button>
-            </div>
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={handleSave}
+              loading={isPending}
+              disabled={tooLong}
+            >
+              Save
+            </Button>
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      )}
+    </>
   );
 }

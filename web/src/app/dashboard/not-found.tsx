@@ -2,15 +2,15 @@ import Link from 'next/link';
 
 export default function DashboardNotFound() {
   return (
-    <main id="main-content" tabIndex={-1} className="flex items-center justify-center py-32">
-      <div className="text-center max-w-md px-6">
-        <h1 className="text-2xl font-bold text-fn-text-primary mb-4">
+    <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:px-6">
+      <div className="max-w-md">
+        <h1 className="text-fn-xl font-semibold tracking-fn-tight text-fn-text-primary mb-1">
           Page not found
         </h1>
-        <p className="text-fn-text-secondary mb-6">
+        <p className="text-fn-text-secondary mb-3">
           The page you&apos;re looking for doesn&apos;t exist or has been moved.
         </p>
-        <Link href="/dashboard" className="link">
+        <Link href="/dashboard" className="link touch-link">
           Return to Dashboard
         </Link>
       </div>

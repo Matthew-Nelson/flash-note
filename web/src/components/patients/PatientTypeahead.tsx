@@ -256,14 +256,14 @@ export function PatientTypeahead({
               if (hasSearched) setOpen(true);
             }}
             placeholder={placeholder}
-            className="input-field w-full px-3 py-2.5 pr-10 text-fn-base min-h-[44px]"
+            className="input-field w-full px-3 pr-10 text-fn-base"
           />
           {selectedPatient && (
             <button
               type="button"
               aria-label="Clear selected patient"
               onClick={handleClear}
-              className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-fn-text-secondary hover:text-fn-text-primary cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-h-fn-control min-w-fn-control text-fn-text-secondary hover:text-fn-text-primary cursor-pointer"
             >
               <svg
                 className="w-4 h-4"
@@ -295,7 +295,7 @@ export function PatientTypeahead({
             inputRef.current?.focus();
             setOpen(!open);
           }}
-          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-fn-base border border-fn-border text-fn-text-secondary hover:bg-fn-slate-50 cursor-pointer"
+          className="inline-flex items-center justify-center min-h-fn-control min-w-fn-control rounded-fn-base border border-fn-border text-fn-text-secondary hover:bg-fn-slate-50 cursor-pointer"
         >
           <svg
             className="w-4 h-4"
@@ -314,7 +314,7 @@ export function PatientTypeahead({
         </button>
       </div>
 
-      <p id={helperId} className="mt-1.5 text-fn-xs text-fn-text-secondary">
+      <p id={helperId} className="mt-1 text-fn-xs text-fn-text-secondary">
         {helperText}
       </p>
 
@@ -338,7 +338,7 @@ export function PatientTypeahead({
               role="option"
               aria-selected="false"
               aria-disabled="true"
-              className="px-3 py-2 text-fn-base text-fn-text-secondary min-h-[44px] flex items-center"
+              className="px-3 py-2 text-fn-base text-fn-text-secondary min-h-fn-control flex items-center"
             >
               {failed ? 'Patient search unavailable. Please try again.' : `No patients match "${query}"`}
             </li>
@@ -351,7 +351,7 @@ export function PatientTypeahead({
               aria-selected={idx === activeIdx}
               onMouseDown={() => handleSelect(patient)}
               onMouseEnter={() => setActiveIdx(idx)}
-              className={`px-3 py-2 text-fn-base cursor-pointer min-h-[44px] flex items-center ${
+              className={`px-3 py-1 text-fn-base cursor-pointer min-h-fn-control flex items-center ${
                 idx === activeIdx ? 'bg-fn-primary-light' : ''
               }`}
             >
@@ -368,7 +368,7 @@ export function PatientTypeahead({
               role="option"
               aria-selected="false"
               aria-disabled="true"
-              className="px-3 py-2 text-fn-xs text-fn-text-secondary min-h-[44px] flex items-center border-t border-fn-border"
+              className="px-3 py-2 text-fn-xs text-fn-text-secondary min-h-fn-control flex items-center border-t border-fn-border"
             >
               Showing first {MAX_RESULTS} — refine your search to see more.
             </li>

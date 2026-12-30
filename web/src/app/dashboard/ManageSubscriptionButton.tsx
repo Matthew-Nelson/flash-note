@@ -44,10 +44,12 @@ export function ManageSubscriptionButton({
 
   return (
     <>
-      <Button variant="secondary" onClick={handleClick} loading={loading} disabled={loading}>
+      <Button variant="secondary" size="sm" onClick={handleClick} loading={loading} disabled={loading}>
         {label}
       </Button>
-      {error && <p className="text-fn-error text-sm mt-2">{error}</p>}
+      <div aria-live="assertive">
+        {error && <p className="text-fn-error text-sm mt-1">{error}</p>}
+      </div>
     </>
   );
 }

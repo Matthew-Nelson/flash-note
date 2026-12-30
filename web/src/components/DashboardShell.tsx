@@ -128,7 +128,7 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
       ) : (
         <SidebarContext.Provider value={{ openSidebar }}>
           <DraftContext.Provider value={drafts}>
-            <div className="flex min-h-screen">
+            <div className="fn-workspace flex min-h-screen">
               <Sidebar
                 user={user}
                 isOpen={sidebarOpen}

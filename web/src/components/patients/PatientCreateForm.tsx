@@ -99,19 +99,19 @@ export function PatientCreateForm({ inline }: {
   }
 
   return (
-    <form ref={formRef} method="post" onSubmit={handleSubmit} noValidate className="max-w-fn-content">
+    <form ref={formRef} method="post" onSubmit={handleSubmit} noValidate>
       {/* Unconditional aria-live region (Rule 13) */}
       <div aria-live="assertive" aria-atomic="true">
         {errorCode && (
-          <Alert variant="error" className="mb-5">
+          <Alert variant="error" className="mb-3">
             {mapPatientError(errorCode)}
           </Alert>
         )}
       </div>
 
-      <PilotReminder id="new-patient-reminder" className="mb-5" />
+      <PilotReminder id="new-patient-reminder" className="mb-3" />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Input
           label="First name *"
           name="firstName"
@@ -146,7 +146,7 @@ export function PatientCreateForm({ inline }: {
         <div>
           <label
             htmlFor="pronoun"
-            className="label block text-fn-base font-semibold mb-1.5"
+            className="label block text-fn-sm"
           >
             Pronoun
           </label>
@@ -159,7 +159,7 @@ export function PatientCreateForm({ inline }: {
                 e.target.value as '' | 'he/him' | 'she/her' | 'they/them' | 'other',
               )
             }
-            className="input-field w-full px-3 py-2.5 min-h-[44px]"
+            className="input-field w-full px-3"
             disabled={isPending}
           >
             <option value="">Select…</option>
@@ -194,10 +194,10 @@ export function PatientCreateForm({ inline }: {
         />
       </div>
 
-      <div className="mt-5">
+      <div className="mt-3">
         <label
           htmlFor="context"
-          className="label block text-fn-base font-semibold mb-1.5"
+          className="label block text-fn-sm"
         >
           Patient context
         </label>
@@ -207,29 +207,29 @@ export function PatientCreateForm({ inline }: {
           value={context}
           onChange={(e) => setContext(e.target.value)}
           maxLength={2000}
-          rows={5}
+          rows={4}
           placeholder="Chronic L knee pain. Hx TKA 2024."
-          className="input-field w-full px-3 py-2"
+          className="input-field block w-full px-3 py-2"
           disabled={isPending}
           aria-describedby="context-hint"
         />
-        <p id="context-hint" className="mt-1.5 text-fn-xs text-fn-text-secondary">
+        <p id="context-hint" className="mt-1 text-fn-sm text-fn-text-secondary">
           Optional. Injected into future notes generated for this patient.
         </p>
         {fieldErrors?.context && (
-          <p role="alert" className="mt-1 text-fn-xs text-fn-error">
+          <p role="alert" className="mt-1 text-fn-sm text-fn-error">
             Validation failed
           </p>
         )}
       </div>
 
-      <div className="mt-6 flex items-center justify-end gap-3">
+      <div className="mt-3 flex items-center justify-end gap-2">
         {inline ? (
           <Button variant="secondary" type="button" disabled={isPending} onClick={inline.onCancel}>
             Cancel
           </Button>
         ) : (
-          <Link href="/dashboard/patients" className="btn-secondary px-4 py-2.5">Cancel</Link>
+          <Link href="/dashboard/patients" className="btn-secondary px-4">Cancel</Link>
         )}
         <Button type="submit" variant="primary" loading={isPending}>
           Save patient

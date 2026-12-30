@@ -12,11 +12,9 @@ import type { NoteType } from '@/lib/types';
 import { TopBar } from '@/components/TopBar';
 import { AnnounceLoading, ListLoadingStatus } from '@/components/ListLoadingStatus';
 import { PagerNav } from '@/components/ListPager';
+import { PAGER_LINK_CLASSES, PAGER_NAV_CLASSES } from '@/components/pager-classes';
 import { NoteListTable, NoteListTableSkeleton } from '@/components/notes/NoteListTable';
 import { SearchNotes } from '@/components/notes/SearchNotes';
-
-const PAGER_LINK_CLASSES =
-  'btn-secondary inline-flex min-h-[44px] items-center justify-center px-3 py-1.5 text-sm';
 
 interface Props {
   // Next.js resolves a repeated param (?page=1&page=2) to string[], so this mirrors
@@ -46,7 +44,7 @@ export default async function NotesPage({ searchParams }: Props) {
   return (
     <>
       <TopBar title="Notes" />
-      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6">
+      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:px-6">
         <ListLoadingStatus>
           <SearchNotes
             // New on every server render: a click on the sidebar link for this list
@@ -56,7 +54,7 @@ export default async function NotesPage({ searchParams }: Props) {
             noteType={noteType}
             patientId={patientId}
             toolbar={
-              <Link href="/dashboard/notes/new" className="btn-primary mb-4 px-4 py-2.5 text-sm">
+              <Link href="/dashboard/notes/new" className="btn-primary px-3 whitespace-nowrap">
                 New note
               </Link>
             }
@@ -130,8 +128,8 @@ export async function NotesTable({ userId, patientId, noteType, page }: NotesTab
   return (
     <>
       {notes.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 px-5 text-center border-y border-fn-border">
-          <h2 className="display-type text-3xl text-fn-text-primary mb-2">
+        <div className="py-4 border-y border-fn-border">
+          <h2 className="text-fn-lg font-semibold text-fn-text-primary">
             {isFiltered ? 'No matching notes' : 'No notes yet'}
           </h2>
           <p className="text-fn-sm text-fn-text-secondary max-w-md">
@@ -147,9 +145,9 @@ export async function NotesTable({ userId, patientId, noteType, page }: NotesTab
       <PagerNav
         label="Notes pagination"
         visible={totalPages > 1}
-        className="mt-4 flex items-center justify-between"
+        className={PAGER_NAV_CLASSES}
       >
-        <p className="text-fn-sm text-fn-text-secondary">
+        <p>
           Page {page} of {totalPages} · {total} {total === 1 ? 'note' : 'notes'}
         </p>
         <div className="flex gap-2">

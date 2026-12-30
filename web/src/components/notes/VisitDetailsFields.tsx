@@ -23,10 +23,10 @@ export function VisitDetailsFields({
   visitDate, onVisitDateChange, today, validVisitDate, hydrated, isPending,
 }: VisitDetailsFieldsProps) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 items-start gap-3 sm:gap-4 p-4 sm:p-6">
+    <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-2 items-start gap-3 p-3">
       {/* Note Type (Template) */}
       <div>
-        <label htmlFor="noteType" className="label block text-fn-sm mb-1.5">
+        <label htmlFor="noteType" className="label block text-fn-sm">
           Note Type
         </label>
         <select
@@ -37,7 +37,7 @@ export function VisitDetailsFields({
             const value = e.target.value;
             if (value in NOTE_TYPE_LABELS) onNoteTypeChange(value as NoteType);
           }}
-          className="input-field w-full px-3 py-2.5 text-fn-base"
+          className="input-field w-full px-3 text-fn-base"
           disabled={isPending}
         >
           {(Object.keys(NOTE_TYPE_LABELS) as NoteType[]).map((type) => (
@@ -50,7 +50,7 @@ export function VisitDetailsFields({
 
       {/* Modality */}
       <div>
-        <label htmlFor="modality" className="label block text-fn-sm mb-1.5">
+        <label htmlFor="modality" className="label block text-fn-sm">
           Modality
         </label>
         <select
@@ -61,7 +61,7 @@ export function VisitDetailsFields({
             const value = e.target.value;
             if (value === 'in_person' || value === 'telehealth') onModalityChange(value);
           }}
-          className="input-field w-full px-3 py-2.5 text-fn-base"
+          className="input-field w-full px-3 text-fn-base"
           disabled={isPending}
         >
           <option value="in_person">In Person</option>
@@ -70,9 +70,9 @@ export function VisitDetailsFields({
       </div>
       {/* Duration */}
       <div>
-        <label htmlFor="duration" className="label block text-fn-sm mb-1.5">
+        <label htmlFor="duration" className="label block text-fn-sm">
           Duration{' '}
-          <span className="text-fn-text-secondary text-fn-2xs">(optional)</span>
+          <span className="text-fn-text-secondary text-fn-2xs leading-none">(optional)</span>
         </label>
         <input
           id="duration"
@@ -85,7 +85,7 @@ export function VisitDetailsFields({
           min={1}
           max={480}
           placeholder="45 min"
-          className="input-field w-full px-3 py-2.5 text-fn-base"
+          className="input-field w-full px-3 text-fn-base"
           disabled={isPending}
         />
         <div aria-live="assertive">
@@ -98,7 +98,7 @@ export function VisitDetailsFields({
       </div>
 
       <div>
-        <label htmlFor="visitDate" className="label block text-fn-sm mb-1.5">
+        <label htmlFor="visitDate" className="label block text-fn-sm">
           Visit date
         </label>
         <input
@@ -113,7 +113,7 @@ export function VisitDetailsFields({
           disabled={!hydrated || isPending}
           aria-invalid={!validVisitDate}
           aria-describedby="visit-date-error"
-          className="input-field min-w-0 w-full px-3 py-2.5 text-fn-base"
+          className="input-field min-w-0 w-full px-3 text-fn-base"
         />
         <p id="visit-date-error" aria-live="assertive" className="text-sm text-fn-error">
           {!validVisitDate && (visitDate ? 'Enter a visit date on or before today.' : 'Enter the visit date.')}

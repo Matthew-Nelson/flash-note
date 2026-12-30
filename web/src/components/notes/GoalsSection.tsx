@@ -37,7 +37,7 @@ export function GoalsSection({ goals }: { goals: GoalsData }) {
 
   function renderGoals(items: GoalItem[]) {
     return (
-      <ul className="space-y-2">
+      <ul className="space-y-1.5">
         {items.map((goal, i) => (
           <li key={i} className="flex items-start gap-2">
             <GoalStatusBadge status={goal.status} />
@@ -54,19 +54,19 @@ export function GoalsSection({ goals }: { goals: GoalsData }) {
   }
 
   return (
-    <div className="card p-4">
-      <h3 className="text-fn-sm font-semibold text-fn-text-primary uppercase tracking-wide mb-3">
+    <div className="p-3 print:px-0">
+      <h3 className="label-caps text-fn-text-primary mb-1">
         Goals
       </h3>
       {hasShortTerm && (
-        <div className="mb-4">
-          <p className="text-fn-2xs font-medium text-fn-text-secondary mb-2">Short-Term:</p>
+        <div className="mb-2">
+          <p className="text-fn-2xs font-medium text-fn-text-secondary mb-1">Short-Term:</p>
           {renderGoals(goals.shortTerm!)}
         </div>
       )}
       {hasLongTerm && (
         <div>
-          <p className="text-fn-2xs font-medium text-fn-text-secondary mb-2">Long-Term:</p>
+          <p className="text-fn-2xs font-medium text-fn-text-secondary mb-1">Long-Term:</p>
           {renderGoals(goals.longTerm!)}
         </div>
       )}

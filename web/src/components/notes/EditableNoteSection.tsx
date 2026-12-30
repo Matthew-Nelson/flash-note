@@ -12,6 +12,7 @@ import { Alert, Button } from '@/components/ui';
 import type { NoteSection } from '@/lib/types';
 
 import { mapNoteError } from './error-messages';
+import { SOAP_BODY, SOAP_GUTTER, SOAP_LABEL, SOAP_SECTION } from './soap-section';
 import { VersionHistory } from './VersionHistory';
 import type { NoteVersionWithSection } from '@/lib/types';
 
@@ -166,11 +167,14 @@ export function EditableNoteSection({
   }
 
   return (
-    <section aria-labelledby={`section-${section.sectionId}-title`} className="mb-6">
-      <header className="flex items-center justify-between mb-2">
+    <section
+      aria-labelledby={`section-${section.sectionId}-title`}
+      className={SOAP_SECTION}
+    >
+      <header className={SOAP_GUTTER}>
         <h3
           id={`section-${section.sectionId}-title`}
-          className="text-fn-lg font-semibold text-fn-text-primary"
+          className={SOAP_LABEL}
         >
           {section.title}
         </h3>
@@ -187,91 +191,93 @@ export function EditableNoteSection({
         )}
       </header>
 
-      {/* Always present, so that what appears in it is announced (Rule 13) */}
-      <div aria-live="assertive">
-        {conflict && (
-          <Alert variant="error" className="mb-3">
-            <div>
-              <p className="font-semibold mb-2">
-                This note was modified elsewhere. Refresh to see the latest version.
-              </p>
-              <div className="flex gap-2">
-                <Button variant="secondary" size="sm" onClick={handleRefresh}>
-                  Refresh
-                </Button>
-                <Button variant="secondary" size="sm" onClick={handleCopyChanges}>
-                  Copy my changes
-                </Button>
+      <div className={SOAP_BODY}>
+        {/* Always present, so that what appears in it is announced (Rule 13) */}
+        <div aria-live="assertive">
+          {conflict && (
+            <Alert variant="error" className="mb-3">
+              <div>
+                <p className="font-semibold mb-2">
+                  This note was modified elsewhere. Refresh to see the latest version.
+                </p>
+                <div className="flex gap-2">
+                  <Button variant="secondary" size="sm" onClick={handleRefresh}>
+                    Refresh
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={handleCopyChanges}>
+                    Copy my changes
+                  </Button>
+                </div>
               </div>
-            </div>
-          </Alert>
-        )}
-        {tracked.changedElsewhere && !conflict && (
-          <Alert variant="error" className="mb-3">
-            <p className="font-semibold mb-2">
-              {canSaveAgain && 'Your text isn’t saved yet. '}
-              This section was changed elsewhere. Saving will replace this latest text:
-            </p>
-            <p className="whitespace-pre-wrap">{originalContent}</p>
-          </Alert>
-        )}
-        {canSaveAgain && isDirty && !tracked.changedElsewhere && (
-          <Alert variant="warning" className="mb-3">
-            This section isn’t saved yet. The rest of the note has changed, so check it, then save again.
-          </Alert>
-        )}
-        {errorCode && !conflict && (
-          <Alert variant="error" className="mb-3">{mapNoteError(errorCode)}</Alert>
-        )}
-      </div>
-
-      {/* Save confirmation (polite) */}
-      <div aria-live="polite" className="sr-only">
-        {savedMessage}
-      </div>
-
-      {mode === 'read' ? (
-        <div className="whitespace-pre-wrap text-fn-base text-fn-text-primary">
-          {originalContent}
+            </Alert>
+          )}
+          {tracked.changedElsewhere && !conflict && (
+            <Alert variant="error" className="mb-3">
+              <p className="font-semibold mb-2">
+                {canSaveAgain && 'Your text isn’t saved yet. '}
+                This section was changed elsewhere. Saving will replace this latest text:
+              </p>
+              <p className="whitespace-pre-wrap">{originalContent}</p>
+            </Alert>
+          )}
+          {canSaveAgain && isDirty && !tracked.changedElsewhere && (
+            <Alert variant="warning" className="mb-3">
+              This section isn’t saved yet. The rest of the note has changed, so check it, then save again.
+            </Alert>
+          )}
+          {errorCode && !conflict && (
+            <Alert variant="error" className="mb-3">{mapNoteError(errorCode)}</Alert>
+          )}
         </div>
-      ) : (
-        <div>
-          <label htmlFor={`section-${section.sectionId}-editor`} className="sr-only">
-            Edit {section.title}
-          </label>
-          <textarea
-            ref={textRef}
-            id={`section-${section.sectionId}-editor`}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            rows={8}
-            maxLength={10000}
-            className="input-field w-full px-3 py-2 resize-y"
-            disabled={isSaving}
-          />
-          <div className="mt-2 flex gap-2 justify-end">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleDiscard}
-              disabled={isSaving}
-            >
-              Discard changes
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => void handleSave()}
-              loading={isSaving}
-              aria-busy={isSaving}
-            >
-              {isSaving ? 'Saving…' : 'Save section'}
-            </Button>
+
+        {/* Save confirmation (polite) */}
+        <div aria-live="polite" className="sr-only">
+          {savedMessage}
+        </div>
+
+        {mode === 'read' ? (
+          <div className="whitespace-pre-wrap break-words text-base leading-relaxed text-fn-text-primary">
+            {originalContent}
           </div>
-        </div>
-      )}
+        ) : (
+          <div>
+            <label htmlFor={`section-${section.sectionId}-editor`} className="sr-only">
+              Edit {section.title}
+            </label>
+            <textarea
+              ref={textRef}
+              id={`section-${section.sectionId}-editor`}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              rows={6}
+              maxLength={10000}
+              className="input-field block w-full px-3 py-2 text-base leading-relaxed resize-y"
+              disabled={isSaving}
+            />
+            <div className="mt-2 flex gap-2 justify-end">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleDiscard}
+                disabled={isSaving}
+              >
+                Discard changes
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void handleSave()}
+                loading={isSaving}
+                aria-busy={isSaving}
+              >
+                {isSaving ? 'Saving…' : 'Save section'}
+              </Button>
+            </div>
+          </div>
+        )}
 
-      <VersionHistory sectionId={section.sectionId} versions={versions} />
+        <VersionHistory sectionId={section.sectionId} versions={versions} />
+      </div>
     </section>
   );
 }

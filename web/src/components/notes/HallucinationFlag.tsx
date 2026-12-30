@@ -27,15 +27,17 @@ export function HallucinationFlag({ issues, headingId }: HallucinationFlagProps)
   return (
     <div aria-live="polite">
       {count > 0 && (
-        <Alert variant="warning" role="group" aria-labelledby={headingId} className="mb-4 text-sm print:hidden">
-          <h3 id={headingId} className="font-semibold">
-            Check {count} {count === 1 ? 'number' : 'numbers'} before saving
-          </h3>
-          <p className="mt-1">
-            {count === 1 ? 'This is' : 'These are'} in the draft, but we didn’t find{' '}
-            {count === 1 ? 'it' : 'them'} in your session notes or patient context.
-          </p>
-          <ul className="my-2 space-y-1">
+        <Alert variant="warning" role="group" aria-labelledby={headingId} className="mb-3 text-fn-sm print:hidden">
+          <div className="flex flex-wrap gap-x-2">
+            <h3 id={headingId} className="font-semibold">
+              Check {count} {count === 1 ? 'number' : 'numbers'} before saving
+            </h3>
+            <p>
+              {count === 1 ? 'This is' : 'These are'} in the draft, but we didn’t find{' '}
+              {count === 1 ? 'it' : 'them'} in your session notes or patient context.
+            </p>
+          </div>
+          <ul className="flex flex-wrap gap-x-6 my-1">
             {[...bySection].map(([title, texts]) => (
               <li key={title} className="break-words">
                 <strong>{title}:</strong> {[...texts].join(', ')}

@@ -12,7 +12,7 @@ async function writeToClipboard(text: string): Promise<boolean> {
   }
 }
 
-/** Icon-only copy button for individual SOAP sections. 44px minimum touch target. */
+/** Icon-only copy button for individual SOAP sections. Sits in the section's gutter from `xl`. */
 export function SectionCopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   const [fallbackText, setFallbackText] = useState<string | null>(null);
@@ -37,12 +37,12 @@ export function SectionCopyButton({ text, label }: { text: string; label: string
   }
 
   return (
-    <div>
+    <div className="relative">
       <button
         type="button"
         onClick={handleCopy}
         aria-label={label}
-        className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 text-fn-text-secondary hover:text-fn-text-primary transition-colors rounded border border-transparent hover:border-fn-border cursor-pointer"
+        className="inline-flex items-center justify-center min-w-fn-control min-h-fn-control px-1 text-fn-text-secondary hover:text-fn-text-primary transition-colors rounded border border-transparent hover:border-fn-border cursor-pointer"
       >
         {copied ? (
           <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
@@ -58,7 +58,8 @@ export function SectionCopyButton({ text, label }: { text: string; label: string
         {copied ? 'Copied to clipboard' : ''}
       </span>
       {fallbackText !== null && (
-        <div className="mt-2">
+        // The gutter is too narrow for it
+        <div className="mt-2 xl:absolute xl:z-10 xl:w-80 xl:p-2 xl:rounded-fn-base xl:border xl:border-fn-border xl:bg-fn-bg-card">
           <p className="text-fn-2xs text-fn-text-secondary mb-1">
             Clipboard unavailable — Select All to copy manually:
           </p>
@@ -116,7 +117,7 @@ export function FullCopyButton({
         ref={copyRef}
         onClick={handleCopy}
         aria-label={label}
-        className="inline-flex min-h-[44px] items-center gap-2 px-3 py-2 btn-secondary text-fn-sm font-medium cursor-pointer"
+        className="btn-secondary gap-2 px-3"
       >
         {copied ? (
           <>
@@ -151,7 +152,7 @@ export function FullCopyButton({
           />
           <button
             type="button"
-            className="min-h-[44px] text-sm text-fn-primary underline"
+            className="min-h-fn-control text-sm text-fn-primary underline"
             onClick={() => {
               setManualCopy(false);
               copyRef.current?.focus();

@@ -46,14 +46,14 @@ function renderInTable(rowElement: React.ReactElement) {
 describe('NoteRow', () => {
   it('renders date as link to note detail', () => {
     renderInTable(<NoteRow note={note()} />);
-    const link = screen.getByRole('link', { name: /Created.*2026/ });
+    const link = screen.getByRole('link', { name: 'Visit undated' });
     expect(link).toHaveAttribute('href', '/dashboard/notes/55555555-5555-5555-5555-555555555555');
   });
 
   it('shows the calendar visit date separately from the creation date', () => {
     renderInTable(<NoteRow note={note({ visitDate: '2026-04-17' })} />);
-    expect(screen.getByText('Visit 4/17/2026')).toBeVisible();
-    expect(screen.getByRole('link', { name: /Created.*2026/ })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Visit 4/17/2026' })).toBeVisible();
+    expect(screen.getAllByRole('cell')[4]).toHaveTextContent(/^Created .*2026$/);
   });
 
   it('renders patient name as link to patient detail when note has patient', () => {

@@ -45,7 +45,7 @@ describe.each([true, false])('fictional patients reminder (pilot=%s)', (pilotMod
 
   it('is on the patient info form while editing', async () => {
     show(<PatientInfoCard patient={patient} />);
-    await click('Edit');
+    await click('Edit patient info');
     expectReminder();
   });
 

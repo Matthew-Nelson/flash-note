@@ -62,50 +62,42 @@ export default async function PatientDetailPage({ params }: Props) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 p-4 sm:p-6 w-full max-w-fn-content mx-auto"
+        className="flex-1 p-4 sm:px-6 w-full max-w-6xl"
       >
         <ClientPatientDetail patient={patient}>
-          <h1 className="text-fn-2xl font-semibold tracking-fn-tight text-fn-text-primary">
+          <h1 className="text-fn-2xl font-semibold tracking-fn-tight break-words text-fn-text-primary mb-3">
             {patient.firstName} {patient.lastName}
           </h1>
 
-          <section aria-labelledby="patient-info-heading" className="mt-6">
-            <h2
-              id="patient-info-heading"
-              className="text-fn-lg font-semibold mb-3 text-fn-text-primary"
-            >
-              Patient info
-            </h2>
-            <PatientInfoCard patient={patient} />
-          </section>
+          <div className="grid xl:grid-cols-[20rem_minmax(0,1fr)] gap-x-6 gap-y-4">
+            <div className="min-w-0 space-y-4">
+              <section aria-labelledby="patient-info-heading" className="border-t border-fn-border pt-3">
+                <PatientInfoCard patient={patient} />
+              </section>
 
-          <section aria-labelledby="patient-context-heading" className="mt-8">
-            <h2
-              id="patient-context-heading"
-              className="text-fn-lg font-semibold mb-3 text-fn-text-primary"
-            >
-              Patient context
-            </h2>
-            <PatientContextField patient={patient} />
-          </section>
-
-          <section aria-labelledby="patient-notes-heading" className="mt-8">
-            <div className="flex items-center justify-between gap-4 mb-3">
-              <h2
-                id="patient-notes-heading"
-                className="text-fn-lg font-semibold text-fn-text-primary"
-              >
-                Notes
-              </h2>
-              <Link
-                href={`/dashboard/notes/new?patientId=${patient.id}`}
-                className="btn-primary inline-flex items-center justify-center min-h-[44px] px-4 py-2 text-fn-sm whitespace-nowrap"
-              >
-                New note
-              </Link>
+              <section aria-labelledby={`context-heading-${patient.id}`} className="border-t border-fn-border pt-3">
+                <PatientContextField patient={patient} />
+              </section>
             </div>
-            <PatientNotesTable patient={patient} notes={notes} />
-          </section>
+
+            <section aria-labelledby="patient-notes-heading" className="min-w-0 border-t border-fn-border pt-3">
+              <div className="flex items-center justify-between gap-4 mb-2">
+                <h2
+                  id="patient-notes-heading"
+                  className="text-fn-lg font-semibold text-fn-text-primary"
+                >
+                  Notes
+                </h2>
+                <Link
+                  href={`/dashboard/notes/new?patientId=${patient.id}`}
+                  className="btn-primary px-3 whitespace-nowrap [--fn-control-h:var(--fn-control-h-sm)]"
+                >
+                  New note
+                </Link>
+              </div>
+              <PatientNotesTable patient={patient} notes={notes} />
+            </section>
+          </div>
         </ClientPatientDetail>
       </main>
     </>

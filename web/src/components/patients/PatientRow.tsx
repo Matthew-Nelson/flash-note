@@ -41,8 +41,8 @@ export function PatientRow({ patient }: PatientRowProps): React.ReactElement {
   }
 
   return (
-    <tr className="border-b border-fn-border last:border-b-0 hover:bg-fn-bg-primary">
-      <td className="px-3 py-3 text-fn-base">
+    <tr role="row">
+      <td role="cell" className="font-semibold">
         <Link
           href={`/dashboard/patients/${patient.id}`}
           className="text-fn-primary hover:underline"
@@ -50,24 +50,26 @@ export function PatientRow({ patient }: PatientRowProps): React.ReactElement {
           {patient.firstName} {patient.lastName}
         </Link>
       </td>
-      <td className="px-3 py-3 text-fn-base text-fn-text-secondary tabular-nums">
+      <td role="cell" className="record-meta text-fn-text-secondary tabular-nums">
+        <span className="sm:hidden">DOB </span>
         {patient.dateOfBirth ? formatCalendarDate(patient.dateOfBirth) : '—'}
       </td>
-      <td className="px-3 py-3 text-fn-base text-fn-text-secondary">
+      <td role="cell" className="record-meta text-fn-text-secondary">
         {patient.pronoun ?? '—'}
       </td>
-      <td className="px-3 py-3 text-fn-base text-fn-text-secondary tabular-nums">
+      <td role="cell" className="record-meta text-fn-text-secondary tabular-nums">
+        <span className="sm:hidden">Added </span>
         <LocalDate date={patient.createdAt} />
       </td>
-      <td className="px-3 py-3 text-right">
+      <td role="cell" className="flex justify-end">
         <button
           type="button"
           aria-label={`Archive patient ${patient.firstName} ${patient.lastName}`}
           onClick={() => setDialogOpen(true)}
-          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-fn-text-secondary hover:text-fn-error cursor-pointer"
+          className="inline-flex items-center justify-center min-h-fn-control min-w-fn-control [--fn-control-h:var(--fn-control-h-sm)] text-fn-text-secondary hover:text-fn-error cursor-pointer"
         >
           <svg
-            className="w-5 h-5"
+            className="w-4 h-4"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"

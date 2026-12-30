@@ -9,25 +9,16 @@ interface NoteListTableProps {
 export function NoteListTable({ notes }: NoteListTableProps): React.ReactElement {
   return (
     <div className="rounded-fn-base border border-fn-border overflow-x-auto bg-fn-bg-card">
-      <table className="w-full">
+      <table role="table" className="record-table notes-table">
         <caption className="sr-only">Your notes</caption>
-        <thead className="bg-fn-bg-secondary">
-          <tr className="border-b border-fn-border">
-            <th scope="col" className="px-3 py-2 text-left text-fn-xs font-semibold uppercase tracking-fn-wider text-fn-text-secondary">
-              Date
-            </th>
-            <th scope="col" className="px-3 py-2 text-left text-fn-xs font-semibold uppercase tracking-fn-wider text-fn-text-secondary">
-              Type
-            </th>
-            <th scope="col" className="px-3 py-2 text-left text-fn-xs font-semibold uppercase tracking-fn-wider text-fn-text-secondary">
-              Patient
-            </th>
-            <th scope="col" className="px-3 py-2 text-left text-fn-xs font-semibold uppercase tracking-fn-wider text-fn-text-secondary">
-              Modality
-            </th>
-            <th scope="col" className="px-3 py-2 text-left text-fn-xs font-semibold uppercase tracking-fn-wider text-fn-text-secondary">
-              Preview
-            </th>
+        <thead>
+          <tr role="row">
+            <th role="columnheader" scope="col" className="label-caps">Visit</th>
+            <th role="columnheader" scope="col" className="label-caps">Patient</th>
+            <th role="columnheader" scope="col" className="label-caps">Type</th>
+            <th role="columnheader" scope="col" className="label-caps">Modality</th>
+            <th role="columnheader" scope="col" className="label-caps">Created</th>
+            <th role="columnheader" scope="col" className="label-caps record-preview">Preview</th>
           </tr>
         </thead>
         <tbody>
@@ -45,13 +36,13 @@ export function NoteListTableSkeleton(): React.ReactElement {
 
   return (
     <div
-      className="rounded-fn-base border border-fn-border overflow-hidden"
+      className="rounded-fn-base border border-fn-border overflow-hidden bg-fn-bg-card"
       aria-busy="true"
     >
-      <div className="bg-fn-bg-secondary h-10" aria-hidden="true" />
+      <div className="bg-fn-bg-secondary h-7 border-b border-fn-border" aria-hidden="true" />
       <ul className="divide-y divide-fn-border">
         {ghostRows.map((_, idx) => (
-          <li key={idx} className="px-4 py-4 grid grid-cols-5 gap-4 items-center">
+          <li key={idx} className="px-3 h-[73px] sm:h-[53px] xl:h-[calc(1.25rem+2*var(--fn-row-pad)+1px)] grid grid-cols-5 gap-3 items-center">
             <div className="h-4 rounded-fn-sm bg-fn-bg-secondary animate-fn-shimmer" />
             <div className="h-4 rounded-fn-sm bg-fn-bg-secondary animate-fn-shimmer" />
             <div className="h-4 rounded-fn-sm bg-fn-bg-secondary animate-fn-shimmer" />

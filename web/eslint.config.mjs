@@ -44,6 +44,12 @@ export default tseslint.config(
       'react-hooks/set-state-in-effect': 'error',
       'react-hooks/purity': 'error',
       'no-console': 'error',
+      // The recommended options, plus a td's own role. The rule takes a td for a gridcell, but
+      // workspace.css lays rows out as grids, and a browser may then drop the table roles unless they are explicit.
+      'jsx-a11y/no-interactive-element-to-noninteractive-role': [
+        'error',
+        { tr: ['none', 'presentation'], canvas: ['img'], td: ['cell'] },
+      ],
     },
     settings: {
       react: {

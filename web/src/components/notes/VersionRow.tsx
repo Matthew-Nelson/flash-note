@@ -44,7 +44,7 @@ export function VersionRow({ version, isCurrent }: VersionRowProps) {
 
   return (
     <li className="text-fn-sm">
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex flex-wrap items-center gap-x-2 sm:grid sm:grid-cols-[9rem_8rem_minmax(0,1fr)_auto]">
         <span className="font-medium">
           Version {version.version}
           {isCurrent && (
@@ -52,7 +52,7 @@ export function VersionRow({ version, isCurrent }: VersionRowProps) {
           )}
         </span>
         <span
-          className={`inline-block rounded-fn-sm px-1.5 py-0.5 text-fn-2xs font-semibold uppercase tracking-wider ${
+          className={`justify-self-start rounded-fn-sm px-1.5 text-fn-2xs font-semibold uppercase tracking-wider ${
             version.source === 'generated'
               ? 'bg-fn-bg-secondary text-fn-text-secondary border border-fn-border'
               : 'bg-fn-primary-light text-fn-primary border border-fn-border'
@@ -68,13 +68,13 @@ export function VersionRow({ version, isCurrent }: VersionRowProps) {
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="ml-auto text-fn-primary hover:underline"
+          className="ml-auto min-h-fn-control [--fn-control-h:var(--fn-control-h-sm)] text-fn-primary hover:underline"
         >
           {expanded ? 'Hide content' : 'Show content'}
         </button>
       </div>
       {expanded && (
-        <pre className="mt-2 whitespace-pre-wrap text-fn-sm bg-fn-bg-secondary p-2 rounded-fn-sm border border-fn-border">
+        <pre className="mb-2 whitespace-pre-wrap break-words font-sans text-fn-sm leading-relaxed bg-fn-bg-secondary p-2 rounded-fn-sm border border-fn-border">
           {version.content}
         </pre>
       )}

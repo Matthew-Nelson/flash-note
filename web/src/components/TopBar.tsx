@@ -17,13 +17,13 @@ export function TopBar({ title, backHref, hasPageHeading, children }: TopBarProp
   const { openSidebar } = useSidebar();
 
   return (
-    <header className="print:hidden sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 py-4 border-b border-fn-border bg-fn-bg-card">
-      <div className="flex items-center gap-1 sm:gap-3">
+    <header className="print:hidden sticky top-0 z-20 flex items-center justify-between h-fn-bar px-4 sm:px-6 border-b border-fn-border bg-fn-bg-card">
+      <div className="flex items-center gap-1 min-w-0">
         {/* Hamburger — visible on mobile only */}
         <button
           aria-label="Open navigation menu"
           onClick={event => openSidebar(event.currentTarget)}
-          className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center
+          className="lg:hidden -ml-2 min-w-fn-control min-h-fn-control flex items-center justify-center
                      rounded-fn-sm text-fn-text-secondary hover:bg-fn-bg-secondary transition-colors"
         >
           <svg
@@ -48,7 +48,7 @@ export function TopBar({ title, backHref, hasPageHeading, children }: TopBarProp
             onNavigate={event => { if (!confirmNavigation(backHref)) event.preventDefault(); }}
             href={backHref}
             aria-label="Go back"
-            className="w-[44px] h-[44px] flex items-center justify-center
+            className="lg:-ml-2 min-w-fn-control min-h-fn-control flex items-center justify-center
                        rounded-fn-sm text-fn-text-secondary hover:bg-fn-bg-secondary transition-colors"
           >
             <svg
@@ -68,7 +68,11 @@ export function TopBar({ title, backHref, hasPageHeading, children }: TopBarProp
           </Link>
         )}
 
-        <Title className="text-xl sm:text-fn-xl font-bold text-fn-text-primary tracking-fn-tight">
+        <Title
+          className={hasPageHeading
+            ? 'text-fn-sm font-medium text-fn-text-secondary'
+            : 'text-fn-lg font-semibold text-fn-text-primary'}
+        >
           {title}
         </Title>
       </div>

@@ -65,7 +65,7 @@ export default async function NoteDetailPage({ params }: Props) {
   return (
     <>
       <TopBar hasPageHeading title="Note" backHref="/dashboard/notes" />
-      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 w-full max-w-fn-content mx-auto">
+      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:px-6 w-full max-w-6xl">
         <ClientNoteDetail note={note} versions={versions} />
       </main>
     </>

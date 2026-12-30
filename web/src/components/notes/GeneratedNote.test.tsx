@@ -203,8 +203,8 @@ describe('GeneratedNote', () => {
     render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const copySubjective = screen.getByRole('button', { name: 'Copy Subjective section' });
-    expect(copySubjective.className).toContain('min-w-[44px]');
-    expect(copySubjective.className).toContain('min-h-[44px]');
+    expect(copySubjective.className).toContain('min-w-fn-control');
+    expect(copySubjective.className).toContain('min-h-fn-control');
   });
 
   it('section copy buttons are icon-only with aria-label', () => {

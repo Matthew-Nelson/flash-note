@@ -22,17 +22,20 @@ export function SessionNotesFields({
   return (
     <>
       {/* Session Notes textarea */}
-      <div className="px-4 sm:px-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-1 mb-2">
-          <label htmlFor="quickNotes" className="label text-lg">
+      <div className="px-3 pt-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 mb-1">
+          <label htmlFor="quickNotes" className="label text-fn-sm mr-auto">
             Session Notes <span className="text-fn-error">*</span>
           </label>
-          <span className="text-fn-sm text-fn-text-secondary tabular-nums">
+          <p className="hidden md:block text-fn-xs text-fn-text-secondary">
+            Press ⌘ Enter or Ctrl Enter in Session Notes to generate.
+          </p>
+          <span className="text-fn-xs text-fn-text-secondary tabular-nums">
             {wordCount} {wordCount === 1 ? 'word' : 'words'}
           </span>
         </div>
         {/* The new patient form above shows its own */}
-        {!creatingPatient && <PilotReminder id="session-notes-reminder" className="mb-3" />}
+        {!creatingPatient && <PilotReminder id="session-notes-reminder" className="mb-1 py-1" />}
         <textarea
           ref={quickNotesRef}
           id="quickNotes"
@@ -55,7 +58,7 @@ export function SessionNotesFields({
           maxLength={5000}
           rows={9}
           placeholder="Pt reports decreased L knee pain 5/10, AROM flexion 95deg, performed manual therapy and therapeutic exercise..."
-          className={`input-field w-full px-4 py-4 text-base leading-7 resize-y min-h-[220px] ${quickNotesInvalid ? 'input-field-error' : ''}`}
+          className={`input-field w-full block px-3 py-2 text-base leading-relaxed resize-y min-h-[220px] xl:min-h-[max(14rem,calc(100dvh-22rem))] ${quickNotesInvalid ? 'input-field-error' : ''}`}
           disabled={isPending}
         />
         <div aria-live="assertive">
@@ -67,10 +70,10 @@ export function SessionNotesFields({
         </div>
       </div>
 
-      <div className="px-4 sm:px-6 mt-4 mb-5">
-        <label htmlFor="patientContext" className="label block text-fn-sm mb-1.5">
+      <div className="p-3">
+        <label htmlFor="patientContext" className="label block text-fn-sm">
           Additional Context{' '}
-          <span className="text-fn-text-secondary text-fn-2xs">(optional)</span>
+          <span className="text-fn-text-secondary text-fn-2xs leading-none">(optional)</span>
         </label>
         <input
           id="patientContext"
@@ -86,7 +89,7 @@ export function SessionNotesFields({
           disabled={isPending}
         />
         {hasSavedContext && (
-          <p id="context-guidance" className="text-sm mt-2 text-fn-text-secondary">
+          <p id="context-guidance" className="text-sm mt-1 text-fn-text-secondary">
             {patientContext.trim()
               ? 'Move this text into Session Notes and clear this field to use the linked patient’s saved context.'
               : 'Saved patient context is applied automatically. Put visit-specific details in Session Notes.'}

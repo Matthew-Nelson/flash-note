@@ -91,7 +91,7 @@ describe('a rejected Server Action call', () => {
   it('keeps the edited patient details', async () => {
     const user = userEvent.setup();
     render(<PatientInfoCard patient={createMockPatient({ firstName: 'Jane' })} />);
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Edit patient info' }));
     await user.type(screen.getByLabelText('First name *'), 't');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 

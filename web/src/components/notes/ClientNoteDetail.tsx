@@ -15,6 +15,7 @@ import type { ClinicalNoteWithPatient, NoteVersionWithSection } from '@/lib/type
 import { EditableNoteSection } from './EditableNoteSection';
 import { mapNoteError } from './error-messages';
 import { OriginalSessionNotes } from './OriginalSessionNotes';
+import { SOAP_DOCUMENT } from './soap-section';
 import { SourceDisclosure } from './SourceDisclosure';
 
 interface ClientNoteDetailProps {
@@ -88,11 +89,16 @@ export function ClientNoteDetail(loaded: ClientNoteDetailProps) {
 
   return (
     <div>
-      <header className="flex items-center justify-between gap-4 mb-6">
-        <h1 className="text-fn-2xl font-semibold tracking-fn-tight text-fn-text-primary">
-          {NOTE_TYPE_LABELS[note.noteType]}
-          {note.patientFirstName && ` — ${note.patientFirstName} ${note.patientLastName ?? ''}`}
-        </h1>
+      <header className="flex items-start justify-between gap-4 mb-2">
+        <div className="flex flex-wrap items-baseline gap-x-3 min-w-0">
+          <h1 className="text-fn-2xl font-semibold tracking-fn-tight break-words min-w-0 text-fn-text-primary">
+            {NOTE_TYPE_LABELS[note.noteType]}
+            {note.patientFirstName && ` — ${note.patientFirstName} ${note.patientLastName ?? ''}`}
+          </h1>
+          {note.visitDate && (
+            <p className="text-fn-text-secondary tabular-nums">Visit {formatCalendarDate(note.visitDate)}</p>
+          )}
+        </div>
         <Button
           variant="secondary"
           size="sm"
@@ -103,23 +109,16 @@ export function ClientNoteDetail(loaded: ClientNoteDetailProps) {
         </Button>
       </header>
 
-      {note.visitDate && (
-        <p className="mb-4 text-fn-base text-fn-text-secondary">Visit {formatCalendarDate(note.visitDate)}</p>
-      )}
-
       {/* Saving requires shorthand, but the column only forbids NULL. */}
       {note.quickNotes.trim() && (
-        // Sized to the note text below, which is smaller than on the draft screen.
-        <div className="text-fn-base">
-          <OriginalSessionNotes
-            shorthand={note.quickNotes}
-            hint="The shorthand typed for this visit. Not part of the note below."
-          />
-        </div>
+        <OriginalSessionNotes
+          shorthand={note.quickNotes}
+          hint="The shorthand typed for this visit. Not part of the note below."
+        />
       )}
 
       {note.patientContext?.trim() && (
-        <div className="text-fn-base">
+        <div>
           {note.generationId ? (
             <SourceDisclosure
               title="Context given to the AI"
@@ -141,17 +140,21 @@ export function ClientNoteDetail(loaded: ClientNoteDetailProps) {
         <h2 id="note-sections-heading" className="sr-only">
           Note sections
         </h2>
-        {note.content.map((section) => (
-          <EditableNoteSection
-            key={section.sectionId}
-            noteId={note.id}
-            section={section}
-            expectedUpdatedAt={expectedUpdatedAt}
-            versions={versions}
-            onSaved={handleSaved}
-            onRefreshRequested={handleRefreshRequested}
-          />
-        ))}
+        <div className={SOAP_DOCUMENT}>
+          {note.content.map((section) => (
+            // The dividing rule goes on this, as it would recolour the section's own border
+            <div key={section.sectionId}>
+              <EditableNoteSection
+                noteId={note.id}
+                section={section}
+                expectedUpdatedAt={expectedUpdatedAt}
+                versions={versions}
+                onSaved={handleSaved}
+                onRefreshRequested={handleRefreshRequested}
+              />
+            </div>
+          ))}
+        </div>
       </section>
 
       <ConfirmDialog

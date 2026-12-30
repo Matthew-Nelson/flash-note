@@ -34,8 +34,8 @@ export function SearchNotes({
       mapError={mapNoteError}
       renderItems={(notes) => <NoteListTable notes={notes} />}
       renderEmpty={() => (
-        <div className="flex flex-col items-center justify-center py-16 px-5 text-center border-y border-fn-border">
-          <h2 className="display-type text-3xl text-fn-text-primary mb-2">No matching notes</h2>
+        <div className="py-4 border-y border-fn-border">
+          <h2 className="text-fn-lg font-semibold text-fn-text-primary">No matching notes</h2>
           <p className="text-fn-sm text-fn-text-secondary max-w-md">Try a different search term.</p>
         </div>
       )}

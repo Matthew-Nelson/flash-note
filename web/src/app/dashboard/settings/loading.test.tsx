@@ -50,11 +50,11 @@ describe('Settings Loading skeleton', () => {
   it('uses responsive padding matching settings page', () => {
     render(<Loading />);
     const statusRegion = screen.getByRole('status');
-    expect(statusRegion).toHaveClass('p-4', 'sm:p-6');
+    expect(statusRegion).toHaveClass('p-4', 'sm:px-6');
   });
 
-  it('uses the same centered column as the settings page', () => {
+  it('uses the same column width as the settings page', () => {
     const { container } = render(<Loading />);
-    expect(container.querySelector('.card')?.parentElement).toHaveClass('max-w-3xl', 'mx-auto');
+    expect(container.querySelector('.card')?.parentElement).toHaveClass('max-w-4xl');
   });
 });

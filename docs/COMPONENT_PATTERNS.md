@@ -56,7 +56,7 @@ Dark navigation panel. 240px fixed width, dark teal background.
   <ul className="flex-1 px-3 space-y-1">
     <li>
       <Link href="/dashboard"
-        className="flex items-center gap-3 px-3 py-2 min-h-[44px] rounded-fn-sm text-fn-sm font-medium
+        className="flex items-center gap-3 px-3 py-2 min-h-fn-control rounded-fn-sm text-fn-sm font-medium
                    text-fn-sidebar-text hover:bg-fn-sidebar-hover
                    aria-[current=page]:bg-fn-sidebar-active aria-[current=page]:text-fn-sidebar-text-active"
         aria-current="page">
@@ -69,7 +69,7 @@ Dark navigation panel. 240px fixed width, dark teal background.
   {/* CTA Button */}
   <div className="px-3 py-4">
     <Link href="/dashboard/notes/new"
-      className="flex items-center justify-center gap-2 w-full py-2.5 min-h-[44px] rounded-fn-base
+      className="flex items-center justify-center gap-2 w-full py-2.5 min-h-fn-control rounded-fn-base
                  bg-fn-primary-DEFAULT text-white text-fn-sm font-semibold
                  hover:bg-fn-accent-primary-hover transition-colors">
       <svg aria-hidden="true" .../>
@@ -102,7 +102,7 @@ Page header with optional back button, title/breadcrumbs, and action buttons.
 <header className="flex items-center justify-between px-6 py-4 border-b border-fn-border bg-fn-bg-card">
   <div className="flex items-center gap-3">
     <button aria-label="Go back" onClick={goBack}
-      className="w-[44px] h-[44px] flex items-center justify-center rounded-fn-sm
+      className="min-w-fn-control min-h-fn-control flex items-center justify-center rounded-fn-sm
                  text-fn-text-secondary hover:bg-fn-bg-secondary transition-colors">
       <svg aria-hidden="true" className="w-4 h-4" .../>
     </button>
@@ -311,11 +311,11 @@ The `Button` component (`web/src/components/ui/Button.tsx`) wraps these classes 
 
 ## 10. Icon Button
 
-Always requires `aria-label`. Interactive targets are 44px minimum (see the back button in `web/src/components/TopBar.tsx`); the 32px (`w-8 h-8`) examples elsewhere in this doc are compact in-card actions.
+Always requires `aria-label`. Targets are 44px minimum on touch devices. Signed-in pages use `min-w-fn-control min-h-fn-control`, which is 32px when there is only a mouse; see [Signed-in workspace](DESIGN_SYSTEM.md#signed-in-workspace).
 
 ```tsx
 <button aria-label="Copy to clipboard"
-  className="btn-ghost w-8 h-8 flex items-center justify-center rounded-fn-sm">
+  className="btn-ghost min-w-fn-control min-h-fn-control flex items-center justify-center rounded-fn-sm">
   <svg aria-hidden="true" className="w-4 h-4" .../>
 </button>
 ```

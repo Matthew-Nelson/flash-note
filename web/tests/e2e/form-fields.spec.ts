@@ -16,13 +16,13 @@ test.describe('Form fields', () => {
       heights[String(label)] = (await field.boundingBox())?.height ?? 0;
     }
     const all = Object.values(heights);
-    expect(Math.min(...all), JSON.stringify(heights)).toBeGreaterThanOrEqual(44);
+    expect(Math.min(...all), JSON.stringify(heights)).toBeGreaterThanOrEqual(32);
     expect(Math.max(...all) - Math.min(...all), JSON.stringify(heights)).toBeLessThanOrEqual(1);
 
     await page.goto('/dashboard/patients/new');
     const pronoun = page.getByLabel('Pronoun');
     await expect(pronoun).toBeVisible();
-    expect((await pronoun.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await pronoun.boundingBox())?.height).toBeGreaterThanOrEqual(32);
   });
 
   test('dropdown text fits on a small phone and when text is enlarged', { tag: '@webkit' }, async ({ page }) => {

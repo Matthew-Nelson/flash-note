@@ -140,7 +140,7 @@ export function ConfirmDialog({
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         tabIndex={-1}
-        className="outline-none relative w-full max-w-md rounded-fn-base bg-white p-6 shadow-lg"
+        className="outline-none relative w-full max-w-md rounded-fn-base bg-white p-4 text-left whitespace-normal shadow-lg"
       >
         <h2
           id={titleId}
@@ -148,7 +148,7 @@ export function ConfirmDialog({
         >
           {title}
         </h2>
-        <div id={bodyId} className="mt-4 text-fn-base text-fn-text-secondary">
+        <div id={bodyId} className="mt-2 text-fn-base text-fn-text-secondary">
           {body}
         </div>
 
@@ -163,12 +163,12 @@ export function ConfirmDialog({
         </div>
 
         {errorMessage && (
-          <p role="alert" className="mt-4 text-fn-base text-fn-error">
+          <p role="alert" className="mt-2 text-fn-base text-fn-error">
             {errorMessage}
           </p>
         )}
 
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-4 flex justify-end gap-2">
           <Button
             ref={cancelButtonRef}
             variant="secondary"

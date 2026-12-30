@@ -12,15 +12,14 @@ describe('Dashboard Loading skeleton', () => {
   });
 
   it('has animate-pulse class on wrapper', () => {
-    const { container } = render(<Loading />);
-    const wrapper = container.firstElementChild;
-    expect(wrapper).toHaveClass('animate-pulse');
+    render(<Loading />);
+    expect(screen.getByRole('status')).toHaveClass('animate-pulse');
   });
 
-  it('renders a banner, note action, three shortcuts and two account summaries', () => {
+  it('renders the note action, status strip and recent work header', () => {
     const { container } = render(<Loading />);
     // All skeleton divs have bg-fn-bg-secondary
     const skeletonBlocks = container.querySelectorAll('.bg-fn-bg-secondary');
-    expect(skeletonBlocks).toHaveLength(7);
+    expect(skeletonBlocks).toHaveLength(3);
   });
 });
