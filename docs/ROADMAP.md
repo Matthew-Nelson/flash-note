@@ -1,6 +1,6 @@
 # FlashNote Roadmap
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 [GitHub Issues](https://github.com/Matthew-Nelson/flash-note/issues) tracks actionable work. The [pilot milestone](https://github.com/Matthew-Nelson/flash-note/milestone/1) lists work required for the fictional-data evaluation. The [launch checklist](./LAUNCH_CHECKLIST.md) records operator procedures and release verification.
 
@@ -48,7 +48,7 @@ For a sizing example, assume 4,000 input and 2,000 billed output tokens includin
 
 ### After the evaluation
 
-- **Voice dictation.** Compare OS dictation with web push-to-talk and short cloud transcription. Require review in the shorthand editor and meter audio separately. Defer ambient recording and raw-audio persistence.
+- **Audio capture.** Let clinicians dictate, or record a whole visit, and review the resulting shorthand before a note is generated, in the web app and in the extension's side panel. Order: prove long recordings and accuracy, dictation in the web app, dictation in the extension, then full visits in both. Audio is never written to disk or a database. Dictation stores no separate transcript, and a full visit's transcript is deleted when the note is saved. Testing uses fictional visits only. See the [work plan](./AUDIO_PLAN.md).
 - **Browser extension.** The side panel is [built](./ARCHITECTURE.md#browser-extension) but not published or enabled on the pilot. Next are a Chrome Web Store listing and recording from the panel. Google [does not accept](https://developer.chrome.com/docs/webstore/troubleshooting) an extension whose only purpose is to launch a web page, and might read a panel that only frames our site that way.
 - **Fill EMR.** A button, shown only in the extension's side panel, that puts a reviewed note into the EMR page. Start with one EMR and fictional patients. It waits on a list of that EMR's real note fields, gathered with a clinic's permission. Until it ships, notes reach an EMR by copy and paste only.
   - **Write only.** The extension finds the fields and checks that they are empty. It never sends chart contents to FlashNote.

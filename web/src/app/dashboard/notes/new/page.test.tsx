@@ -38,13 +38,21 @@ vi.mock('@/components/TopBar', () => ({
 vi.mock('@/components/notes', () => ({
   NoteGenerationForm: ({
     initialPatientId,
+    dictationUserId,
   }: {
     initialPatientId?: string | null;
+    dictationUserId?: string | null;
   }) => (
-    <div data-testid="note-generation-form" data-initial-patient-id={initialPatientId ?? ''} />
+    <div
+      data-testid="note-generation-form"
+      data-initial-patient-id={initialPatientId ?? ''}
+      data-dictation-user-id={dictationUserId ?? ''}
+    />
   ),
 }));
 
+const mockTranscriptionAvailable = vi.hoisted(() => vi.fn(() => false));
+vi.mock('@/server/services/transcription', () => ({ isTranscriptionAvailable: mockTranscriptionAvailable }));
 vi.mock('@/server/services/audit', () => ({ auditService: { log: vi.fn() } }));
 const mockLimitRecordViews = vi.hoisted(() => vi.fn());
 vi.mock('@/server/lib/limit-record-views', () => ({ limitRecordViews: mockLimitRecordViews }));
@@ -93,6 +101,16 @@ describe('NewNotePage', () => {
     mockGetSession.mockResolvedValue(createMockSession());
     render(await NewNotePage({ searchParams: makeSearchParams() }));
     expect(screen.getByTestId('note-generation-form')).toBeInTheDocument();
+  });
+
+  it('offers dictation, for the signed-in user, only when speech can be transcribed', async () => {
+    mockGetSession.mockResolvedValue(createMockSession());
+    const { unmount } = render(await NewNotePage({ searchParams: makeSearchParams() }));
+    expect(screen.getByTestId('note-generation-form')).toHaveAttribute('data-dictation-user-id', '');
+    unmount();
+    mockTranscriptionAvailable.mockReturnValueOnce(true);
+    render(await NewNotePage({ searchParams: makeSearchParams() }));
+    expect(screen.getByTestId('note-generation-form')).toHaveAttribute('data-dictation-user-id', 'user-uuid');
   });
 
   it('renders main#main-content', async () => {

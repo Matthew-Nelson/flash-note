@@ -29,6 +29,7 @@ web/src/
       webhooks/stripe/    # Stripe webhook
       health/             # Health check; reports whether the database answers
       sign-out/           # Ends the session, without depending on the router
+      transcriptions/     # Turns one file of dictated audio into text
       telemetry/          # Client error reports, sent on to the server logger
       session-end/        # Clears the cookie of a session that has ended, then /login
       cleanup/webhook-events/  # Deletes old webhook events; nothing calls it yet
@@ -128,7 +129,16 @@ node extension/build.mjs http://localhost:3000   # without an address, it target
 
 Load `extension/dist` from `chrome://extensions` with developer mode on.
 
-Closing the panel ends the page in it, with any unsaved note. Stripe checkout and the billing portal don't open in the panel, so they must open in a tab before the extension is used outside the pilot, which hides billing. Audio is not supported yet. Chrome does not show a microphone prompt in a side panel, so recording there needs an extension page, opened in a tab, that asks once, plus `microphone` in the frame's `allow` list and in the app's `Permissions-Policy`. Recording that continues after the panel closes needs an offscreen document in the extension.
+Closing the panel ends the page in it, with any unsaved note. Stripe checkout and the billing portal don't open in the panel, so they must open in a tab before the extension is used outside the pilot, which hides billing. Dictation is not supported there yet. Chrome does not show a microphone prompt in a side panel, so recording there needs an extension page, opened in a tab, that asks once, plus `microphone` in the frame's `allow` list. Recording that continues after the panel closes needs an offscreen document in the extension.
+
+### Dictation
+
+Offered only with `USE_MOCK_AI=true`, which production refuses, because no transcription provider is connected yet. The text it returns is a labelled mock. The [audio plan](./AUDIO_PLAN.md) has what comes next.
+
+- **Recorder** (`web/src/lib/audio/recorder.ts`): turns the microphone into complete files of about a minute, cut at pauses. It reports a lost, muted or stalled microphone. It stops after 2 minutes of silence or 15 minutes in all.
+- **Queue** (`web/src/lib/audio/dictation.ts`): keeps files in memory, sends them in order to `POST /api/transcriptions`, and retries lost connections. If the server refuses, it holds the audio until the clinician tries again. The note form gets the text once all of it is back. Sign-out, another user signing in, and leaving the page discard everything.
+- **Bar** (`web/src/components/notes/DictationControl.tsx`): a microphone button in the Session Notes box, which opens into the recording controls. It floats over the text, which fades out behind it. It takes its colors from the sidebar and its size from `--fn-control-h`. `FrameMatrix` draws rows of logo frames that swell with the voice. For people who ask for reduced motion, they only brighten.
+- **Route** (`web/src/app/api/transcriptions/route.ts`): checks access, rate limit, type and size, and stores neither the audio nor the text. A required header names the user who started the recording, so audio is refused if someone else has signed in since. The header also stops requests from other sites.
 
 ### Client IP
 

@@ -173,9 +173,11 @@ module.exports = {
       width: {
         'fn-sidebar': 'var(--fn-sidebar-width)',
         'fn-context-panel': 'var(--fn-context-panel-width)',
+        'fn-control': 'var(--fn-control-h)',
       },
       height: {
         'fn-bar': 'var(--fn-bar-h)',
+        'fn-control': 'var(--fn-control-h)',
       },
       minHeight: {
         'fn-control': 'var(--fn-control-h)',

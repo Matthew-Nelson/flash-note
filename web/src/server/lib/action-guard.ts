@@ -9,7 +9,7 @@ import type { SessionData } from '@/server/types';
 
 interface ActionGuardOptions {
   /** Recorded in the audit entry when access is denied */
-  resource: 'note' | 'note_generation' | 'patient' | 'style_preferences';
+  resource: 'note' | 'note_generation' | 'transcription' | 'patient' | 'style_preferences';
   /**
    * Actions with the same bucket share one per-user limit. Required, so that
    * going without a limit here is a visible choice: pass null only when the
@@ -50,13 +50,16 @@ export async function refuseOverLimit(
  * The checks every note, patient and style action needs before it touches data.
  * Return a refusal to the client as it is; on success `data` is the session.
  */
-export async function guardAction({
-  resource,
-  rateLimitBucket,
-}: ActionGuardOptions): Promise<ActionResult<SessionData, GuardError>> {
+export async function guardAction(options: ActionGuardOptions): Promise<ActionResult<SessionData, GuardError>> {
   const result = await requireSession();
-  if (!result.success) return result;
-  const session = result.data;
+  return result.success ? guardSession(result.data, options) : result;
+}
+
+/** The rest of `guardAction`, for a caller that must look at the session before anything is refused. */
+export async function guardSession(
+  session: SessionData,
+  { resource, rateLimitBucket }: ActionGuardOptions,
+): Promise<ActionResult<SessionData, GuardError>> {
   if (!session.emailVerified) return { success: false, error: 'email_not_verified' };
   if (await isFictionalOnlyUnconfirmed(session, resource)) {
     return { success: false, error: 'fictional_only_unconfirmed' };

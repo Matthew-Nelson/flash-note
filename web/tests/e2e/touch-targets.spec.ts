@@ -46,6 +46,7 @@ test.describe('Touch targets', () => {
       page.getByLabel(/^Duration/),
       page.getByLabel('Visit date'),
       page.getByRole('button', { name: 'Link patient' }),
+      page.getByRole('button', { name: 'Dictate' }),
       page.getByRole('button', { name: 'Generate Professional Note' }),
     );
   });
