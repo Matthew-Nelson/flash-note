@@ -5,13 +5,20 @@ import { MAX_AUDIO_BYTES, RECORDING_USER_HEADER } from '@/lib/audio/transcriptio
 import { PilotGenerationDenied } from '@/server/dal/pilot-generation';
 import { SessionUnavailableError } from '@/server/lib/session-unavailable-error';
 import { createMockSession } from '@/test/factories/session-factory';
-import { fakeRedis, resetFakeRedis } from '@/test/fake-redis';
+import { fakeRedis, resetFakeRedis, setFakeRedisMode } from '@/test/fake-redis';
 
 // The access checks and the rate limiter run for real; what they read from is replaced.
 const mockGetSession = vi.hoisted(() => vi.fn());
 const mockAuditLog = vi.hoisted(() => vi.fn());
 const mockQuery = vi.hoisted(() => vi.fn());
-const mockConfig = vi.hoisted(() => ({ PILOT_MODE: false, USE_MOCK_AI: true }));
+const mockConfig = vi.hoisted(() => ({
+  PILOT_MODE: false,
+  USE_MOCK_AI: true,
+  LLM_PROVIDER: 'gemini',
+  GEMINI_API_KEY: 'test-key',
+  GEMINI_API_URL: 'https://vertex.test',
+  GEMINI_MODEL: 'note-model',
+}));
 const mockLogger = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 vi.mock('@/server/lib/get-session', () => ({ getSession: mockGetSession }));
 vi.mock('@/server/db/config', () => ({ config: mockConfig }));
@@ -59,7 +66,7 @@ describe('POST /api/transcriptions', () => {
 
     expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith({
       userId: USER, action: 'AUDIO_TRANSCRIBED', status: 'SUCCESS',
-      metadata: { bytes: WEBM.byteLength, durationMs: expect.any(Number) },
+      metadata: { bytes: WEBM.byteLength, durationMs: expect.any(Number), inputTokens: 0, outputTokens: 0 },
       ipAddress: '203.0.113.7', userAgent: 'TestAgent/1.0',
     });
     expect(mockQuery).not.toHaveBeenCalled();
@@ -131,9 +138,50 @@ describe('POST /api/transcriptions', () => {
     }));
   });
 
-  it('refuses while no transcription provider is connected', async () => {
-    mockConfig.USE_MOCK_AI = false;
-    await expectRefusal(await send(), 403, 'transcription_unavailable');
+  it('refuses while the limit cannot be checked, because each file is billed', async () => {
+    setFakeRedisMode('throw');
+    await expectRefusal(await send(), 503, 'service_unavailable');
+  });
+
+  describe('with the real provider', () => {
+    const mockFetch = vi.fn();
+    const answer = (status: number, body: unknown) => mockFetch.mockResolvedValueOnce(Response.json(body, { status }));
+
+    beforeEach(() => {
+      mockConfig.USE_MOCK_AI = false;
+      vi.stubGlobal('fetch', mockFetch);
+      mockQuery.mockResolvedValue({ rows: [{ dictation_enabled: true }] });
+    });
+
+    it('sends nothing while an operator has dictation off', async () => {
+      mockQuery.mockResolvedValue({ rows: [{ dictation_enabled: false }] });
+      await expectRefusal(await send(), 403, 'transcription_unavailable');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('returns what was said, and records only how much it used', async () => {
+      answer(200, {
+        candidates: [{ content: { parts: [{ text: 'secret words' }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: 1183, candidatesTokenCount: 168 },
+      });
+      expect(await (await send()).json()).toEqual({ text: 'secret words' });
+      expect(mockAuditLog).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        metadata: { bytes: WEBM.byteLength, durationMs: expect.any(Number), inputTokens: 1183, outputTokens: 168 },
+      }));
+    });
+
+    it.each([
+      ['an overloaded provider, which is worth another try', 503, {}, 500, 'internal_error'],
+      ['a file the provider rejects, which is skipped', 400, { error: { message: 'secret words' } }, 400, 'validation_error'],
+      ['an answer cut short, which is skipped', 200, { candidates: [{ content: { parts: [{ text: 'secret words' }] }, finishReason: 'MAX_TOKENS' }] }, 400, 'validation_error'],
+      ['our own access failing, which holds the audio', 403, {}, 403, 'transcription_unavailable'],
+    ])('reports %s, without repeating what was said', async (_, providerStatus, body, status, error) => {
+      answer(providerStatus, body);
+      await expectRefusal(await send(), status, error);
+      expect(mockFetch).toHaveBeenCalledOnce();
+      expect(mockAuditLog).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'FAILURE' }));
+      expect(JSON.stringify([mockLogger.error.mock.calls, mockAuditLog.mock.calls])).not.toContain('secret words');
+    });
   });
 
   it('refuses other types, and bytes that are not what they claim to be', async () => {

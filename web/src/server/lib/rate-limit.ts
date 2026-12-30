@@ -102,8 +102,11 @@ export const orgJoinRateLimit = createLimiter(5, '15 m', 'org_join', 'fail-close
 /** 30 requests per 1 min, keyed by userId */
 export const generateRateLimit = createLimiter(30, '1 m', 'generate', 'fail-open');
 
-/** 60 requests per 1 min, keyed by userId. A file is about a minute, so this clears an hour's backlog in one. */
-export const transcriptionRateLimit = createLimiter(60, '1 m', 'transcription', 'fail-open');
+/**
+ * 60 requests per 1 min, keyed by userId. A file is about a minute, so this clears an hour's backlog in one.
+ * Refuses when Redis can't answer, because each file is billed. The browser keeps the audio and tries again.
+ */
+export const transcriptionRateLimit = createLimiter(60, '1 m', 'transcription', 'fail-closed');
 
 /** 5 requests per 1 hour, keyed by userId */
 export const checkoutRateLimit = createLimiter(5, '1 h', 'checkout', 'fail-open');

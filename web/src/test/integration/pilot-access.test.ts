@@ -223,7 +223,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
     const results = await Promise.allSettled(finalSlots);
     expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
     expect(results).toContainEqual({ status: 'rejected', reason: expect.objectContaining({ code: 'pilot_generation_limit' }) });
-    expect(await generation.getPilotGenerationStatus()).toEqual({ cycle: 1, paused: false, attempts: 100 });
+    expect(await generation.getPilotGenerationStatus()).toEqual({ cycle: 1, paused: false, dictation_enabled: false, attempts: 100 });
 
     const login = await auth.login('recruiter@example.test', password, {});
     if (!login.success) throw new Error('Expected verified recruiter to sign in');
@@ -237,10 +237,24 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)('pilot access with PostgreSQL', 
     await expect(generation.reservePilotAttempt(recruiter)).rejects.toMatchObject({ code: 'pilot_generation_paused' });
     expect(await sessions.findSessionByTokenHash(hash(login.token))).toMatchObject({ user_id: recruiter });
     await generation.updatePilotGeneration(operatorId, 'reset');
-    expect(await generation.getPilotGenerationStatus()).toEqual({ cycle: 2, paused: true, attempts: 0 });
+    expect(await generation.getPilotGenerationStatus()).toEqual({ cycle: 2, paused: true, dictation_enabled: false, attempts: 0 });
     await generation.updatePilotGeneration(operatorId, 'resume');
     await generation.reservePilotAttempt(recruiter);
-    expect(await generation.getPilotGenerationStatus()).toEqual({ cycle: 2, paused: false, attempts: 1 });
+    expect(await generation.getPilotGenerationStatus()).toEqual({ cycle: 2, paused: false, dictation_enabled: false, attempts: 1 });
+
+    // The dictation switch and the pause leave each other alone
+    expect(await generation.isDictationEnabled()).toBe(false);
+    await generation.updatePilotGeneration(operatorId, 'dictation-on');
+    await generation.updatePilotGeneration(operatorId, 'pause');
+    expect(await generation.getPilotGenerationStatus()).toMatchObject({ paused: true, dictation_enabled: true });
+    await generation.updatePilotGeneration(operatorId, 'dictation-off');
+    expect(await generation.getPilotGenerationStatus()).toMatchObject({ paused: true, dictation_enabled: false });
+    await generation.updatePilotGeneration(operatorId, 'resume');
+    const { rows: [change] } = await database.pool.query<{ metadata: unknown }>(
+      "SELECT metadata FROM audit_logs WHERE action = 'PILOT_GENERATION_CHANGED' AND metadata->>'operation' = 'dictation-on'",
+    );
+    expect(change?.metadata).toMatchObject({ dictation_enabled: true });
+
     const { rows } = await database.pool.query('SELECT COUNT(*)::int AS attempts FROM pilot_generation_attempts WHERE cycle = 1');
     expect(rows).toEqual([{ attempts: 100 }]);
   });

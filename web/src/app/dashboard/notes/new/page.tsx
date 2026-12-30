@@ -60,7 +60,7 @@ export default async function NewNotePage({ searchParams }: Props) {
             context: selectedPatient.context,
           }}
           initialPatientId={selectedPatient?.id ?? null}
-          dictationUserId={isTranscriptionAvailable() ? session.userId : null}
+          dictationUserId={(await isTranscriptionAvailable()) ? session.userId : null}
         />
       </main>
     </>

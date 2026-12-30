@@ -10,6 +10,7 @@ import { logger } from '@/server/lib/logger';
 import { transcriptionRateLimit } from '@/server/lib/rate-limit';
 import { getRequestContext } from '@/server/lib/request-context';
 import { auditService } from '@/server/services/audit';
+import { LLMError, type LLMErrorCode } from '@/server/services/llm';
 import { checkSubscriptionAccess } from '@/server/services/subscription';
 import { isTranscriptionAvailable, matchesAudioType, readAudio, transcribe } from '@/server/services/transcription';
 import { AuditAction, type SessionData } from '@/server/types';
@@ -30,6 +31,18 @@ const STATUS: Record<TranscriptionError, number> = {
   rate_limit_exceeded: 429,
   internal_error: 500,
   service_unavailable: 503,
+};
+
+/**
+ * Failures that trying again would only repeat, at a cost. A bad file is skipped. A problem
+ * with our own access holds the audio. Anything else is worth another try.
+ */
+const PERMANENT: Partial<Record<LLMErrorCode, TranscriptionError>> = {
+  invalid_request: 'validation_error',
+  content_blocked: 'validation_error',
+  output_truncated: 'validation_error',
+  parse_error: 'validation_error',
+  auth_error: 'transcription_unavailable',
 };
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -78,7 +91,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       await auditAccessDenied(userId, { reason: refusal, resource: 'transcription' });
       return refuse(refusal);
     }
-    if (!isTranscriptionAvailable()) return refuse('transcription_unavailable');
+    if (!(await isTranscriptionAvailable())) return refuse('transcription_unavailable');
 
     const limited = await refuseOverLimit(transcriptionRateLimit, userId);
     if (limited) return refuse(limited.error);
@@ -88,22 +101,29 @@ export async function POST(request: NextRequest): Promise<Response> {
     const audio = await readAudio(request.body);
     if (!audio || !matchesAudioType(audio, type.data)) return refuse('validation_error');
 
-    const text = await transcribe(audio, type.data);
+    const { text, usage } = await transcribe(audio, type.data);
 
     await auditService.log({
       userId,
       action: AuditAction.AUDIO_TRANSCRIBED,
       status: 'SUCCESS',
-      metadata: { bytes: audio.byteLength, durationMs: Date.now() - startedAt },
+      metadata: {
+        bytes: audio.byteLength,
+        durationMs: Date.now() - startedAt,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+      },
       ...context,
     });
     return Response.json({ text }, { headers: NO_STORE });
   } catch (error) {
-    // The name only: a provider's message could repeat what was said
+    const errorCode = error instanceof LLMError ? error.code : undefined;
+    // The name and code only: a provider's message could repeat what was said
     logger.error({
       source: 'route_transcriptions',
       errorType: 'transcription_failed',
       errorName: error instanceof Error ? error.name : 'unknown',
+      errorCode,
       userId,
       durationMs: Date.now() - startedAt,
     }, 'Transcription failed');
@@ -114,6 +134,6 @@ export async function POST(request: NextRequest): Promise<Response> {
       metadata: { durationMs: Date.now() - startedAt },
       ...context,
     });
-    return refuse('internal_error');
+    return refuse((errorCode && PERMANENT[errorCode]) ?? 'internal_error');
   }
 }

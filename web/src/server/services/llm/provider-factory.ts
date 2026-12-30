@@ -7,7 +7,6 @@ import 'server-only';
  * This improves testability and keeps config sourcing in the caller (AI service).
  */
 
-import type { LLMProvider } from './provider';
 import type { LLMProviderType } from './types';
 import { GeminiProvider } from './gemini-provider';
 
@@ -30,7 +29,7 @@ export interface LLMFactoryConfig {
 export function createLLMProvider(
   type: LLMProviderType,
   config: LLMFactoryConfig,
-): LLMProvider {
+): GeminiProvider {
   switch (type) {
     case 'gemini': {
       if (!config.geminiUseADC && !config.geminiApiKey) {
@@ -65,7 +64,7 @@ export function createLLMProvider(
  * The provider is stateless beyond the token cache — safe for concurrent use.
  * Config values come from env vars which are static for the lifetime of the process.
  */
-let cachedProvider: LLMProvider | null = null;
+let cachedProvider: GeminiProvider | null = null;
 let cachedConfigKey: string | null = null;
 
 /**
@@ -75,7 +74,7 @@ let cachedConfigKey: string | null = null;
  * invalidated if config values change (shouldn't happen in production, but
  * handles test scenarios and config reloads gracefully).
  */
-export function getConfiguredProvider(config: LLMFactoryConfig): LLMProvider {
+export function getConfiguredProvider(config: LLMFactoryConfig): GeminiProvider {
   // Build a stable key from config values that affect provider construction
   const configKey = JSON.stringify([
     config.provider,

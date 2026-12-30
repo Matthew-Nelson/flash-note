@@ -1,13 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const mockConfig = vi.hoisted(() => ({ USE_MOCK_AI: false }));
+const mockEnabled = vi.hoisted(() => vi.fn());
 vi.mock('@/server/db/config', () => ({ config: mockConfig }));
+vi.mock('@/server/dal/pilot-generation', () => ({ isDictationEnabled: mockEnabled }));
 
-const { matchesAudioType, readAudio, transcribe } = await import('./transcription');
+const { isTranscriptionAvailable, matchesAudioType, readAudio } = await import('./transcription');
 
 describe('transcription', () => {
-  it('never returns mock text unless mock AI is on', () => {
-    expect(() => transcribe(new Uint8Array(), 'audio/webm')).toThrow('No transcription provider');
+  it('is available only while an operator has it on', async () => {
+    mockEnabled.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    expect(await isTranscriptionAvailable()).toBe(false);
+    expect(await isTranscriptionAvailable()).toBe(true);
   });
 
   it('joins an upload that arrives in pieces', async () => {

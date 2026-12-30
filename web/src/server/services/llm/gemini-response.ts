@@ -12,7 +12,7 @@ import {
   RateLimitError,
 } from './errors';
 import { validatePTNoteOutput, type PTNoteOutput } from './schemas';
-import type { PTNoteResult } from './types';
+import type { LLMUsage, PTNoteResult } from './types';
 
 // Zod schemas for runtime validation of Gemini API responses (Rule 3)
 const GeminiErrorSchema = z.object({
@@ -43,7 +43,8 @@ export const GeminiResponseSchema = z.object({
 
 export type GeminiResponse = z.infer<typeof GeminiResponseSchema>;
 
-export function parseGeminiResponse(rawJson: unknown): PTNoteResult {
+/** The response, once it is known to be whole: not an error, blocked or cut short. */
+function parseFinished(rawJson: unknown): GeminiResponse {
   const parseResult = GeminiResponseSchema.safeParse(rawJson);
   if (!parseResult.success) {
     throw new ParseError('gemini', 'Unexpected Gemini API response structure');
@@ -70,6 +71,27 @@ export function parseGeminiResponse(rawJson: unknown): PTNoteResult {
     // unreliable content. Not retryable (deterministic from the same input).
     throw new ContentBlockedError('gemini');
   }
+  return data;
+}
+
+function readUsage({ usageMetadata }: GeminiResponse): LLMUsage {
+  const inputTokens = usageMetadata?.promptTokenCount ?? 0;
+  // Google bills thinking tokens as output.
+  const outputTokens = (usageMetadata?.candidatesTokenCount ?? 0) + (usageMetadata?.thoughtsTokenCount ?? 0);
+  return { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens };
+}
+
+/** Audio without speech finishes normally, with no content, so empty text is an answer. */
+export function parseTranscript(rawJson: unknown): { text: string; usage: LLMUsage } {
+  const data = parseFinished(rawJson);
+  const candidate = data.candidates?.[0];
+  if (candidate?.finishReason !== 'STOP') throw new ParseError('gemini', 'No finished transcript in Gemini response');
+  const text = (candidate.content?.parts ?? []).map((part) => part.text?.trim()).filter(Boolean).join(' ');
+  return { text, usage: readUsage(data) };
+}
+
+export function parseGeminiResponse(rawJson: unknown): PTNoteResult {
+  const data = parseFinished(rawJson);
 
   const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!content) {
@@ -98,19 +120,7 @@ export function parseGeminiResponse(rawJson: unknown): PTNoteResult {
     );
   }
 
-  const inputTokens = data.usageMetadata?.promptTokenCount ?? 0;
-  // Google bills thinking tokens as output.
-  const outputTokens =
-    (data.usageMetadata?.candidatesTokenCount ?? 0) + (data.usageMetadata?.thoughtsTokenCount ?? 0);
-
-  return {
-    note,
-    usage: {
-      inputTokens,
-      outputTokens,
-      totalTokens: inputTokens + outputTokens,
-    },
-  };
+  return { note, usage: readUsage(data) };
 }
 
 function handleApiError(error: NonNullable<GeminiResponse['error']>): LLMError {

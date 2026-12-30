@@ -31,7 +31,7 @@ export async function requireSession(): Promise<ActionResult<SessionData, Sessio
 }
 
 /**
- * The refusal for a signed-in user's rate limit, or null to go ahead. These limits allow a request
+ * The refusal for a signed-in user's rate limit, or null to go ahead. A fail-open limit allows a request
  * when Redis is slow, but a Redis error refuses it, so that an action never runs unlimited then.
  */
 export async function refuseOverLimit(
@@ -39,7 +39,8 @@ export async function refuseOverLimit(
 ): Promise<{ success: false; error: RateLimitErrorCode } | null> {
   try {
     const rate = await checkRateLimit(...args);
-    return rate.success ? null : { success: false, error: 'rate_limit_exceeded' };
+    if (rate.success) return null;
+    return { success: false, error: rate.unavailable ? 'service_unavailable' : 'rate_limit_exceeded' };
   } catch {
     // checkRateLimit has already logged the cause
     return { success: false, error: 'service_unavailable' };
