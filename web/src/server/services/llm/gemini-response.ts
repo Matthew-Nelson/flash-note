@@ -46,8 +46,7 @@ export const GeminiResponseSchema = z.object({
 
 export type GeminiResponse = z.infer<typeof GeminiResponseSchema>;
 
-/** The response, once it is known to be whole: not an error, blocked or cut short. */
-function parseFinished(rawJson: unknown): GeminiResponse {
+function parseBody(rawJson: unknown): GeminiResponse {
   const parseResult = GeminiResponseSchema.safeParse(rawJson);
   if (!parseResult.success) {
     throw new ParseError('gemini', 'Unexpected Gemini API response structure');
@@ -57,6 +56,12 @@ function parseFinished(rawJson: unknown): GeminiResponse {
   if (data.error) {
     throw handleApiError(data.error);
   }
+  return data;
+}
+
+/** The response, once it is known to be whole: not an error, blocked or cut short. */
+function parseFinished(rawJson: unknown): GeminiResponse {
+  const data = parseBody(rawJson);
 
   const finishReason = data.candidates?.[0]?.finishReason;
 
@@ -84,14 +89,21 @@ function readUsage({ usageMetadata }: GeminiResponse): LLMUsage {
   return { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens };
 }
 
+/** Endings that are about what was said, so the same recording would end that way again. */
+const BLOCKED_SPEECH = ['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII'];
+
 /**
  * Audio without speech finishes normally, with no content, so empty text is an answer.
  * Google sends the words in both fields. Reading either keeps speech from passing for silence.
  */
 export function parseTranscript(rawJson: unknown): { text: string; usage: LLMUsage } {
-  const data = parseFinished(rawJson);
+  const data = parseBody(rawJson);
   const candidate = data.candidates?.[0];
-  if (candidate?.finishReason !== 'STOP') throw new ParseError('gemini', 'No finished transcript in Gemini response');
+  const finishReason = candidate?.finishReason ?? '';
+  if (BLOCKED_SPEECH.includes(finishReason)) throw new ContentBlockedError('gemini');
+  if (finishReason === 'MAX_TOKENS') throw new OutputTruncatedError('gemini');
+  // Any other ending is unexplained, and may not be the recording's fault
+  if (!candidate || finishReason !== 'STOP') throw new ParseError('gemini', 'No finished transcript in Gemini response');
   const text = (candidate.content?.parts ?? [])
     .map((part) => (part.text || part.audioTranscription?.text)?.trim())
     .filter(Boolean)

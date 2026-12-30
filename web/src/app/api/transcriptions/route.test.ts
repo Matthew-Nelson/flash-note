@@ -199,6 +199,10 @@ describe('POST /api/transcriptions', () => {
       ['any other rejection, which holds the audio', 400, { error: { message: 'secret words' } }, 403, 'transcription_unavailable'],
       ['an answer it cannot read, which holds the audio', 200, { candidates: [{ content: { parts: [{ text: 'secret words' }] } }] }, 403, 'transcription_unavailable'],
       ['an answer cut short, which is skipped', 200, { candidates: [{ content: { parts: [{ text: 'secret words' }] }, finishReason: 'MAX_TOKENS' }] }, 400, 'validation_error'],
+      ['speech the provider blocks, which is skipped', 200, { candidates: [{ content: { parts: [{ text: 'secret words' }] }, finishReason: 'PROHIBITED_CONTENT' }] }, 400, 'validation_error'],
+      ['an ending the provider does not explain, which holds the audio', 200, { candidates: [{ content: { parts: [{ text: 'secret words' }] }, finishReason: 'OTHER' }] }, 403, 'transcription_unavailable'],
+      ['an ending with no reason given, which holds the audio', 200, { candidates: [{ content: { parts: [{ text: 'secret words' }] }, finishReason: 'FINISH_REASON_UNSPECIFIED' }] }, 403, 'transcription_unavailable'],
+      ['a model that is gone, which holds the audio', 404, {}, 403, 'transcription_unavailable'],
       ['our own access failing, which holds the audio', 403, {}, 403, 'transcription_unavailable'],
     ])('reports %s, without repeating what was said', async (_, providerStatus, body, status, error) => {
       answer(providerStatus, body);

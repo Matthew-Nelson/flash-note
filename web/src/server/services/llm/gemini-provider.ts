@@ -313,6 +313,9 @@ export class GeminiProvider extends BaseLLMProvider {
         // a bad file counts as a rejected request, and its audio is kept.
         if (data.error?.message?.includes('malformed or corrupted')) return new UnreadableAudioError(this.name);
         return new InvalidRequestError(this.name, data.error?.status);
+      case 404:
+        // The model or address is gone, for example after Google retires it
+        return new InvalidRequestError(this.name, data.error?.status);
       case 401:
       case 403:
         return new AuthenticationError(this.name);

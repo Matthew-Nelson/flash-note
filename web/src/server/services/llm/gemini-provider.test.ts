@@ -555,6 +555,12 @@ describe('GeminiProvider', () => {
       );
     });
 
+    it('does not retry a model that is gone', async () => {
+      mockFetch.mockResolvedValue(Response.json({ error: { status: 'NOT_FOUND' } }, { status: 404 }));
+      await expect(provider.generatePTNote('system', 'user', requestConfig)).rejects.toThrow(InvalidRequestError);
+      expect(mockFetch).toHaveBeenCalledOnce();
+    });
+
     it('should throw ProviderError for unexpected status codes after retries exhausted', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
