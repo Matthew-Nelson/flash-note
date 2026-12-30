@@ -41,6 +41,28 @@ test('dictates into Session Notes and generates from it, storing nothing in the 
   await expect(page.getByRole('button', { name: 'Save note' })).toBeVisible();
 });
 
+test('keeps the end of a long note clear of the control, typed or dictated', async ({ page }) => {
+  await signInNewUser(page, { label: 'dictate-long' });
+  await page.goto('/dashboard/notes/new');
+  const notes = page.getByLabel('Session Notes');
+  await fill(notes, 'Fictional visit, knee flexion 95 deg. '.repeat(100));
+  const hiddenBelow = () => notes.evaluate((field) => field.scrollHeight - field.clientHeight - field.scrollTop);
+
+  await notes.evaluate((field: HTMLTextAreaElement) => {
+    field.scrollTop = 0;
+    field.setSelectionRange(field.value.length, field.value.length);
+  });
+  await notes.pressSequentially('Typed.');
+  expect(await hiddenBelow()).toBeLessThan(10);
+
+  await page.getByRole('button', { name: 'Dictate' }).click();
+  await expect(page.getByText('0:02')).toBeVisible();
+  await notes.evaluate((field) => { field.scrollTop = 0; });
+  await page.getByRole('button', { name: 'Stop dictation' }).click();
+  await expect(notes).toHaveValue(/Mock transcription/);
+  expect(await hiddenBelow()).toBeLessThan(10);
+});
+
 test('keeps recording through a lost connection and transcribes once it returns', async ({ page, context }) => {
   await signInNewUser(page, { label: 'dictate-offline' });
   await startDictating(page);

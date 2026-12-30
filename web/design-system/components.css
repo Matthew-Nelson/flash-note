@@ -171,8 +171,9 @@
   box-shadow: none;
 }
 
-/* A box around a textarea and its controls. It has the border, so text never runs under them. */
+/* A box around a textarea. Controls float over the textarea, and messages go under it. */
 .input-box {
+  display: grid;
   border: 1px solid var(--fn-slate-300);
   border-radius: var(--fn-radius-md);
   background: var(--fn-input-bg);
@@ -191,6 +192,52 @@
 .input-box textarea:focus-visible {
   border: 0;
   outline: 0;
+}
+
+.input-box > textarea,
+.input-box-float {
+  grid-area: 1 / 1;
+}
+
+/* It lets clicks through to the text. The side padding keeps it off a scrollbar. */
+.input-box-float {
+  position: relative;
+  z-index: 1;
+  align-self: end;
+  min-width: 0;
+  padding: 0 1.25rem 0.625rem;
+  pointer-events: none;
+}
+
+/* Text fades out before it reaches the controls. It stops short of the scrollbar. */
+.input-box-float::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 0.75rem 0 0;
+  height: calc(var(--fn-control-h) + 1.75rem);
+  border-radius: var(--fn-radius-md);
+  background: linear-gradient(to top, var(--fn-input-bg) calc(var(--fn-control-h) + 0.625rem), transparent);
+}
+
+.input-box-float :is(button, .dictation-bar-open) {
+  pointer-events: auto;
+}
+
+/* Grows with its text, then scrolls, so it needs no resize handle. On a wide screen it
+   already fills the height that keeps Generate in view. */
+.session-notes {
+  field-sizing: content;
+  min-height: 220px;
+  max-height: max(220px, 60dvh);
+  resize: none;
+}
+
+@media (min-width: 1280px) {
+  .session-notes {
+    min-height: max(14rem, calc(100dvh - 22rem));
+    max-height: max(14rem, calc(100dvh - 22rem));
+  }
 }
 
 /* Folded up, it is the circle behind the button at its right end. It opens like a spring that

@@ -150,6 +150,8 @@ function NoteDraftForm({
     // Rendered now, because setting the value moves the cursor to the end
     flushSync(() => setQuickNotes(before + spoken + after));
     field.setSelectionRange(before.length + spoken.length, before.length + spoken.length);
+    // Only typing scrolls to the cursor
+    if (!after) field.scrollTop = field.scrollHeight;
     dispatch({ type: 'fieldEdited', field: 'quickNotes' });
   }
 

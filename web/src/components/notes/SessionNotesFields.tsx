@@ -62,9 +62,9 @@ export function SessionNotesFields({
             maxLength={QUICK_NOTES_MAX_LENGTH}
             rows={9}
             placeholder="Pt reports decreased L knee pain 5/10, AROM flexion 95deg, performed manual therapy and therapeutic exercise..."
-            // The control's row comes out of the field's height, to keep Generate on the screen
-            className={`input-field block w-full px-3 py-2 text-base leading-relaxed resize-y min-h-[220px] ${
-              dictationControl ? 'xl:min-h-[max(14rem,calc(100dvh-24.75rem))]' : 'xl:min-h-[max(14rem,calc(100dvh-22rem))]'
+            // Room under the last line, as tall as the fade behind the floating control
+            className={`session-notes input-field block w-full px-3 py-2 text-base leading-relaxed ${
+              dictationControl ? 'pb-[calc(var(--fn-control-h)+1.75rem)] scroll-pb-[calc(var(--fn-control-h)+1.75rem)]' : ''
             }`}
             disabled={isPending}
           />
