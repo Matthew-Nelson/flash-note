@@ -81,10 +81,10 @@ export function ClientPatientDetail({
     <>
       {children}
 
-      <section className="mt-10">
-        <div className="border-t border-fn-border pt-6 flex items-center justify-between">
+      <section className="mt-6">
+        <div className="border-t border-fn-border pt-3 flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-fn-base font-semibold text-fn-text-primary">
+            <h2 className="text-fn-sm font-semibold text-fn-text-primary">
               Archive this patient
             </h2>
             <p className="text-fn-base text-fn-text-secondary">
@@ -94,6 +94,8 @@ export function ClientPatientDetail({
           <Button
             type="button"
             variant="secondary"
+            size="sm"
+            className="shrink-0"
             onClick={() => setDialogOpen(true)}
           >
             Archive patient

@@ -130,4 +130,11 @@ describe('ManageSubscriptionButton', () => {
       expect(window.location.href).toBe(portalUrl);
     });
   });
+
+  it('is one element, so that the live region does not take a place in the banner row', () => {
+    const { container } = render(<ManageSubscriptionButton />);
+    expect(container.childElementCount).toBe(1);
+    expect(container.firstElementChild).toContainElement(screen.getByRole('button'));
+    expect(container.firstElementChild?.querySelector('[aria-live="assertive"]')).toBeInTheDocument();
+  });
 });

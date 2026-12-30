@@ -25,11 +25,11 @@ export function SearchPatients({ toolbar, children }: SearchPatientsProps): Reac
       mapError={mapPatientError}
       renderItems={(patients) => <PatientListTable patients={patients} />}
       renderEmpty={(term) => (
-        <div className="py-16 px-5 text-center border-y border-fn-border">
-          <h2 className="display-type text-3xl text-fn-text-primary">
+        <div className="py-4 border-y border-fn-border">
+          <h2 className="break-words text-fn-lg font-semibold text-fn-text-primary">
             {`No patients match "${term}"`}
           </h2>
-          <p className="mt-2 text-fn-base text-fn-text-secondary max-w-md mx-auto">
+          <p className="text-fn-sm text-fn-text-secondary max-w-md">
             Try a different name or clear the search.
           </p>
         </div>

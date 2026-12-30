@@ -2,7 +2,6 @@ import { LocalDate } from '@/components/LocalDate';
 import { formatCalendarDate } from '@/lib/utils/calendar-date';
 import Link from 'next/link';
 
-import { Card, CardContent } from '@/components/ui';
 import type { ClinicalNoteWithPatient, Patient } from '@/lib/types';
 
 interface PatientNotesTableProps {
@@ -35,76 +34,62 @@ export function PatientNotesTable({
 }: PatientNotesTableProps): React.ReactElement {
   if (notes.length === 0) {
     return (
-      <Card>
-        <CardContent>
-          <div className="py-12 text-center">
-            <h3 className="text-fn-base font-semibold text-fn-text-primary">
-              No notes for this patient yet
-            </h3>
-            <p className="mt-1 text-fn-base text-fn-text-secondary">
-              Generate a new note to start building this patient&apos;s clinical history.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="border-t border-fn-border py-3">
+        <h3 className="text-fn-sm font-semibold text-fn-text-primary">
+          No notes for this patient yet
+        </h3>
+        <p className="text-fn-sm text-fn-text-secondary">
+          Generate a new note to start building this patient&apos;s clinical history.
+        </p>
+      </div>
     );
   }
 
   return (
-    <Card>
-      <CardContent className="p-0 overflow-x-auto">
-        <table className="w-full">
-          <caption className="sr-only">Notes for this patient</caption>
-          <thead>
-            <tr className="border-b border-fn-border">
-              <th scope="col" className="px-4 py-2 text-left text-fn-sm font-semibold text-fn-text-secondary">
-                Date
-              </th>
-              <th scope="col" className="px-4 py-2 text-left text-fn-sm font-semibold text-fn-text-secondary">
-                Type
-              </th>
-              <th scope="col" className="px-4 py-2 text-left text-fn-sm font-semibold text-fn-text-secondary">
-                Modality
-              </th>
-              <th scope="col" className="px-4 py-2 text-left text-fn-sm font-semibold text-fn-text-secondary">
-                Duration
-              </th>
-              <th scope="col" className="px-4 py-2 text-left text-fn-sm font-semibold text-fn-text-secondary">
-                Preview
-              </th>
+    <div className="overflow-x-auto rounded-fn-base border border-fn-border bg-fn-bg-card">
+      <table role="table" className="record-table patient-notes-table">
+        <caption className="sr-only">Notes for this patient</caption>
+        <thead>
+          <tr role="row">
+            <th role="columnheader" scope="col" className="label-caps">Visit</th>
+            <th role="columnheader" scope="col" className="label-caps">Type</th>
+            <th role="columnheader" scope="col" className="label-caps">Modality</th>
+            <th role="columnheader" scope="col" className="label-caps">Duration</th>
+            <th role="columnheader" scope="col" className="label-caps">Created</th>
+            <th role="columnheader" scope="col" className="label-caps record-preview">Preview</th>
+          </tr>
+        </thead>
+        <tbody>
+          {notes.map((note) => (
+            <tr role="row" key={note.id}>
+              <td role="cell" className="tabular-nums">
+                <Link
+                  href={`/dashboard/notes/${note.id}`}
+                  className="inline-block text-fn-primary hover:underline"
+                >
+                  <span className="sm:sr-only">Visit</span> {note.visitDate ? formatCalendarDate(note.visitDate) : 'undated'}
+                </Link>
+              </td>
+              <td role="cell" className="font-semibold">
+                {NOTE_TYPE_LABELS[note.noteType] ?? note.noteType}
+              </td>
+              <td role="cell" className="record-meta capitalize text-fn-text-secondary">
+                {note.modality?.replace('_', ' ') ?? '—'}
+              </td>
+              <td role="cell" className="record-duration tabular-nums">
+                {note.durationMinutes ? `${note.durationMinutes} min` : '—'}
+              </td>
+              <td role="cell" className="record-meta record-created text-fn-text-secondary tabular-nums">
+                <span className="sm:hidden">Created </span>
+                <LocalDate date={note.createdAt} />
+              </td>
+              <td role="cell" className="record-preview text-fn-text-secondary">
+                <span className="block truncate">{firstSectionPreview(note.content)}</span>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {notes.map((note) => (
-              <tr key={note.id} className="border-b border-fn-border last:border-b-0">
-                <td className="px-4 py-3 align-top text-fn-sm text-fn-text-primary">
-                  <Link
-                    href={`/dashboard/notes/${note.id}`}
-                    className="text-fn-primary hover:underline"
-                  >
-                    {note.visitDate && <span className="block">Visit {formatCalendarDate(note.visitDate)}</span>}
-                    Created <LocalDate date={note.createdAt} />
-                  </Link>
-                </td>
-                <td className="px-4 py-3 align-top text-fn-sm text-fn-text-primary">
-                  {NOTE_TYPE_LABELS[note.noteType] ?? note.noteType}
-                </td>
-                <td className="px-4 py-3 align-top text-fn-sm text-fn-text-primary capitalize">
-                  {note.modality?.replace('_', ' ') ?? '—'}
-                </td>
-                <td className="px-4 py-3 align-top text-fn-sm text-fn-text-primary">
-                  {note.durationMinutes ? `${note.durationMinutes} min` : '—'}
-                </td>
-                <td className="px-4 py-3 align-top text-fn-sm text-fn-text-secondary max-w-[300px]">
-                  <span className="line-clamp-2">
-                    {firstSectionPreview(note.content)}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </CardContent>
-    </Card>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

@@ -32,18 +32,18 @@ export function VersionHistory({ sectionId, versions }: VersionHistoryProps) {
   const panelId = `version-history-${sectionId}`;
 
   return (
-    <div className="mt-3">
+    <div className="mt-1">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-controls={panelId}
-        className="text-fn-sm text-fn-primary hover:underline"
+        className="min-h-fn-control [--fn-control-h:var(--fn-control-h-sm)] text-fn-sm text-fn-primary hover:underline"
       >
         {expanded ? 'Hide history' : `History (${rows.length - 1} ${rows.length - 1 === 1 ? 'edit' : 'edits'})`}
       </button>
       {expanded && (
-        <ul id={panelId} className="mt-2 space-y-2 border-l-2 border-fn-border pl-3">
+        <ul id={panelId} className="border-l-2 border-fn-border pl-3 divide-y divide-fn-border">
           {rows.map((v, idx) => (
             <VersionRow
               key={v.id}

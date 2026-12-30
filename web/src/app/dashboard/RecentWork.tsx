@@ -60,38 +60,41 @@ export function RecentWork() {
   }
 
   return (
-    <section aria-labelledby="recent-title" className="border-y border-fn-border py-5 print:hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="recent-title" className="text-xl font-semibold">Recent work</h2>
-          <p className="text-sm text-fn-text-secondary mt-1" aria-live="polite">
-            {status === 'loading' ? 'Loading recent work…' : data
-              ? 'Patient names are visible. Switching tabs hides them.'
-              : 'Patient names and note links are hidden.'}
-          </p>
-        </div>
-        <button type="button" onClick={toggle} aria-expanded={!!data} className="btn-secondary px-4 min-h-[44px] text-sm">
+    <section aria-labelledby="recent-title" className="print:hidden">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id="recent-title" className="text-fn-lg font-semibold">Recent work</h2>
+        <p className="order-last w-full sm:order-none sm:w-auto text-fn-text-secondary" aria-live="polite">
+          {status === 'loading' ? 'Loading recent work…' : data
+            ? 'Patient names are visible. Switching tabs hides them.'
+            : 'Patient names and note links are hidden.'}
+        </p>
+        <button type="button" onClick={toggle} aria-expanded={!!data} className="btn-secondary ml-auto px-3">
           {data ? 'Hide records' : status === 'loading' ? 'Cancel' : 'Show records'}
         </button>
       </div>
-      <div aria-live="assertive" className="text-fn-error text-sm">
+      <div aria-live="assertive" className="text-fn-error">
         {status === 'failed' && 'Unable to load recent records. Please try again.'}
       </div>
       {data && (
-        <div className="mt-6 grid md:grid-cols-2 gap-6">
+        <div className="mt-2 grid xl:grid-cols-[1.6fr_1fr] gap-x-6 gap-y-4">
           <div>
-            <h3 className="eyebrow text-fn-text-secondary">Recently updated notes</h3>
-            {!data.notes.length && <p className="mt-3 text-sm">No saved notes yet.</p>}
-            <ul className="mt-2 divide-y divide-fn-border">
+            <h3 className="label-caps border-b border-fn-border py-1.5">Recently updated notes</h3>
+            {!data.notes.length && <p className="py-2">No saved notes yet.</p>}
+            <ul className="divide-y divide-fn-border">
               {data.notes.map(note => (
                 <li key={note.id}>
-                  <Link prefetch={false} href={`/dashboard/notes/${note.id}`} className="block py-3 break-words text-fn-primary hover:underline">
-                    <span className="text-fn-base font-semibold">{note.patientName ?? 'No active patient'}</span>
-                    <span className="block text-sm text-fn-text-secondary">
+                  <Link
+                    prefetch={false}
+                    href={`/dashboard/notes/${note.id}`}
+                    className="group grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_21rem_7rem] items-center gap-x-3
+                               py-1.5 sm:py-[var(--fn-row-pad)] text-fn-text-secondary hover:bg-fn-bg-card"
+                  >
+                    <span className="break-words font-semibold text-fn-primary group-hover:underline">{note.patientName ?? 'No active patient'}</span>
+                    <span className="order-last col-span-2 sm:order-none sm:col-span-1 text-fn-xs sm:text-fn-sm tabular-nums">
                       {labels[note.noteType]} · Updated {note.updatedAt.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
                     </span>
                     {note.visitDate && (
-                      <span className="block text-sm text-fn-text-secondary">Visit {formatCalendarDate(note.visitDate)}</span>
+                      <span className="text-right tabular-nums">Visit {formatCalendarDate(note.visitDate)}</span>
                     )}
                   </Link>
                 </li>
@@ -99,20 +102,24 @@ export function RecentWork() {
             </ul>
           </div>
           <div>
-            <h3 className="eyebrow text-fn-text-secondary">Recent patients</h3>
-            {!data.patients.length && <p className="mt-3 text-sm">No patient records yet.</p>}
-            <ul className="mt-2 divide-y divide-fn-border">
+            <h3 className="label-caps border-b border-fn-border py-1.5">Recent patients</h3>
+            {!data.patients.length && <p className="py-2">No patient records yet.</p>}
+            <ul className="divide-y divide-fn-border">
               {data.patients.map(patient => (
-                <li key={patient.id} className="flex items-center justify-between gap-3 py-3">
-                  <Link prefetch={false} href={`/dashboard/patients/${patient.id}`} className="min-w-0 break-words text-fn-primary hover:underline">
-                    <span className="text-fn-base font-semibold">{patient.name}</span>
-                    <span className="block text-sm text-fn-text-secondary">
+                <li key={patient.id} className="flex items-center gap-3">
+                  <Link
+                    prefetch={false}
+                    href={`/dashboard/patients/${patient.id}`}
+                    className="group flex flex-1 flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-3 min-w-0 py-1.5 sm:py-[var(--fn-row-pad)]"
+                  >
+                    <span className="min-w-0 break-words font-semibold text-fn-primary group-hover:underline">{patient.name}</span>
+                    <span className="text-fn-text-secondary tabular-nums">
                       Updated {patient.lastActivity.toLocaleDateString('en-US', { dateStyle: 'medium' })}
                     </span>
                   </Link>
                   <Link prefetch={false} href={`/dashboard/notes/new?patientId=${patient.id}`}
                     aria-label={`New note for ${patient.name}`}
-                    className="shrink-0 min-h-[44px] inline-flex items-center px-3 btn-secondary text-sm">
+                    className="btn-secondary shrink-0 px-2 [@media(any-pointer:coarse)]:my-1 [--fn-control-h:var(--fn-control-h-sm)]">
                     New note
                   </Link>
                 </li>

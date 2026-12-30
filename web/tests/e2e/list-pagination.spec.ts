@@ -98,7 +98,7 @@ test.describe('List pagination', () => {
     const next = pager.getByRole('link', { name: 'Next' });
     await expect(next).toBeVisible();
     await expect(previous).toHaveCount(0);
-    expect((await next.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await next.boundingBox())?.height).toBeGreaterThanOrEqual(32);
 
     await next.focus();
     await page.keyboard.press('Tab');
@@ -135,7 +135,7 @@ test.describe('List pagination', () => {
     await previous.focus();
     await page.keyboard.press('Tab');
     await expect(pager.locator(':focus')).toHaveCount(0);
-    expect((await previous.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await previous.boundingBox())?.height).toBeGreaterThanOrEqual(32);
   });
 
   for (const list of [

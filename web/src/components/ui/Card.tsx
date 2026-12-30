@@ -30,7 +30,7 @@ export function CardHeader({ children, className = '', ...props }: CardHeaderPro
 
 export function CardContent({ children, className = '', ...props }: CardContentProps) {
   return (
-    <div className={`p-4 ${className}`} {...props}>
+    <div className={`p-fn-card ${className}`} {...props}>
       {children}
     </div>
   );

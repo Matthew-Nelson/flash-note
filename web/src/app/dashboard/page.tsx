@@ -6,7 +6,6 @@ import { config } from '@/server/db/config';
 import { getUsageForUser } from '@/server/dal/usage';
 import type { SessionData } from '@/server/types';
 import { SubscriptionBadge } from '@/components/ui';
-import { Movement } from '@/components/Movement';
 import { TopBar } from '@/components/TopBar';
 import { ManageSubscriptionButton } from './ManageSubscriptionButton';
 import { RecentWork } from './RecentWork';
@@ -48,14 +47,14 @@ function TrialBanner({ session }: { session: SessionData }) {
         : 'Your trial has ended. Subscribe to continue.';
     return (
       <div
-        className="rounded-fn-lg bg-fn-primary-light border border-fn-primary/20 px-5 py-3
-                   flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        className="rounded-fn-base bg-fn-primary-light border border-fn-primary/20 px-3 py-2
+                   flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
         role="alert"
       >
         <p className="text-fn-sm text-fn-text-primary font-medium">{message}</p>
         <Link
           href="/pricing"
-          className="btn-primary inline-flex items-center justify-center px-4 py-2 text-fn-sm whitespace-nowrap"
+          className="btn-primary px-3 whitespace-nowrap"
         >
           View Plans
         </Link>
@@ -66,8 +65,8 @@ function TrialBanner({ session }: { session: SessionData }) {
   if (status === 'past_due') {
     return (
       <div
-        className="rounded-fn-lg bg-fn-warning-light border border-fn-warning/20 px-5 py-3
-                   flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        className="rounded-fn-base bg-fn-warning-light border border-fn-warning/20 px-3 py-2
+                   flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
         role="alert"
       >
         <p className="text-fn-sm text-fn-text-primary font-medium">
@@ -81,8 +80,8 @@ function TrialBanner({ session }: { session: SessionData }) {
   if (status === 'canceled') {
     return (
       <div
-        className="rounded-fn-lg bg-fn-error-light border border-fn-error/20 px-5 py-3
-                   flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        className="rounded-fn-base bg-fn-error-light border border-fn-error/20 px-3 py-2
+                   flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
         role="alert"
       >
         <p className="text-fn-sm text-fn-text-primary font-medium">
@@ -90,7 +89,7 @@ function TrialBanner({ session }: { session: SessionData }) {
         </p>
         <Link
           href="/pricing"
-          className="btn-primary inline-flex items-center justify-center px-4 py-2 text-fn-sm whitespace-nowrap"
+          className="btn-primary px-3 whitespace-nowrap"
         >
           Subscribe Now
         </Link>
@@ -101,8 +100,8 @@ function TrialBanner({ session }: { session: SessionData }) {
   if (status === 'unpaid') {
     return (
       <div
-        className="rounded-fn-lg bg-fn-error-light border border-fn-error/20 px-5 py-3
-                   flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        className="rounded-fn-base bg-fn-error-light border border-fn-error/20 px-3 py-2
+                   flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
         role="alert"
       >
         <p className="text-fn-sm text-fn-text-primary font-medium">
@@ -116,8 +115,8 @@ function TrialBanner({ session }: { session: SessionData }) {
   // Default: expired / unknown status
   return (
     <div
-      className="rounded-fn-lg bg-fn-error-light border border-fn-error/20 px-5 py-3
-                 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+      className="rounded-fn-base bg-fn-error-light border border-fn-error/20 px-3 py-2
+                 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
       role="alert"
     >
       <p className="text-fn-sm text-fn-text-primary font-medium">
@@ -125,7 +124,7 @@ function TrialBanner({ session }: { session: SessionData }) {
       </p>
       <Link
         href="/pricing"
-        className="btn-primary inline-flex items-center justify-center px-4 py-2 text-fn-sm whitespace-nowrap"
+        className="btn-primary px-3 whitespace-nowrap"
       >
         Subscribe Now
       </Link>
@@ -133,55 +132,29 @@ function TrialBanner({ session }: { session: SessionData }) {
   );
 }
 
-/**
- * Compact content for the Subscription KPI card.
- */
-function SubscriptionKPIContent({ session }: { session: SessionData }) {
-  const status = session.subscriptionStatus;
-
-  if (status === 'trialing') {
-    return <p className="text-fn-sm text-fn-text-secondary mt-1">Trial active</p>;
-  }
-
+/** The sentence and button beside the badge in the status strip. */
+function SubscriptionStatus({ status }: { status: string }) {
+  if (status === 'trialing') return <dd>Trial active</dd>;
+  if (status === 'canceled') return <dd>Subscription canceled</dd>;
   if (status === 'active') {
     return (
       <>
-        <p className="text-fn-sm text-fn-text-secondary mt-1">Your subscription is active.</p>
-        <div className="mt-3">
-          <ManageSubscriptionButton />
-        </div>
+        <dd>Your subscription is active.</dd>
+        <dd><ManageSubscriptionButton /></dd>
       </>
     );
   }
-
-  if (status === 'past_due') {
+  if (status === 'past_due' || status === 'unpaid') {
     return (
       <>
-        <p className="text-fn-sm text-fn-text-secondary mt-1">Payment past due</p>
-        <div className="mt-3">
-          <ManageSubscriptionButton label="Update payment" />
-        </div>
-      </>
-    );
-  }
-
-  if (status === 'canceled') {
-    return <p className="text-fn-sm text-fn-text-secondary mt-1">Subscription canceled</p>;
-  }
-
-  if (status === 'unpaid') {
-    return (
-      <>
-        <p className="text-fn-sm text-fn-text-secondary mt-1">Payment failed</p>
-        <div className="mt-3">
-          <ManageSubscriptionButton label="Update payment" />
-        </div>
+        <dd>{status === 'past_due' ? 'Payment past due' : 'Payment failed'}</dd>
+        <dd><ManageSubscriptionButton label="Update payment" /></dd>
       </>
     );
   }
 
   // Default: expired / unknown
-  return <p className="text-fn-sm text-fn-text-secondary mt-1">Trial ended</p>;
+  return <dd>Trial ended</dd>;
 }
 
 export default async function DashboardPage() {
@@ -192,7 +165,7 @@ export default async function DashboardPage() {
   return (
     <>
       <TopBar title="Dashboard" />
-      <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-8 space-y-6">
+      <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-6xl p-4 sm:px-6 space-y-4">
         {/* Checkout success alert — requires Suspense because it uses useSearchParams */}
         {!config.PILOT_MODE && <Suspense fallback={null}>
           <CheckoutSuccessAlert />
@@ -201,58 +174,40 @@ export default async function DashboardPage() {
         {/* Trial / subscription status banner (hidden for active subscribers) */}
         {!config.PILOT_MODE && <TrialBanner session={session} />}
 
-        <section className="relative overflow-hidden bg-fn-primary-light rounded-fn-lg p-6 sm:p-10">
-          <div className="absolute hidden md:block w-[26rem] -right-12 -top-16 text-fn-primary">
-            <Movement />
-          </div>
-          <div className="relative md:w-1/2">
-            <h2 className="display-type text-4xl sm:text-5xl">Quick Shorthand</h2>
-            <p className="mt-4 mb-6 text-fn-text-secondary max-w-sm leading-relaxed">
+        <section aria-labelledby="start-title" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-baseline gap-x-3 basis-full sm:basis-0 sm:flex-1 min-w-0">
+            <h2 id="start-title" className="text-fn-lg font-semibold">Quick Shorthand</h2>
+            <p className="text-fn-text-secondary">
               Start with your session notes, then review and edit your SOAP draft.
             </p>
-            <Link href="/dashboard/notes/new" className="btn-primary inline-block px-5 py-3 text-sm">
-              Generate Professional Note <span aria-hidden="true">↗</span>
+          </div>
+          <div className="flex flex-wrap w-full sm:w-auto gap-2">
+            <Link href="/dashboard/notes/new" className="btn-primary flex-1 px-3 whitespace-nowrap">
+              Generate Professional Note
+            </Link>
+            <Link href="/dashboard/patients/new" className="btn-secondary px-3 whitespace-nowrap">
+              Add a Patient
             </Link>
           </div>
         </section>
+
+        <dl className="flex flex-wrap items-baseline gap-x-8 gap-y-2 border-y border-fn-border py-2 text-fn-text-secondary">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <dt className="label-caps">Notes This Month</dt>
+            <dd className="text-fn-lg font-semibold tabular-nums text-fn-text-primary">{usage.notesGenerated}</dd>
+            <dd>{formatMonth(usage.currentMonth)}</dd>
+            {usage.organization && <dd>Organization: {usage.organization.name}</dd>}
+          </div>
+          {!config.PILOT_MODE && (
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-2">
+              <dt className="label-caps">Subscription</dt>
+              <dd><SubscriptionBadge status={session.subscriptionStatus} /></dd>
+              <SubscriptionStatus status={session.subscriptionStatus} />
+            </div>
+          )}
+        </dl>
 
         <RecentWork />
-
-        <section aria-label="Workspace shortcuts" className="divide-y divide-fn-border">
-          {[
-            ['Saved Notes', 'Review and edit previous notes', '/dashboard/notes'],
-            ['Patients', 'Find a record or start a linked note', '/dashboard/patients'],
-            ['Add a Patient', 'Create a patient record', '/dashboard/patients/new'],
-          ].map(([title, hint, href]) => (
-            <Link key={href} href={href} className="group flex items-center justify-between py-5 gap-3 hover:text-fn-primary">
-              <div className="sm:grid sm:grid-cols-[12rem_1fr] items-baseline">
-                <h2 className="font-semibold group-hover:underline">{title}</h2>
-                <p className="text-fn-sm text-fn-text-secondary">{hint}</p>
-              </div>
-              <span aria-hidden="true" className="text-xl">→</span>
-            </Link>
-          ))}
-        </section>
-
-        <div className="grid sm:grid-cols-2 gap-6 border-t border-fn-border pt-6">
-          <div>
-            <p className="eyebrow text-fn-text-secondary mb-2">Notes This Month</p>
-            <p className="text-2xl font-semibold tabular-nums">{usage.notesGenerated}</p>
-            <p className="text-fn-sm text-fn-text-secondary mt-1">
-              {formatMonth(usage.currentMonth)}
-            </p>
-            {usage.organization && (
-              <p className="text-fn-sm text-fn-text-secondary mt-1">
-                Organization: {usage.organization.name}
-              </p>
-            )}
-          </div>
-          {!config.PILOT_MODE && <div>
-            <p className="eyebrow text-fn-text-secondary mb-2">Subscription</p>
-            <SubscriptionBadge status={session.subscriptionStatus} />
-            <SubscriptionKPIContent session={session} />
-          </div>}
-        </div>
       </main>
     </>
   );

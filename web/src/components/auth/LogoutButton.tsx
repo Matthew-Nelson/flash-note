@@ -15,7 +15,7 @@ export function LogoutButton({ inSidebar = false }: { inSidebar?: boolean }) {
     <>
       <Button
         variant={inSidebar ? 'sidebar' : 'secondary'}
-        size="sm"
+        size={inSidebar ? 'md' : 'sm'}
         className={inSidebar ? 'w-full' : undefined}
         disabled={isPending}
         onClick={() => {

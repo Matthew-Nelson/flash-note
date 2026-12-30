@@ -46,15 +46,15 @@ export default function DashboardError({
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="flex items-center justify-center py-32">
-      <div className="text-center max-w-md px-6">
-        <h1 className="text-2xl font-bold text-fn-text-primary mb-4">
+    <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:px-6">
+      <div className="max-w-md">
+        <h1 className="text-fn-xl font-semibold tracking-fn-tight text-fn-text-primary mb-1">
           {title}
         </h1>
-        <p className="text-fn-text-secondary mb-6">
+        <p className="text-fn-text-secondary mb-3">
           {message}
         </p>
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button onClick={retry}>
             Try Again
           </Button>
@@ -62,12 +62,12 @@ export default function DashboardError({
             <button
               onClick={handleSignOut}
               disabled={isPending}
-              className="link text-sm"
+              className="link touch-link text-sm"
             >
               {isPending ? 'Signing out...' : 'Return to sign in'}
             </button>
           </div>
-          <div aria-live="assertive">
+          <div aria-live="assertive" className="basis-full">
             {failed && <Alert variant="error">{SIGN_OUT_UNCONFIRMED_MESSAGE}</Alert>}
           </div>
         </div>

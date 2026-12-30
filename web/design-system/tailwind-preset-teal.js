@@ -144,7 +144,6 @@ module.exports = {
       spacing: {
         'fn-sidebar': 'var(--fn-sidebar-width)',
         'fn-context-panel': 'var(--fn-context-panel-width)',
-        'fn-content-max': 'var(--fn-content-max-width)',
         'fn-1': 'var(--fn-space-1)',
         'fn-2': 'var(--fn-space-2)',
         'fn-3': 'var(--fn-space-3)',
@@ -175,8 +174,17 @@ module.exports = {
         'fn-sidebar': 'var(--fn-sidebar-width)',
         'fn-context-panel': 'var(--fn-context-panel-width)',
       },
-      maxWidth: {
-        'fn-content': 'var(--fn-content-max-width)',
+      height: {
+        'fn-bar': 'var(--fn-bar-h)',
+      },
+      minHeight: {
+        'fn-control': 'var(--fn-control-h)',
+      },
+      minWidth: {
+        'fn-control': 'var(--fn-control-h)',
+      },
+      padding: {
+        'fn-card': 'var(--fn-card-pad)',
       },
       animation: {
         'fn-fade-in': 'fn-fade-in 0.3s ease-out',

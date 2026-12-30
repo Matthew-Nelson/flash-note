@@ -203,8 +203,8 @@ describe('GeneratedNote', () => {
     render(<GeneratedNote title="Daily Note Draft" onSave={noop} isSaving={false} note={buildNote()} />);
 
     const copySubjective = screen.getByRole('button', { name: 'Copy Subjective section' });
-    expect(copySubjective.className).toContain('min-w-[44px]');
-    expect(copySubjective.className).toContain('min-h-[44px]');
+    expect(copySubjective.className).toContain('min-w-fn-control');
+    expect(copySubjective.className).toContain('min-h-fn-control');
   });
 
   it('section copy buttons are icon-only with aria-label', () => {
@@ -608,6 +608,19 @@ describe('GeneratedNote', () => {
     });
     expect(fallbackTextarea).toBeInTheDocument();
     expect(fallbackTextarea).toHaveValue('Patient reports left knee pain 5/10.');
+  });
+
+  it('closes a section\'s manual copy panel and returns focus to its copy button', async () => {
+    const user = userEvent.setup();
+    armClipboardMock();
+    mockWriteText.mockRejectedValueOnce(new Error('Denied'));
+    render(<GeneratedNote title="Daily Note Draft" note={buildNote()} onSave={noop} isSaving={false} />);
+    const copyButton = screen.getByRole('button', { name: 'Copy Subjective section' });
+    await user.click(copyButton);
+    const fallback = screen.getByRole('textbox', { name: /Copy Subjective section — manual copy/ });
+    await user.click(screen.getByRole('button', { name: 'Close manual copy' }));
+    expect(fallback).not.toBeInTheDocument();
+    expect(copyButton).toHaveFocus();
   });
 
   it('shows fallback textarea when navigator.clipboard is unavailable', async () => {

@@ -145,12 +145,6 @@ describe('Sidebar', () => {
     expect(screen.getAllByText('jane@clinic.com').length).toBeGreaterThan(0);
   });
 
-  it('renders initials avatar with first character of email uppercased', () => {
-    renderSidebar({ user: { email: 'therapist@example.com' } });
-    // "T" from "therapist@..."
-    expect(screen.getAllByText('T').length).toBeGreaterThan(0);
-  });
-
   it('renders LogoutButton in user footer area', () => {
     renderSidebar();
     expect(screen.getAllByText('Sign out').length).toBeGreaterThan(0);
@@ -194,16 +188,16 @@ describe('Sidebar', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('NavItem links have min-h-[44px] for touch target compliance', () => {
+  it('NavItem links have min-h-fn-control for touch target compliance', () => {
     renderSidebar();
     const dashboardLinks = screen.getAllByRole('link', { name: 'Dashboard' });
-    expect(dashboardLinks[0].className).toContain('min-h-[44px]');
+    expect(dashboardLinks[0].className).toContain('min-h-fn-control');
   });
 
-  it('New Note CTA has min-h-[44px] for touch target compliance', () => {
+  it('New Note CTA has min-h-fn-control for touch target compliance', () => {
     renderSidebar();
     const newNoteLinks = screen.getAllByRole('link', { name: /new note/i });
-    expect(newNoteLinks[0].className).toContain('min-h-[44px]');
+    expect(newNoteLinks[0].className).toContain('min-h-fn-control');
   });
 
   // Mobile drawer auto-close regression — clicking a nav link

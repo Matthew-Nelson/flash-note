@@ -303,25 +303,14 @@ describe('DashboardPage', () => {
     });
   });
 
-  describe('Workspace shortcuts', () => {
-    it('links "Add a Patient" to its workspace', async () => {
+  describe('Patient action', () => {
+    it('links "Add a Patient" to the new patient form', async () => {
       mockGetSession.mockResolvedValue(createMockSession());
       mockGetUsageForUser.mockResolvedValue(createMockUsage());
 
       render(await DashboardPage());
 
-      const heading = screen.getByRole('heading', { name: /Add a Patient/i });
-      expect(heading.closest('a')).toHaveAttribute('href', '/dashboard/patients/new');
-    });
-
-    it('links "Saved Notes" to its workspace', async () => {
-      mockGetSession.mockResolvedValue(createMockSession());
-      mockGetUsageForUser.mockResolvedValue(createMockUsage());
-
-      render(await DashboardPage());
-
-      const heading = screen.getByRole('heading', { name: /Saved Notes/i });
-      expect(heading.closest('a')).toHaveAttribute('href', '/dashboard/notes');
+      expect(screen.getByRole('link', { name: /Add a Patient/i })).toHaveAttribute('href', '/dashboard/patients/new');
     });
   });
 

@@ -279,8 +279,8 @@ describe('PatientTypeahead', () => {
       />,
     );
     const clearBtn = screen.getByRole('button', { name: /clear selected patient/i });
-    expect(clearBtn.className).toContain('min-h-[44px]');
-    expect(clearBtn.className).toContain('min-w-[44px]');
+    expect(clearBtn.className).toContain('min-h-fn-control');
+    expect(clearBtn.className).toContain('min-w-fn-control');
   });
 
   it('arrow toggle button exposes 44px touch target', () => {
@@ -292,8 +292,8 @@ describe('PatientTypeahead', () => {
       />,
     );
     const arrow = screen.getByRole('button', { name: /show patient suggestions/i });
-    expect(arrow.className).toContain('min-h-[44px]');
-    expect(arrow.className).toContain('min-w-[44px]');
+    expect(arrow.className).toContain('min-h-fn-control');
+    expect(arrow.className).toContain('min-w-fn-control');
   });
 
   it('listbox options expose 44px touch targets', async () => {
@@ -309,7 +309,7 @@ describe('PatientTypeahead', () => {
     await typeAndSettle(user, screen.getByRole('combobox'), 'Jane');
     const options = screen.getAllByRole('option');
     for (const opt of options) {
-      expect(opt.className).toContain('min-h-[44px]');
+      expect(opt.className).toContain('min-h-fn-control');
     }
   });
 

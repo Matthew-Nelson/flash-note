@@ -62,7 +62,7 @@ describe('PatientNotesTable', () => {
   it('renders the note date as a link to /dashboard/notes/[id]', () => {
     const patient = createMockPatient();
     render(<PatientNotesTable patient={patient} notes={[note()]} />);
-    const link = screen.getByRole('link', { name: /Created.*2026/ });
+    const link = screen.getByRole('link', { name: 'Visit undated' });
     expect(link).toHaveAttribute('href', '/dashboard/notes/55555555-5555-5555-5555-555555555555');
   });
 
@@ -73,8 +73,8 @@ describe('PatientNotesTable', () => {
         notes={[note({ id: 'dated', visitDate: '2026-04-17' }), note({ id: 'undated' })]}
       />,
     );
-    expect(screen.getByText('Visit 4/17/2026')).toBeVisible();
-    expect(screen.getAllByText(/Visit /)).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Visit 4/17/2026' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Visit undated' })).toBeVisible();
   });
 
   it('renders note_type label', () => {

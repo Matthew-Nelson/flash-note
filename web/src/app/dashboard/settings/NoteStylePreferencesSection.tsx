@@ -66,84 +66,90 @@ export function NoteStylePreferencesSection({
 
   return (
     <Card>
-      <CardContent>
-        <h2 className="text-fn-lg font-semibold text-fn-text-primary mb-2">
+      <CardContent className="md:grid md:grid-cols-[12rem_minmax(0,1fr)] md:gap-4">
+        <h2 className="text-fn-lg font-semibold text-fn-text-primary mb-1 md:mb-0">
           Note style preferences
         </h2>
-        <p className="text-fn-sm text-fn-text-secondary mb-4">
-          Pick how the AI should format each section of your SOAP notes. These preferences apply to the next note you generate.
-        </p>
+        <div>
+          <p className="text-fn-sm text-fn-text-secondary mb-2">
+            Pick how the AI should format each section of your SOAP notes. These preferences apply to the next note you generate.
+          </p>
 
-        {errorCode && (
-          <Alert variant="error" className="mb-4">
-            {mapNoteError(errorCode)}
-          </Alert>
-        )}
+          {errorCode && (
+            <Alert variant="error" className="mb-3">
+              {mapNoteError(errorCode)}
+            </Alert>
+          )}
 
-        <div aria-live="polite" className="sr-only">
-          {savedMessage}
+          <div aria-live="polite" className="sr-only">
+            {savedMessage}
+          </div>
+
+          <div aria-hidden="true" className="hidden md:grid grid-cols-[7rem_1fr_1fr] gap-x-4 pb-1">
+            <span className="label-caps col-start-2">Verbosity</span>
+            <span className="label-caps">Formatting</span>
+          </div>
+          <ul>
+            {sections.map((section) => (
+              <li key={section.id} className="border-t border-fn-border py-2 md:py-0 md:grid md:grid-cols-[7rem_minmax(0,1fr)] md:items-center md:gap-x-4">
+                <h3 className="text-fn-sm font-semibold text-fn-text-primary">
+                  {section.title}
+                </h3>
+                <div className="grid sm:grid-cols-2 gap-x-4">
+                  <fieldset className="relative">
+                    <legend className="float-left w-24 leading-[var(--fn-control-h)] text-fn-sm text-fn-text-secondary md:sr-only">
+                      <span className="sr-only">{section.title} </span>Verbosity
+                    </legend>
+                    <div className="flex gap-3">
+                      {(['concise', 'detailed'] as const).map((option) => {
+                        const id = `${section.id}-verbosity-${option}`;
+                        return (
+                          <label key={option} htmlFor={id} className="inline-flex items-center gap-2 min-h-fn-control text-fn-sm">
+                            <input
+                              id={id}
+                              type="radio"
+                              name={`${section.id}-verbosity`}
+                              value={option}
+                              checked={local[section.id].verbosity === option}
+                              onChange={() => handleChange(section.id, 'verbosity', option)}
+                              disabled={isPending}
+                            />
+                            <span className="capitalize">{option}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+
+                  <fieldset className="relative">
+                    <legend className="float-left w-24 leading-[var(--fn-control-h)] text-fn-sm text-fn-text-secondary md:sr-only">
+                      <span className="sr-only">{section.title} </span>Formatting
+                    </legend>
+                    <div className="flex gap-3">
+                      {(['paragraph', 'bullets'] as const).map((option) => {
+                        const id = `${section.id}-styling-${option}`;
+                        return (
+                          <label key={option} htmlFor={id} className="inline-flex items-center gap-2 min-h-fn-control text-fn-sm">
+                            <input
+                              id={id}
+                              type="radio"
+                              name={`${section.id}-styling`}
+                              value={option}
+                              checked={local[section.id].styling === option}
+                              onChange={() => handleChange(section.id, 'styling', option)}
+                              disabled={isPending}
+                            />
+                            <span className="capitalize">{option}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
-
-        <ul className="space-y-6">
-          {sections.map((section) => (
-            <li key={section.id}>
-              <h3 className="text-fn-base font-semibold text-fn-text-primary mb-2">
-                {section.title}
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <fieldset>
-                  <legend className="block text-fn-sm text-fn-text-secondary mb-1.5">
-                    Verbosity
-                  </legend>
-                  <div className="flex gap-3">
-                    {(['concise', 'detailed'] as const).map((option) => {
-                      const id = `${section.id}-verbosity-${option}`;
-                      return (
-                        <label key={option} htmlFor={id} className="inline-flex items-center gap-2 text-fn-sm">
-                          <input
-                            id={id}
-                            type="radio"
-                            name={`${section.id}-verbosity`}
-                            value={option}
-                            checked={local[section.id].verbosity === option}
-                            onChange={() => handleChange(section.id, 'verbosity', option)}
-                            disabled={isPending}
-                          />
-                          <span className="capitalize">{option}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-
-                <fieldset>
-                  <legend className="block text-fn-sm text-fn-text-secondary mb-1.5">
-                    Formatting
-                  </legend>
-                  <div className="flex gap-3">
-                    {(['paragraph', 'bullets'] as const).map((option) => {
-                      const id = `${section.id}-styling-${option}`;
-                      return (
-                        <label key={option} htmlFor={id} className="inline-flex items-center gap-2 text-fn-sm">
-                          <input
-                            id={id}
-                            type="radio"
-                            name={`${section.id}-styling`}
-                            value={option}
-                            checked={local[section.id].styling === option}
-                            onChange={() => handleChange(section.id, 'styling', option)}
-                            disabled={isPending}
-                          />
-                          <span className="capitalize">{option}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              </div>
-            </li>
-          ))}
-        </ul>
       </CardContent>
     </Card>
   );

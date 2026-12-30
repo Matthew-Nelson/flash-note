@@ -48,7 +48,7 @@ export default async function NewNotePage({ searchParams }: Props) {
   return (
     <>
       <TopBar title="New Note" backHref="/dashboard" />
-      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 w-full max-w-6xl mx-auto">
+      <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:px-6 w-full max-w-6xl">
         <NoteGenerationForm
           key={selectedPatient?.id ?? 'unlinked'}
           selectedPatient={selectedPatient && {

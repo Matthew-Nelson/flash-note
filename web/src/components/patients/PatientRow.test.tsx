@@ -57,8 +57,8 @@ describe('PatientRow', () => {
     const patient = mockItem();
     render(rowWrap(<PatientRow patient={patient} />));
     const btn = screen.getByRole('button', { name: /archive patient/i });
-    expect(btn.className).toContain('min-h-[44px]');
-    expect(btn.className).toContain('min-w-[44px]');
+    expect(btn.className).toContain('min-h-fn-control');
+    expect(btn.className).toContain('min-w-fn-control');
   });
 
   it('clicking archive opens ConfirmDialog with the archive copy', async () => {
@@ -135,18 +135,18 @@ describe('PatientRow', () => {
     });
     render(rowWrap(<PatientRow patient={patient} />));
     // Column order: name, DOB, pronoun, added, actions.
-    expect(screen.getAllByRole('cell')[1].textContent).toBe('—');
+    expect(screen.getAllByRole('cell')[1].textContent).toBe('DOB —');
   });
 
   it('renders em dash for null DOB', () => {
     const patient = mockItem({ dateOfBirth: null });
     render(rowWrap(<PatientRow patient={patient} />));
-    expect(screen.getAllByRole('cell')[1].textContent).toBe('—');
+    expect(screen.getAllByRole('cell')[1].textContent).toBe('DOB —');
   });
 
   it('shows the day the patient was added', () => {
     render(rowWrap(<PatientRow patient={{ ...mockItem(), createdAt: new Date(2026, 3, 18, 12) }} />));
-    expect(screen.getAllByRole('cell')[3].textContent).toBe('Apr 18, 2026');
+    expect(screen.getAllByRole('cell')[3].textContent).toBe('Added Apr 18, 2026');
   });
 
   it('Cancel ("Keep patient") closes the dialog without calling the action', async () => {

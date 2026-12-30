@@ -296,7 +296,7 @@ function NoteDraftForm({
       {/* Error display — above form */}
       <div ref={errorRef} tabIndex={-1} className="scroll-mt-36" aria-live="assertive">
         {errorCode && (
-          <Alert variant="error" className="mb-5">
+          <Alert variant="error" className="mb-3">
             {/* Prefer curated message from local table; fall back to shared
                 mapNoteError(). */}
             {Object.hasOwn(NOTE_ERROR_MESSAGES, errorCode)
@@ -305,7 +305,7 @@ function NoteDraftForm({
           </Alert>
         )}
         {saveErrorCode && (
-          <Alert variant="error" className="mb-5">
+          <Alert variant="error" className="mb-3">
             {mapNoteError(saveErrorCode)}
           </Alert>
         )}
@@ -358,7 +358,7 @@ function NoteDraftForm({
             ref={discardRef}
             onClick={() => dispatch({ type: 'discardRequested' })}
             disabled={stage.name === 'saving'}
-            className="min-h-[44px] text-sm font-medium text-fn-error underline underline-offset-4"
+            className="min-h-fn-control text-fn-sm font-medium text-fn-error underline underline-offset-4"
           >
             Discard and edit session notes
           </button>
@@ -372,90 +372,97 @@ function NoteDraftForm({
         />
       ) : (
         <div className="rounded-fn-lg bg-fn-bg-card border border-fn-border">
-          <form inert={!!picker} method="post" onSubmit={handleSubmit} noValidate>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-fn-border bg-fn-primary-50 rounded-t-fn-lg px-4 py-3 sm:px-6">
-              <label htmlFor="patient" className="eyebrow text-fn-primary">Patient</label>
-              <input
-                id="patient"
-                type="text"
-                readOnly
-                value={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : ''}
-                placeholder="No patient selected"
-                aria-describedby={selectedPatient ? undefined : 'patient-hint'}
-                className="min-w-0 w-full sm:min-w-[12rem] sm:w-auto sm:flex-1 bg-transparent text-fn-base font-semibold placeholder:text-fn-text-secondary"
+          <form
+            inert={!!picker}
+            method="post"
+            onSubmit={handleSubmit}
+            noValidate
+            className="xl:grid xl:grid-cols-[20rem_minmax(0,1fr)]"
+          >
+            <div className="border-b xl:border-b-0 xl:border-r border-fn-border">
+              <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${selectedPatient ? 'px-3 pt-3 pb-1' : 'border-b border-fn-border p-3'}`}>
+                <label htmlFor="patient" className="label text-fn-sm">Patient</label>
+                {!initialPatientId && (
+                  <button
+                    type="button"
+                    className="btn-secondary ml-auto px-3 [--fn-control-h:var(--fn-control-h-sm)]"
+                    disabled={isPending || !!picker}
+                    ref={patientTriggerRef}
+                    onClick={() => {
+                      if (selectedPatient) {
+                        setSelectedPatient(null);
+                      } else {
+                        returnPatientFocus.current = true;
+                        setPicker('search');
+                      }
+                    }}
+                  >
+                    {selectedPatient ? 'Unlink patient' : 'Link patient'}
+                  </button>
+                )}
+                <input
+                  id="patient"
+                  type="text"
+                  readOnly
+                  value={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : ''}
+                  placeholder="No patient selected"
+                  aria-describedby={selectedPatient ? undefined : 'patient-hint'}
+                  className="min-w-0 basis-full bg-transparent text-fn-base font-semibold placeholder:text-fn-text-secondary"
+                />
+                {!selectedPatient && (
+                  <p id="patient-hint" className="text-fn-sm text-fn-text-secondary">
+                    This note won’t be linked to a patient.
+                  </p>
+                )}
+              </div>
+
+              {selectedPatient && <PatientContextPreview patient={selectedPatient} inline />}
+
+              <VisitDetailsFields
+                noteType={noteType}
+                onNoteTypeChange={setNoteType}
+                modality={modality}
+                onModalityChange={setModality}
+                duration={duration}
+                onDurationChange={(value) => {
+                  setDuration(value);
+                  dispatch({ type: 'fieldEdited', field: 'duration' });
+                }}
+                durationInvalid={!!fieldErrors?.duration}
+                visitDate={visitDate}
+                onVisitDateChange={setVisitDate}
+                today={today}
+                validVisitDate={validVisitDate}
+                hydrated={hydrated}
+                isPending={isPending}
               />
-              {!selectedPatient && (
-                <p id="patient-hint" className="text-fn-sm text-fn-text-secondary">
-                  This note won’t be linked to a patient.
-                </p>
-              )}
-              {!initialPatientId && (
-                <button
-                  type="button"
-                  className="btn-secondary text-sm min-h-[44px] px-3"
-                  disabled={isPending || !!picker}
-                  ref={patientTriggerRef}
-                  onClick={() => {
-                    if (selectedPatient) {
-                      setSelectedPatient(null);
-                    } else {
-                      returnPatientFocus.current = true;
-                      setPicker('search');
-                    }
-                  }}
-                >
-                  {selectedPatient ? 'Unlink patient' : 'Link patient'}
-                </button>
-              )}
             </div>
 
-            {selectedPatient && <PatientContextPreview patient={selectedPatient} inline />}
+            <div>
+              <SessionNotesFields
+                quickNotesRef={quickNotesRef}
+                quickNotes={quickNotes}
+                onQuickNotesChange={(value) => {
+                  setQuickNotes(value);
+                  dispatch({ type: 'fieldEdited', field: 'quickNotes' });
+                }}
+                quickNotesInvalid={!!fieldErrors?.quickNotes}
+                patientContext={patientContext}
+                onPatientContextChange={setPatientContext}
+                hasSavedContext={!!selectedPatient?.context}
+                creatingPatient={picker === 'create'}
+                isPending={isPending}
+              />
 
-            <VisitDetailsFields
-              noteType={noteType}
-              onNoteTypeChange={setNoteType}
-              modality={modality}
-              onModalityChange={setModality}
-              duration={duration}
-              onDurationChange={(value) => {
-                setDuration(value);
-                dispatch({ type: 'fieldEdited', field: 'duration' });
-              }}
-              durationInvalid={!!fieldErrors?.duration}
-              visitDate={visitDate}
-              onVisitDateChange={setVisitDate}
-              today={today}
-              validVisitDate={validVisitDate}
-              hydrated={hydrated}
-              isPending={isPending}
-            />
-
-            <SessionNotesFields
-              quickNotesRef={quickNotesRef}
-              quickNotes={quickNotes}
-              onQuickNotesChange={(value) => {
-                setQuickNotes(value);
-                dispatch({ type: 'fieldEdited', field: 'quickNotes' });
-              }}
-              quickNotesInvalid={!!fieldErrors?.quickNotes}
-              patientContext={patientContext}
-              onPatientContextChange={setPatientContext}
-              hasSavedContext={!!selectedPatient?.context}
-              creatingPatient={picker === 'create'}
-              isPending={isPending}
-            />
-
-            <div className="flex items-center justify-between flex-wrap gap-3 px-4 py-4 sm:px-6 border-t border-fn-border">
-              <p className="hidden md:block text-sm text-fn-text-secondary">
-                Press ⌘ Enter or Ctrl Enter in Session Notes to generate.
-              </p>
-              <Button
-                type="submit"
-                disabled={!validVisitDate || isPending || !!picker || !!(selectedPatient?.context && patientContext.trim())}
-                className="w-full md:w-auto"
-              >
-                Generate Professional Note
-              </Button>
+              <div className="flex justify-end px-3 py-2 border-t border-fn-border">
+                <Button
+                  type="submit"
+                  disabled={!validVisitDate || isPending || !!picker || !!(selectedPatient?.context && patientContext.trim())}
+                  className="w-full md:w-auto"
+                >
+                  Generate Professional Note
+                </Button>
+              </div>
             </div>
           </form>
         </div>

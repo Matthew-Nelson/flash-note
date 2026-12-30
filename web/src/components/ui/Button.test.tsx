@@ -66,9 +66,9 @@ describe('Button', () => {
     expect(screen.getByRole('button').className).toContain('extra');
   });
 
-  it('should have min-h-[44px] for touch target compliance', () => {
+  it('should have min-h-fn-control for touch target compliance', () => {
     render(<Button>Touch Target</Button>);
-    expect(screen.getByRole('button').className).toContain('min-h-[44px]');
+    expect(screen.getByRole('button').className).toContain('min-h-fn-control');
   });
 
   it('should have cursor-pointer class', () => {
@@ -76,9 +76,9 @@ describe('Button', () => {
     expect(screen.getByRole('button').className).toContain('cursor-pointer');
   });
 
-  it('should have min-h-[44px] even with sm size', () => {
+  it('should have min-h-fn-control even with sm size', () => {
     render(<Button size="sm">Small</Button>);
-    expect(screen.getByRole('button').className).toContain('min-h-[44px]');
+    expect(screen.getByRole('button').className).toContain('min-h-fn-control');
   });
 
   it('should have cursor-pointer class even when disabled (CSS :disabled handles override)', () => {
@@ -98,7 +98,7 @@ describe('Button', () => {
 
   it('destructive variant retains 44px touch target', () => {
     render(<Button variant="destructive">Archive</Button>);
-    expect(screen.getByRole('button').className).toContain('min-h-[44px]');
+    expect(screen.getByRole('button').className).toContain('min-h-fn-control');
   });
 
   it('destructive variant shows spinner when loading', () => {
