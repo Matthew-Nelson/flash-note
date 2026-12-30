@@ -112,6 +112,16 @@
     position: absolute;
     inset: -0.75rem -0.375rem;
   }
+
+  /* As tall as its line, which the area is measured from */
+  .record-table td > a {
+    display: inline-block;
+  }
+
+  /* Or the cells after it would cover the area below the link */
+  .record-table td:has(> a) {
+    z-index: 1;
+  }
 }
 
 /* ============================================
@@ -262,7 +272,7 @@
   }
 
   .patients-table tr {
-    grid-template-columns: minmax(12rem, 20rem) 8rem 8rem 8rem minmax(var(--fn-control-h-sm), 1fr);
+    grid-template-columns: minmax(10rem, 20rem) minmax(6.5rem, 8rem) minmax(5rem, 8rem) minmax(6.5rem, 8rem) minmax(var(--fn-control-h-sm), 1fr);
   }
 
   .patients-table tbody tr {

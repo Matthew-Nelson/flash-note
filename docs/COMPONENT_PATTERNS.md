@@ -31,66 +31,38 @@ The main layout wrapper. Sidebar + main content area as a flex row.
 
 ## 2. Sidebar
 
-Dark navigation panel. 240px fixed width, dark teal background.
+Dark navigation panel: 208px wide from `lg`. Below that it is a 240px drawer. See `web/src/components/Sidebar.tsx`.
 
 ```tsx
 <nav aria-label="Main navigation" className="w-fn-sidebar bg-fn-sidebar-bg flex flex-col flex-shrink-0">
-  {/* Header */}
-  <div className="p-5 pb-4 flex items-center gap-2.5">
-    <div className="w-8 h-8 bg-fn-primary-DEFAULT rounded-fn-base flex items-center justify-center">
-      <svg aria-hidden="true" ...>{/* Lightning icon */}</svg>
-    </div>
-    <span className="text-fn-lg font-bold text-fn-sidebar-text-active tracking-fn-tight">
-      FlashNote
-    </span>
+  {/* Header: the same height as the top bar */}
+  <div className="h-fn-bar px-4 flex items-center border-b border-white/10">
+    <span className="wordmark text-xl text-white">FlashNote</span>
   </div>
 
-  {/* Section Label */}
-  <div className="px-5 py-2">
-    <span className="text-fn-2xs font-semibold text-fn-sidebar-text uppercase tracking-fn-wider">
-      Menu
-    </span>
-  </div>
+  {/* New Note link */}
 
-  {/* Nav Items */}
-  <ul className="flex-1 px-3 space-y-1">
+  <ul aria-label="Core" className="px-2 pb-2">
     <li>
-      <Link href="/dashboard"
-        className="flex items-center gap-3 px-3 py-2 min-h-fn-control rounded-fn-sm text-fn-sm font-medium
+      <Link href="/dashboard" aria-current="page"
+        className="flex items-center px-2 min-h-fn-control rounded-fn-sm text-fn-sm font-medium
                    text-fn-sidebar-text hover:bg-fn-sidebar-hover
-                   aria-[current=page]:bg-fn-sidebar-active aria-[current=page]:text-fn-sidebar-text-active"
-        aria-current="page">
-        <svg aria-hidden="true" className="w-5 h-5" .../>
+                   aria-[current=page]:bg-fn-sidebar-active aria-[current=page]:text-fn-sidebar-text-active
+                   aria-[current=page]:shadow-[inset_3px_0_#d2edaa]">
         Dashboard
       </Link>
     </li>
   </ul>
 
-  {/* CTA Button */}
-  <div className="px-3 py-4">
-    <Link href="/dashboard/notes/new"
-      className="flex items-center justify-center gap-2 w-full py-2.5 min-h-fn-control rounded-fn-base
-                 bg-fn-primary-DEFAULT text-white text-fn-sm font-semibold
-                 hover:bg-fn-accent-primary-hover transition-colors">
-      <svg aria-hidden="true" .../>
-      New Note
-    </Link>
-  </div>
-
-  {/* User Footer */}
-  {/* Note: currentPath is NOT a prop. Active state uses usePathname() inside the component. */}
-  <div className="px-3 py-4 border-t border-white/10">
-    <div className="flex items-center gap-3 px-2">
-      <div className="w-8 h-8 rounded-full bg-fn-primary-DEFAULT flex items-center justify-center text-white text-fn-xs font-semibold">
-        {user.email.charAt(0).toUpperCase()}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-fn-sm text-fn-sidebar-text-active truncate">{user.email}</p>
-      </div>
-    </div>
+  {/* User footer */}
+  <div className="p-2 border-t border-white/10">
+    <p title={user.email} className="px-2 pt-1 pb-2 text-fn-xs text-fn-sidebar-text-active truncate">{user.email}</p>
+    <LogoutButton inSidebar />
   </div>
 </nav>
 ```
+
+The active link comes from `usePathname()` inside the component, not from a prop.
 
 ---
 
@@ -99,14 +71,14 @@ Dark navigation panel. 240px fixed width, dark teal background.
 Page header with optional back button, title/breadcrumbs, and action buttons.
 
 ```tsx
-<header className="flex items-center justify-between px-6 py-4 border-b border-fn-border bg-fn-bg-card">
+<header className="flex items-center justify-between h-fn-bar px-4 sm:px-6 border-b border-fn-border bg-fn-bg-card">
   <div className="flex items-center gap-3">
     <button aria-label="Go back" onClick={goBack}
       className="min-w-fn-control min-h-fn-control flex items-center justify-center rounded-fn-sm
                  text-fn-text-secondary hover:bg-fn-bg-secondary transition-colors">
       <svg aria-hidden="true" className="w-4 h-4" .../>
     </button>
-    <h1 className="text-fn-xl font-bold text-fn-text-primary tracking-fn-tight">
+    <h1 className="text-fn-lg font-semibold text-fn-text-primary">
       New Note
     </h1>
   </div>
@@ -183,11 +155,11 @@ Card with uniform teal accent bar. Generic — works for SOAP sections or any fu
     </div>
     <div className="flex items-center gap-1">
       <button aria-label="Copy Subjective section"
-        className="btn-ghost w-8 h-8 flex items-center justify-center rounded-fn-sm">
+        className="btn-ghost min-w-fn-control min-h-fn-control flex items-center justify-center rounded-fn-sm">
         <svg aria-hidden="true" className="w-4 h-4" .../>
       </button>
       <button aria-label="Edit Subjective section"
-        className="btn-ghost w-8 h-8 flex items-center justify-center rounded-fn-sm">
+        className="btn-ghost min-w-fn-control min-h-fn-control flex items-center justify-center rounded-fn-sm">
         <svg aria-hidden="true" className="w-4 h-4" .../>
       </button>
     </div>
@@ -252,7 +224,7 @@ Two states: search (empty) and selected (patient chosen). Stub for Phase 2.
     <p className="text-fn-xs text-fn-text-secondary truncate">DOB: 1985-03-15</p>
   </div>
   <button aria-label="Clear patient selection"
-    className="btn-ghost w-8 h-8 flex items-center justify-center rounded-fn-sm">
+    className="btn-ghost min-w-fn-control min-h-fn-control flex items-center justify-center rounded-fn-sm">
     <svg aria-hidden="true" className="w-4 h-4" .../>
   </button>
 </div>
@@ -352,7 +324,7 @@ Star rating for note quality feedback. Interactive fill/hover states.
       aria-checked={rating === star}
       aria-label={`${star} star${star !== 1 ? 's' : ''}`}
       onClick={() => setRating(star)}
-      className="w-8 h-8 flex items-center justify-center">
+      className="min-w-fn-control min-h-fn-control flex items-center justify-center">
       <svg aria-hidden="true"
         className={`w-5 h-5 ${star <= (hovered ?? rating) ? 'text-yellow-400 fill-yellow-400' : 'text-fn-text-muted'}`}
         .../>

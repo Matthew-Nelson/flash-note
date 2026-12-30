@@ -117,7 +117,6 @@
   /* Layout dimensions */
   --fn-sidebar-width: 240px;
   --fn-context-panel-width: 340px;
-  --fn-content-max-width: 860px;
 
   /* Controls and cards. workspace.css makes these smaller once signed in */
   --fn-control-h: 2.75rem;    /* 44px touch target */

@@ -182,11 +182,11 @@ export default async function DashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap w-full sm:w-auto gap-2">
-            <Link href="/dashboard/patients/new" className="btn-secondary order-last sm:order-none px-3 whitespace-nowrap">
-              Add a Patient
-            </Link>
             <Link href="/dashboard/notes/new" className="btn-primary flex-1 px-3 whitespace-nowrap">
               Generate Professional Note
+            </Link>
+            <Link href="/dashboard/patients/new" className="btn-secondary px-3 whitespace-nowrap">
+              Add a Patient
             </Link>
           </div>
         </section>

@@ -129,7 +129,6 @@ The signed-in pages override the scale. See [Signed-in workspace](#signed-in-wor
 |-------|-------|-------|
 | `--fn-sidebar-width` | 240px; 208px in the signed-in sidebar from `lg` | Sidebar. The drawer below `lg` keeps 240px |
 | `--fn-context-panel-width` | 340px | Right context panel (token and `w-fn-context-panel` utility are defined; no component currently uses them) |
-| `--fn-content-max-width` | 860px | Centered content (note result) |
 
 ### Responsive Breakpoints
 

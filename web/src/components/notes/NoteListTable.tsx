@@ -39,7 +39,7 @@ export function NoteListTableSkeleton(): React.ReactElement {
       className="rounded-fn-base border border-fn-border overflow-hidden bg-fn-bg-card"
       aria-busy="true"
     >
-      <div className="bg-fn-bg-secondary h-7 border-b border-fn-border" aria-hidden="true" />
+      <div className="hidden sm:block bg-fn-bg-secondary h-7 border-b border-fn-border" aria-hidden="true" />
       <ul className="divide-y divide-fn-border">
         {ghostRows.map((_, idx) => (
           <li key={idx} className="px-3 h-[73px] sm:h-[53px] xl:h-[calc(1.25rem+2*var(--fn-row-pad)+1px)] grid grid-cols-5 gap-3 items-center">

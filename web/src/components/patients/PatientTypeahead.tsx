@@ -39,8 +39,8 @@ const MAX_RESULTS = 10;
  *  - Selection collapses listbox, replaces input value with "{first} {last}",
  *    and renders a Clear (X) button on the right
  *  - Visually hidden aria-live region announces "{N} patients found"
- *  - Listbox options, Clear button, and arrow button all expose 44px
- *    hit areas
+ *  - Listbox options, Clear button, and arrow button are at least 44px high
+ *    where a touch pointer exists, and 32px otherwise
  */
 export function PatientTypeahead({
   selectedPatient,

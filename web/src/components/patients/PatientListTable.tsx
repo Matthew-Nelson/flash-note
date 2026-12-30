@@ -39,7 +39,7 @@ export function PatientListTableSkeleton(): React.ReactElement {
       aria-live="polite"
     >
       <div className="sr-only">Loading patients…</div>
-      <div className="h-7 bg-fn-bg-secondary border-b border-fn-border" />
+      <div className="hidden sm:block h-7 bg-fn-bg-secondary border-b border-fn-border" />
       {Array.from({ length: 5 }).map((_, i) => (
         <div
           key={i}

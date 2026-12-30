@@ -382,20 +382,6 @@ function NoteDraftForm({
             <div className="border-b xl:border-b-0 xl:border-r border-fn-border">
               <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${selectedPatient ? 'px-3 pt-3 pb-1' : 'border-b border-fn-border p-3'}`}>
                 <label htmlFor="patient" className="label text-fn-sm">Patient</label>
-                <input
-                  id="patient"
-                  type="text"
-                  readOnly
-                  value={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : ''}
-                  placeholder="No patient selected"
-                  aria-describedby={selectedPatient ? undefined : 'patient-hint'}
-                  className="order-1 md:max-xl:order-none min-w-0 basis-full md:max-xl:flex-1 bg-transparent text-fn-base font-semibold placeholder:text-fn-text-secondary"
-                />
-                {!selectedPatient && (
-                  <p id="patient-hint" className="order-1 md:max-xl:order-none text-fn-sm text-fn-text-secondary">
-                    This note won’t be linked to a patient.
-                  </p>
-                )}
                 {!initialPatientId && (
                   <button
                     type="button"
@@ -413,6 +399,20 @@ function NoteDraftForm({
                   >
                     {selectedPatient ? 'Unlink patient' : 'Link patient'}
                   </button>
+                )}
+                <input
+                  id="patient"
+                  type="text"
+                  readOnly
+                  value={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : ''}
+                  placeholder="No patient selected"
+                  aria-describedby={selectedPatient ? undefined : 'patient-hint'}
+                  className="min-w-0 basis-full bg-transparent text-fn-base font-semibold placeholder:text-fn-text-secondary"
+                />
+                {!selectedPatient && (
+                  <p id="patient-hint" className="text-fn-sm text-fn-text-secondary">
+                    This note won’t be linked to a patient.
+                  </p>
                 )}
               </div>
 

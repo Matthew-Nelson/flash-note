@@ -16,6 +16,7 @@ async function writeToClipboard(text: string): Promise<boolean> {
 export function SectionCopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   const [fallbackText, setFallbackText] = useState<string | null>(null);
+  const copyRef = useRef<HTMLButtonElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -40,6 +41,7 @@ export function SectionCopyButton({ text, label }: { text: string; label: string
     <div className="relative">
       <button
         type="button"
+        ref={copyRef}
         onClick={handleCopy}
         aria-label={label}
         className="inline-flex items-center justify-center min-w-fn-control min-h-fn-control px-1 text-fn-text-secondary hover:text-fn-text-primary transition-colors rounded border border-transparent hover:border-fn-border cursor-pointer"
@@ -70,6 +72,16 @@ export function SectionCopyButton({ text, label }: { text: string; label: string
             rows={4}
             aria-label={`${label} — manual copy fallback`}
           />
+          <button
+            type="button"
+            className="min-h-fn-control text-sm text-fn-primary underline"
+            onClick={() => {
+              setFallbackText(null);
+              copyRef.current?.focus();
+            }}
+          >
+            Close manual copy
+          </button>
         </div>
       )}
     </div>

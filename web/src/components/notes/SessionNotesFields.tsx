@@ -35,7 +35,7 @@ export function SessionNotesFields({
           </span>
         </div>
         {/* The new patient form above shows its own */}
-        {!creatingPatient && <PilotReminder id="session-notes-reminder" className="mb-1 py-1" />}
+        {!creatingPatient && <PilotReminder id="session-notes-reminder" className="mb-1" />}
         <textarea
           ref={quickNotesRef}
           id="quickNotes"

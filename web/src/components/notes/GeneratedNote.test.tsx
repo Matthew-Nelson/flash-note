@@ -610,6 +610,19 @@ describe('GeneratedNote', () => {
     expect(fallbackTextarea).toHaveValue('Patient reports left knee pain 5/10.');
   });
 
+  it('closes a section\'s manual copy panel and returns focus to its copy button', async () => {
+    const user = userEvent.setup();
+    armClipboardMock();
+    mockWriteText.mockRejectedValueOnce(new Error('Denied'));
+    render(<GeneratedNote title="Daily Note Draft" note={buildNote()} onSave={noop} isSaving={false} />);
+    const copyButton = screen.getByRole('button', { name: 'Copy Subjective section' });
+    await user.click(copyButton);
+    const fallback = screen.getByRole('textbox', { name: /Copy Subjective section — manual copy/ });
+    await user.click(screen.getByRole('button', { name: 'Close manual copy' }));
+    expect(fallback).not.toBeInTheDocument();
+    expect(copyButton).toHaveFocus();
+  });
+
   it('shows fallback textarea when navigator.clipboard is unavailable', async () => {
     const user = userEvent.setup();
     // Simulate environment where clipboard API does not exist. Set after setup(),

@@ -43,13 +43,13 @@ export function ManageSubscriptionButton({
   };
 
   return (
-    <>
+    <div className="flex flex-col">
       <Button variant="secondary" size="sm" onClick={handleClick} loading={loading} disabled={loading}>
         {label}
       </Button>
       <div aria-live="assertive">
         {error && <p className="text-fn-error text-sm mt-1">{error}</p>}
       </div>
-    </>
+    </div>
   );
 }

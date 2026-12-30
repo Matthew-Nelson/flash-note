@@ -73,7 +73,7 @@ export function PatientNotesTable({
               <td role="cell" className="font-semibold">
                 {NOTE_TYPE_LABELS[note.noteType] ?? note.noteType}
               </td>
-              <td role="cell" className="record-meta record-modality capitalize text-fn-text-secondary">
+              <td role="cell" className="record-meta capitalize text-fn-text-secondary">
                 {note.modality?.replace('_', ' ') ?? '—'}
               </td>
               <td role="cell" className="record-duration tabular-nums">
