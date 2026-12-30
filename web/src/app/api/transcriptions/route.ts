@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AUDIO_TYPES, RECORDING_USER_HEADER, type TranscriptionError } from '@/lib/audio/transcription-api';
 import { assertPilotOpen, PilotGenerationDenied } from '@/server/dal/pilot-generation';
 import { config } from '@/server/db/config';
-import { guardAction, refuseOverLimit } from '@/server/lib/action-guard';
+import { guardSession, refuseOverLimit, requireSession } from '@/server/lib/action-guard';
 import { auditAccessDenied } from '@/server/lib/audit-access-denied';
 import { logger } from '@/server/lib/logger';
 import { transcriptionRateLimit } from '@/server/lib/rate-limit';
@@ -57,14 +57,18 @@ export async function POST(request: NextRequest): Promise<Response> {
   const recordingUser = z.guid().safeParse(request.headers.get(RECORDING_USER_HEADER));
   if (!recordingUser.success) return new Response(null, { status: 403 });
 
-  // Any limit is checked below, after access, as for note generation
-  const guard = await guardAction({ resource: 'transcription', rateLimitBucket: null });
-  if (!guard.success) return refuse(guard.error);
-  const { userId } = guard.data;
+  const signedIn = await requireSession();
+  if (!signedIn.success) return refuse(signedIn.error);
+  const { userId } = signedIn.data;
+  // Before any refusal that would have the browser hold the audio for a retry
   if (recordingUser.data !== userId) {
     await auditAccessDenied(userId, { reason: 'recording_user_changed', resource: 'transcription' });
     return refuse('recording_user_changed');
   }
+
+  // Any limit is checked below, after access, as for note generation
+  const guard = await guardSession(signedIn.data, { resource: 'transcription', rateLimitBucket: null });
+  if (!guard.success) return refuse(guard.error);
 
   const context = await getRequestContext();
   const startedAt = Date.now();

@@ -84,6 +84,16 @@ describe('POST /api/transcriptions', () => {
     }));
   });
 
+  it('says the user changed even when the new one could not transcribe, so the browser clears the audio', async () => {
+    mockGetSession.mockResolvedValue(createMockSession({ userId: USER, emailVerified: false }));
+    await expectRefusal(await send(WEBM, { [RECORDING_USER_HEADER]: OTHER_USER }), 409, 'recording_user_changed');
+    await expectRefusal(await send(), 403, 'email_not_verified');
+
+    mockGetSession.mockResolvedValue(createMockSession({ userId: USER, mustConfirmFictionalOnly: true }));
+    await expectRefusal(await send(WEBM, { [RECORDING_USER_HEADER]: OTHER_USER }), 409, 'recording_user_changed');
+    await expectRefusal(await send(), 403, 'fictional_only_unconfirmed');
+  });
+
   it('refuses when there is no session, or it could not be checked', async () => {
     mockGetSession.mockResolvedValueOnce(null);
     await expectRefusal(await send(), 401, 'unauthenticated');
