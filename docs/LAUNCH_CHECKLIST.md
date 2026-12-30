@@ -218,7 +218,7 @@ A password reset page opened nine seconds before the new version took over could
 
 ### Operator reference
 
-Before deploying a change to the prompts, the response schema, or the Gemini provider, run `pnpm check:ai <gcp-project> [gcloud-account]` from `web`. It sends one fictional case to the pilot's Vertex AI endpoint, with up to three retries, and fails on an error or an empty section. On a Mac it then sends a few seconds of computer speech for transcription, and fails if a fact is missing. Run it before deploying a change to transcription too. Supply `DATABASE_URL` for a local database migrated from the same checkout, because the section instructions come from there. The call is billed but does not count toward the pilot allowance.
+Before deploying a change to the prompts, the response schema, or the Gemini provider, run `pnpm check:ai <gcp-project> [gcloud-account]` from `web`. It sends one fictional case to the pilot's Vertex AI endpoint, with up to three retries, and fails on an error or an empty section. On a Mac it then sends a few seconds of computer speech for transcription and looks for a few key words and numbers. Compare the transcript it prints with `SPOKEN` in `web/scripts/check-ai.ts`, because it can pass with a wrong measurement. Run it before deploying a change to transcription too. Supply `DATABASE_URL` for a local database migrated from the same checkout, because the section instructions come from there. The call is billed but does not count toward the pilot allowance.
 
 Before deploying, set a server-side statement timeout on the Neon login role used by the pilot runtime. When connected directly as that role to the pilot database, run `ALTER ROLE CURRENT_USER IN DATABASE neondb SET statement_timeout = '30s';`. Confirm `SHOW statement_timeout;` returns `30s` through the pooled URL once its existing server connections have expired. A shared login role also gets this setting on new direct connections to the same database.
 
@@ -258,7 +258,7 @@ NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server sc
 NODE_ENV=development USE_MOCK_AI=true pnpm exec tsx --conditions=react-server scripts/pilot-access.ts dictation-off "$PILOT_OPERATOR_ID"
 ```
 
-`dictation-off` hides the microphone on the next page load and refuses uploads at once. A file already on its way to Google may still finish. A page that is already recording keeps its audio and says dictation isn't available. Typing and note generation carry on. `pause` stops both.
+`dictation-off` hides the microphone on the next page load and refuses uploads at once. The last check comes once a file has fully arrived, so one that has passed it may still be sent to Google in the next few seconds. A page that is already recording keeps its audio and says dictation isn't available. Typing and note generation carry on. `pause` stops both.
 
 Turn it on in this order, and turn it off if a step fails:
 

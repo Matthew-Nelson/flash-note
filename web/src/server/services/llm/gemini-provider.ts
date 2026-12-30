@@ -277,6 +277,8 @@ export class GeminiProvider extends BaseLLMProvider {
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!response.ok) {
+        // Busy or briefly down, which is worth another try, unlike a refusal
+        if (response.status === 429 || response.status >= 500) throw new ProviderError(this.name, response.status);
         throw new AuthenticationError(this.name);
       }
       rawToken = await response.json();

@@ -18,6 +18,7 @@ const mockConfig = vi.hoisted(() => ({
   GEMINI_API_KEY: 'test-key',
   GEMINI_API_URL: 'https://vertex.test',
   GEMINI_MODEL: 'note-model',
+  GEMINI_USE_ADC: false,
 }));
 const mockLogger = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 vi.mock('@/server/lib/get-session', () => ({ getSession: mockGetSession }));
@@ -53,7 +54,7 @@ async function expectRefusal(response: Response, status: number, error: string) 
 describe('POST /api/transcriptions', () => {
   beforeEach(() => {
     resetFakeRedis();
-    Object.assign(mockConfig, { PILOT_MODE: false, USE_MOCK_AI: true });
+    Object.assign(mockConfig, { PILOT_MODE: false, USE_MOCK_AI: true, GEMINI_USE_ADC: false });
     mockGetSession.mockResolvedValue(createMockSession({ userId: USER }));
   });
 
@@ -180,6 +181,17 @@ describe('POST /api/transcriptions', () => {
       const paused = arriving(() => mockQuery.mockResolvedValue({ rows: [{ ...open, paused: true }] }));
       await expectRefusal(await upload(paused), 403, 'pilot_generation_paused');
       expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [429, 500, 'internal_error'],
+      [503, 500, 'internal_error'],
+      [403, 403, 'transcription_unavailable'],
+    ])('asks for another try only if the login service is briefly down (%i)', async (loginStatus, status, error) => {
+      mockConfig.GEMINI_USE_ADC = true;
+      answer(loginStatus, {});
+      await expectRefusal(await send(), status, error);
+      expect(mockFetch).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('metadata.google.internal'), expect.anything());
     });
 
     it('returns what was said, and records only how much it used', async () => {
