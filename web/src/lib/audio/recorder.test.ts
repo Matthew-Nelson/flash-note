@@ -8,6 +8,8 @@ let loudness = 0.1;
 let clockRunning = true;
 let supported = ['audio/webm', 'audio/mp4'];
 let failNextStart = false;
+let holdStartEvent = false;
+let stopEventDelay = 0;
 let recorders: FakeRecorder[] = [];
 let context: FakeContext;
 
@@ -36,16 +38,18 @@ class FakeRecorder {
     this.state = 'recording';
     this.startedAt = Date.now();
     recorders.push(this);
-    queueMicrotask(() => this.onstart?.());
+    if (!holdStartEvent) queueMicrotask(() => this.onstart?.());
   }
   stop() {
     if (this.state === 'inactive') return;
     this.state = 'inactive';
     this.endedAt = Date.now();
-    queueMicrotask(() => {
+    const finish = () => {
       this.ondataavailable?.({ data: new Blob(['sound']) });
       this.onstop?.();
-    });
+    };
+    if (stopEventDelay && this === recorders[0]) setTimeout(finish, stopEventDelay);
+    else queueMicrotask(finish);
   }
 }
 
@@ -111,6 +115,8 @@ describe('startRecorder', () => {
     clockRunning = true;
     supported = ['audio/webm', 'audio/mp4'];
     failNextStart = false;
+    holdStartEvent = false;
+    stopEventDelay = 0;
     recorders = [];
     files.length = 0;
     track = new FakeTrack();
@@ -158,15 +164,24 @@ describe('startRecorder', () => {
     expect(files.map((file) => file.repeatsPrevious)).toEqual([false, true]);
   });
 
-  it('delivers both files, in order, when stopped between them', async () => {
+  it.each([
+    ['during the overlap', false],
+    ['before the next file has started', true],
+  ])('stops listening at once when stopped %s, and delivers both files in order', async (_when, held) => {
     const recorder = await begin();
+    holdStartEvent = held;
+    // The first file is slower to finish than the second
+    stopEventDelay = 100;
     await pass(75_500);
     expect(recorders).toHaveLength(2);
     expect(files).toHaveLength(0);
+
     const stopped = recorder.stop();
-    await pass(3_000);
-    await stopped;
+    expect(recorders.map(({ state }) => state)).toEqual(['inactive', 'inactive']);
+    expect(track.stopped).toBe(true);
+    await pass(100);
     expect(files.map((file) => file.repeatsPrevious)).toEqual([false, true]);
+    await stopped;
   });
 
   it('finds pauses in a room with steady background noise', async () => {

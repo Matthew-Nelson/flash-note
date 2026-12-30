@@ -128,21 +128,27 @@ async function record(
   let ending: Promise<void> | null = null;
   let switching: Promise<void> | null = null;
 
+  /** Only those not yet delivered, because a recorder keeps its audio in memory. */
+  const recorders = new Set<MediaRecorder>();
+  let allDelivered = Promise.resolve();
+
   async function openFile(repeatsPrevious: boolean) {
     const recorder = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: BITS_PER_SECOND });
     const chunks: Blob[] = [];
     recorder.ondataavailable = ({ data }) => chunks.push(data);
-    const delivered = new Promise<void>((resolve) => {
-      recorder.onstop = () => {
-        const audio = new Blob(chunks, { type: recorder.mimeType });
-        if (!discarded && audio.size > 0) events.onFile({ audio, repeatsPrevious });
-        resolve();
-      };
-    });
+    const stopped = new Promise<void>((resolve) => { recorder.onstop = () => resolve(); });
     const started = new Promise<void>((resolve) => { recorder.onstart = () => resolve(); });
     recorder.start();
+    recorders.add(recorder);
+    // In order, because two recorders stopped together can finish either way round
+    const delivered = Promise.all([allDelivered, stopped]).then(() => {
+      recorders.delete(recorder);
+      const audio = new Blob(chunks, { type: recorder.mimeType });
+      if (!discarded && audio.size > 0) events.onFile({ audio, repeatsPrevious });
+    });
+    allDelivered = delivered;
     // A microphone that is lost now stops the recorder without starting it
-    await Promise.race([started, delivered]);
+    await Promise.race([started, stopped]);
     return {
       startedAt: Date.now(),
       recorder,
@@ -233,9 +239,10 @@ async function record(
   function stop(): Promise<void> {
     ending ??= (async () => {
       clearInterval(timer);
-      await switching?.catch(() => {});
-      await file.close();
+      // Without waiting for an overlap to end: nothing said after this may be recorded
+      for (const recorder of recorders) if (recorder.state !== 'inactive') recorder.stop();
       release(stream, context);
+      await allDelivered;
     })();
     return ending;
   }
