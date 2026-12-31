@@ -54,8 +54,11 @@ export function proxy(request: NextRequest) {
   const hasSession = !!sessionCookie?.value;
   const pathname = request.nextUrl.pathname;
 
-  // Redirect unauthenticated users away from /dashboard/*
-  if (pathname.startsWith('/dashboard') && !hasSession) {
+  // Redirect unauthenticated users away from /dashboard/* and /confirm-fictional-only,
+  // which would send them to /login as expired. The confirmation form goes through:
+  // its action refuses, and the form says that the session has ended.
+  const isConfirmPage = pathname === '/confirm-fictional-only' && request.method !== 'POST';
+  if ((pathname.startsWith('/dashboard') || isConfirmPage) && !hasSession) {
     const response = NextResponse.redirect(new URL('/login', request.url));
     response.headers.set(cspHeaderName, cspHeader);
     return response;

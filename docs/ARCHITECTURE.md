@@ -105,7 +105,7 @@ Queries on patients, notes, and versions take a `userId` or a `QueryScope` (`web
 `web/src/proxy.ts` runs before pages, on the Node.js runtime. It does not query the database, so that it stays fast. It:
 
 - sets the `Content-Security-Policy` header, with a new nonce for each request. `frame-ancestors` allows the extension in `EXTENSION_ID`, or nobody
-- redirects `/dashboard/*` to `/login` when there is no session cookie
+- redirects `/dashboard/*` and `/confirm-fictional-only` to `/login` when there is no session cookie, except for a submitted confirmation form
 - redirects `/login` and `/signup` to `/api/session-end` when there is one, except for a submitted form. That route looks the session up. If it has ended, the route clears the cookie and goes to `/login`. If it is live or the lookup fails, the route keeps the cookie and goes to `/dashboard`. A page that rejects the session passes `/login` a `?reason=`, which is shown only if the navigation began on one of our own pages (`Sec-Fetch-Site: same-origin`)
 - drops `?q=` from old patient and note list links, because search terms are PHI
 
