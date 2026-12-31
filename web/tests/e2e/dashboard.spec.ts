@@ -230,11 +230,10 @@ test.describe('Sign Out', () => {
     await context.addCookies([sessionCookie!]);
     await page.goto('/dashboard');
 
-    // The proxy lets the cookie through, the DB lookup rejects it, and the layout
-    // redirects with ?reason=session_expired. Assert the message rather than the
-    // URL: SessionAlert strips the param from the address bar once it renders.
-    await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByText('Your session has expired. Please sign in again.')).toBeVisible();
+    // The proxy lets the cookie through and leaves it alone. Only a failed DB lookup
+    // clears it, so its absence shows that the server rejected the token.
+    await expect(page).toHaveURL('/login');
+    expect((await context.cookies()).map((c) => c.name)).not.toContain('session_id');
   });
 });
 

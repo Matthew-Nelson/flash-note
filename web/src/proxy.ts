@@ -72,11 +72,9 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
-  // Redirect authenticated users away from /login and /signup. A known session-end
-  // reason on /login (e.g., ?reason=session_expired) usually means the dashboard
-  // rejected the session and redirected here, so the cookie is stale and /dashboard
-  // would only send the user back. The reason alone doesn't show that the session has
-  // ended, so that route looks it up before it clears the cookie.
+  // Redirect authenticated users away from /login and /signup. The cookie can outlive
+  // its session, and /dashboard would send a stale one to /login as expired, so both go
+  // to a route that looks the session up and clears the cookie only if it has ended.
   // A submitted form goes through: it may have been open since before the session
   // ended, and signing in or up replaces whatever session the browser has.
   if ((pathname === '/login' || pathname === '/signup') && hasSession && request.method !== 'POST') {
@@ -84,7 +82,7 @@ export function proxy(request: NextRequest) {
     const target =
       pathname === '/login' && isSessionEndReason(reason)
         ? `/api/session-end?reason=${reason}`
-        : '/dashboard';
+        : '/api/session-end';
     const response = NextResponse.redirect(new URL(target, request.url));
     response.headers.set(cspHeaderName, cspHeader);
     return response;

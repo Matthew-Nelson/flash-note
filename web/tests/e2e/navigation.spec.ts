@@ -29,10 +29,9 @@ test.describe('Protected Routes (Unauthenticated)', () => {
       { name: 'session_id', value: 'forged-token', domain: 'localhost', path: '/' },
     ]);
     await page.goto('/dashboard');
-    // The message only appears on the server-rejection path (?reason=session_expired);
-    // SessionAlert then strips the param, so the URL alone is racy.
-    await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByText('Your session has expired. Please sign in again.')).toBeVisible();
+    await expect(page).toHaveURL('/login');
+    // The proxy leaves the cookie alone, so its absence shows that the server looked it up
+    expect((await context.cookies()).map((c) => c.name)).not.toContain('session_id');
   });
 });
 
@@ -66,11 +65,37 @@ test.describe('Authenticated Route Behavior', () => {
 test.describe('A session that has ended', () => {
   const EXPIRED = 'Your session has expired. Please sign in again.';
 
-  test('reaches the login page from a page load, and signup works afterwards', async ({ context, page }) => {
+  for (const path of ['/dashboard', '/dashboard/notes', '/login']) {
+    test(`says nothing about it to someone who opens ${path} afresh`, async ({ context, page }) => {
+      const user = await signInNewUser(page, { label: 'ended-fresh' });
+      await deleteSessions(user.id);
+
+      await page.goto(path);
+      await expect(page).toHaveURL('/login');
+      await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+      await expect(page.getByText(EXPIRED)).toHaveCount(0);
+      expect((await context.cookies()).map((c) => c.name)).not.toContain('session_id');
+    });
+  }
+
+  for (const link of ['Sign in', 'Get Started']) {
+    test(`says nothing about it to someone who follows ${link} from the home page`, async ({ page }) => {
+      const user = await signInNewUser(page, { label: 'ended-home' });
+      await deleteSessions(user.id);
+
+      await page.goto('/');
+      await page.getByRole('link', { name: link }).first().click();
+      await expect(page).toHaveURL('/login');
+      await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+      await expect(page.getByText(EXPIRED)).toHaveCount(0);
+    });
+  }
+
+  test('is explained after a full page load from inside the dashboard, and signup works afterwards', async ({ context, page }) => {
     const user = await signInNewUser(page, { label: 'ended-load' });
     await deleteSessions(user.id);
 
-    await page.goto('/dashboard/notes');
+    await page.evaluate(() => window.location.assign('/dashboard/notes'));
     await expect(page.getByText(EXPIRED)).toBeVisible();
     await expect(page).toHaveURL('/login');
     expect((await context.cookies()).map((c) => c.name)).not.toContain('session_id');
