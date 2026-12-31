@@ -78,16 +78,18 @@ test.describe('A session that has ended', () => {
     });
   }
 
-  test('says nothing about it to someone who follows Sign in from the home page', async ({ page }) => {
-    const user = await signInNewUser(page, { label: 'ended-home' });
-    await deleteSessions(user.id);
+  for (const link of ['Sign in', 'Get Started']) {
+    test(`says nothing about it to someone who follows ${link} from the home page`, async ({ page }) => {
+      const user = await signInNewUser(page, { label: 'ended-home' });
+      await deleteSessions(user.id);
 
-    await page.goto('/');
-    await page.getByRole('link', { name: 'Sign in' }).first().click();
-    await expect(page).toHaveURL('/login');
-    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-    await expect(page.getByText(EXPIRED)).toHaveCount(0);
-  });
+      await page.goto('/');
+      await page.getByRole('link', { name: link }).first().click();
+      await expect(page).toHaveURL('/login');
+      await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+      await expect(page.getByText(EXPIRED)).toHaveCount(0);
+    });
+  }
 
   test('is explained after a full page load from inside the dashboard, and signup works afterwards', async ({ context, page }) => {
     const user = await signInNewUser(page, { label: 'ended-load' });

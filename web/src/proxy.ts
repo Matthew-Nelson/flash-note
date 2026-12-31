@@ -73,14 +73,16 @@ export function proxy(request: NextRequest) {
   }
 
   // Redirect authenticated users away from /login and /signup. The cookie can outlive
-  // its session, and /dashboard would send a stale one back here as expired, so /login
-  // goes to a route that looks the session up and clears the cookie only if it has ended.
+  // its session, and /dashboard would send a stale one to /login as expired, so both go
+  // to a route that looks the session up and clears the cookie only if it has ended.
   // A submitted form goes through: it may have been open since before the session
   // ended, and signing in or up replaces whatever session the browser has.
   if ((pathname === '/login' || pathname === '/signup') && hasSession && request.method !== 'POST') {
     const reason = request.nextUrl.searchParams.get('reason');
-    const sessionCheck = isSessionEndReason(reason) ? `/api/session-end?reason=${reason}` : '/api/session-end';
-    const target = pathname === '/login' ? sessionCheck : '/dashboard';
+    const target =
+      pathname === '/login' && isSessionEndReason(reason)
+        ? `/api/session-end?reason=${reason}`
+        : '/api/session-end';
     const response = NextResponse.redirect(new URL(target, request.url));
     response.headers.set(cspHeaderName, cspHeader);
     return response;

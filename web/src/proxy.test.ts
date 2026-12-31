@@ -176,13 +176,14 @@ describe('Proxy', () => {
       expect(response.headers.has('set-cookie')).toBe(false);
     });
 
-    it('redirects /signup to /dashboard when session_id cookie present', () => {
+    it('has the session checked when /signup is opened with a session_id cookie', () => {
       vi.stubEnv('NODE_ENV', 'production');
       const response = proxy(
         createRequest('https://flashnote.co/signup', { cookies: { session_id: 'abc123' } })
       );
       expect(response.status).toBe(307);
-      expect(response.headers.get('Location')).toBe('https://flashnote.co/dashboard');
+      expect(response.headers.get('Location')).toBe('https://flashnote.co/api/session-end');
+      expect(response.headers.has('set-cookie')).toBe(false);
     });
 
     it.each(['/login', '/signup', '/login?reason=session_expired'])('lets a form submitted to %s through with a session_id cookie', (path) => {
@@ -238,13 +239,13 @@ describe('Proxy', () => {
       expect(response.status).toBe(200);
     });
 
-    it('sends /signup with a reason and a cookie to /dashboard', () => {
+    it('drops a reason given to /signup', () => {
       vi.stubEnv('NODE_ENV', 'production');
       const response = proxy(
         createRequest('https://flashnote.co/signup?reason=session_expired', { cookies: { session_id: 'abc123' } })
       );
       expect(response.status).toBe(307);
-      expect(response.headers.get('Location')).toBe('https://flashnote.co/dashboard');
+      expect(response.headers.get('Location')).toBe('https://flashnote.co/api/session-end');
       expect(response.headers.has('set-cookie')).toBe(false);
     });
 
