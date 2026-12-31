@@ -165,13 +165,15 @@ describe('Proxy', () => {
       }
     });
 
-    it('redirects /login to /dashboard when session_id cookie present', () => {
+    it('has the session checked when /login is opened with a session_id cookie', () => {
       vi.stubEnv('NODE_ENV', 'production');
       const response = proxy(
         createRequest('https://flashnote.co/login', { cookies: { session_id: 'abc123' } })
       );
       expect(response.status).toBe(307);
-      expect(response.headers.get('Location')).toBe('https://flashnote.co/dashboard');
+      expect(response.headers.get('Location')).toBe('https://flashnote.co/api/session-end');
+      // Only the session check may clear the cookie
+      expect(response.headers.has('set-cookie')).toBe(false);
     });
 
     it('redirects /signup to /dashboard when session_id cookie present', () => {
@@ -254,23 +256,14 @@ describe('Proxy', () => {
       expect(response.headers.has('Content-Security-Policy')).toBe(true);
     });
 
-    it('does NOT clear cookie for invalid ?reason values — redirects to /dashboard', () => {
+    it.each(['anything', ''])('drops the unknown reason "%s" and does NOT clear the cookie', (reason) => {
       vi.stubEnv('NODE_ENV', 'production');
       const response = proxy(
-        createRequest('https://flashnote.co/login?reason=anything', { cookies: { session_id: 'valid-token' } })
-      );
-      // Invalid reason: should redirect to /dashboard, not clear the cookie
-      expect(response.status).toBe(307);
-      expect(response.headers.get('Location')).toBe('https://flashnote.co/dashboard');
-    });
-
-    it('does NOT clear cookie for empty ?reason value — redirects to /dashboard', () => {
-      vi.stubEnv('NODE_ENV', 'production');
-      const response = proxy(
-        createRequest('https://flashnote.co/login?reason=', { cookies: { session_id: 'valid-token' } })
+        createRequest(`https://flashnote.co/login?reason=${reason}`, { cookies: { session_id: 'valid-token' } })
       );
       expect(response.status).toBe(307);
-      expect(response.headers.get('Location')).toBe('https://flashnote.co/dashboard');
+      expect(response.headers.get('Location')).toBe('https://flashnote.co/api/session-end');
+      expect(response.headers.has('set-cookie')).toBe(false);
     });
 
     it('does NOT redirect /login with empty session_id cookie', () => {

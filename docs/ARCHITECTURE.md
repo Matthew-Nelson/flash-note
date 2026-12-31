@@ -106,7 +106,7 @@ Queries on patients, notes, and versions take a `userId` or a `QueryScope` (`web
 
 - sets the `Content-Security-Policy` header, with a new nonce for each request. `frame-ancestors` allows the extension in `EXTENSION_ID`, or nobody
 - redirects `/dashboard/*` to `/login` when there is no session cookie
-- redirects `/login` and `/signup` to `/dashboard` when there is one, except for a submitted form. `/login` with a known session-end `?reason=` goes to `/api/session-end` instead, which looks the session up and clears the cookie only if it has ended
+- redirects `/signup` to `/dashboard` and `/login` to `/api/session-end` when there is one, except for a submitted form. That route looks the session up. If it is live, the user goes to `/dashboard`. If it has ended, the route clears the cookie and returns to `/login`, which says why only if the navigation began inside the app (`Sec-Fetch-Site: same-origin`)
 - drops `?q=` from old patient and note list links, because search terms are PHI
 
 Every other page passes through. The matcher skips `/api/*`, so Route Handlers get no CSP header from it.

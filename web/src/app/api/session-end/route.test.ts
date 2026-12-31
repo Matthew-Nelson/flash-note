@@ -16,7 +16,8 @@ vi.mock('@/server/lib/session-cookie', () => ({
 
 const { GET } = await import('./route');
 
-const visit = (query: string) => GET(new NextRequest(`https://flashnote.co/api/session-end${query}`));
+const visit = (query: string, headers: Record<string, string> = { 'sec-fetch-site': 'same-origin' }) =>
+  GET(new NextRequest(`https://flashnote.co/api/session-end${query}`, { headers }));
 
 describe('GET /api/session-end', () => {
   beforeEach(() => {
@@ -50,6 +51,20 @@ describe('GET /api/session-end', () => {
     const error: unknown = await visit(query).catch((e: unknown) => e);
 
     expect(error).toMatchObject({ message: `NEXT_REDIRECT ${target}` });
+    expect(mockClearSessionCookie).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['a typed address or bookmark', { 'sec-fetch-site': 'none' }],
+    ['a link on another site', { 'sec-fetch-site': 'cross-site' }],
+    ['a sibling subdomain', { 'sec-fetch-site': 'same-site' }],
+    ['a browser that does not say', {}],
+  ])('gives no reason after %s, but still clears the cookie', async (_from, headers) => {
+    mockGetSession.mockResolvedValue(null);
+
+    const error: unknown = await visit('?reason=session_expired', headers).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ message: 'NEXT_REDIRECT /login' });
     expect(mockClearSessionCookie).toHaveBeenCalledOnce();
   });
 
