@@ -145,6 +145,29 @@ describe('Proxy', () => {
       expect(response.headers.get('Location')).toBe('https://flashnote.co/login');
     });
 
+    it('redirects /confirm-fictional-only to a plain /login when no cookie', () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      const response = proxy(createRequest('https://flashnote.co/confirm-fictional-only'));
+      expect(response.status).toBe(307);
+      expect(response.headers.get('Location')).toBe('https://flashnote.co/login');
+      expect(response.headers.has('Content-Security-Policy')).toBe(true);
+    });
+
+    it('lets the confirmation form through without a cookie, so it can say the session ended', () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      const response = proxy(createRequest('https://flashnote.co/confirm-fictional-only', { method: 'POST' }));
+      expect(response.status).toBe(200);
+      expect(response.headers.has('Location')).toBe(false);
+    });
+
+    it('does NOT redirect /confirm-fictional-only when session_id cookie present', () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      const response = proxy(
+        createRequest('https://flashnote.co/confirm-fictional-only', { cookies: { session_id: 'abc123' } })
+      );
+      expect(response.status).toBe(200);
+    });
+
     // The proxy checks cookie presence only (no DB), so the forged 'abc123' token
     // passes here. Validity is enforced by getSession() in the Server Component.
     it('does NOT redirect /dashboard when session_id cookie present', () => {
