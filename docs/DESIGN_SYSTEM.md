@@ -195,6 +195,10 @@ Browser and home screen icons fill the frames and omit the pivot dots for legibi
 
 Transactional emails use a live-text wordmark, paper surfaces, eucalyptus actions, and dark supporting text. The brand and action remain readable with images blocked.
 
+### Page not found
+
+`web/src/components/not-found/LimpFigure.tsx` shows a figure built from the frames, which goes limp and can be thrown around. Its physics is in `ragdoll.ts` beside it. three.js draws it and loads only on that page. Keep three.js off signed-in pages. The figure stays a still drawing until three.js loads, in browsers without WebGL 2, and with reduced motion. Build shapes in code: the CSP in `web/src/proxy.ts` blocks WebAssembly decoders and `blob:` fetches, which many 3D model loaders need.
+
 ## Design Principles
 
 1. **Solid colors.** Use flat fills for the wordmark, links, and actions. The primary button uses eucalyptus (`#17614F`) with white text.
