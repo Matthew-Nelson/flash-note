@@ -36,6 +36,28 @@ test.describe('Landing Page', () => {
     });
   });
 
+  test.describe('Knee flexion example', () => {
+    test('the slider and dragging the leg both update the note', async ({ page }) => {
+      const note = page.getByRole('figure');
+      const slider = page.getByRole('slider', { name: 'Bend the knee' });
+      await slider.focus();
+      await page.keyboard.press('Home');
+      await expect(note).toContainText('Left knee flexion unchanged at 95°.');
+
+      const stage = page.getByTestId('goniometer');
+      await expect(stage.locator('canvas')).toBeVisible();
+      const box = await stage.boundingBox();
+      if (!box) throw new Error('The leg has no size');
+      const knee = { x: box.x + box.width * 0.64, y: box.y + box.height * 0.46 };
+      await page.mouse.move(knee.x, knee.y + 100);
+      await page.mouse.down();
+      await page.mouse.move(knee.x + 100, knee.y + 100, { steps: 8 });
+      await page.mouse.up();
+      await expect(slider).toHaveValue('140');
+      await expect(note).toContainText('Left knee flexion improved from 95° to 140°.');
+    });
+  });
+
   test.describe('Footer', () => {
     test('Privacy Policy link navigates correctly', async ({ page }) => {
       await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy Policy' }).click();

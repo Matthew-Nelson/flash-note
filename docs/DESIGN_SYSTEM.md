@@ -195,6 +195,12 @@ Browser and home screen icons fill the frames and omit the pivot dots for legibi
 
 Transactional emails use a live-text wordmark, paper surfaces, eucalyptus actions, and dark supporting text. The brand and action remain readable with images blocked.
 
+### Landing page example
+
+`web/src/components/landing/HeroNoteDemo.tsx` turns the frames into a leg that visitors bend by dragging or with the slider, and the example note follows. The note text is a template, not AI output. White marks the last measurement and pale green the range gained since.
+
+three.js draws it, loaded only when the example is on screen. Keep three.js off signed-in pages. The still artwork (`Movement.tsx`) shows until the leg loads and in browsers without WebGL 2. With reduced motion, the leg moves only as far as the visitor moves it. Build shapes in code: the CSP in `web/src/proxy.ts` blocks WebAssembly decoders and `blob:` fetches, which many 3D model loaders need.
+
 ## Design Principles
 
 1. **Solid colors.** Use flat fills for the wordmark, links, and actions. The primary button uses eucalyptus (`#17614F`) with white text.

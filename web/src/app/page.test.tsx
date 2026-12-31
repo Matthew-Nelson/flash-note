@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import Home from './page';
 
@@ -24,6 +24,11 @@ const REQUEST_ACCESS_TEXT =
   'No invite yet? Request access, or email support@flashnote.co and tell us who you are and what you\'d like to try. Please don\'t include patient information.';
 
 describe('Home (landing page)', () => {
+  beforeEach(() => {
+    // jsdom has none. This one never reports the example as visible, so three.js isn't loaded
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+  });
+
   afterEach(() => {
     mockConfig.PILOT_MODE = false;
   });

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MarketingNav } from '@/components/MarketingNav';
 import { Footer } from '@/components/Footer';
-import { Movement } from '@/components/Movement';
+import { HeroNoteDemo } from '@/components/landing/HeroNoteDemo';
 import { RequestAccess } from '@/components/RequestAccess';
 import { config } from '@/server/db/config';
 
@@ -54,21 +54,7 @@ export default function Home() {
               </div>
             )}
           </div>
-          <figure className="relative overflow-hidden bg-fn-sidebar-bg text-white rounded-fn-lg px-5 sm:px-12 py-10 sm:py-14">
-            <div className="absolute -right-1/4 -top-16 sm:-top-32 w-[85%] text-[#bcde99]"><Movement /></div>
-            <figcaption className="relative eyebrow w-fit bg-fn-sidebar-bg">Session shorthand</figcaption>
-            <p className="relative font-mono text-sm mt-4 mb-8 w-fit bg-fn-sidebar-bg leading-relaxed">
-              L knee flex 95° → 110°<br />stairs easier, cont HEP
-            </p>
-            <div className="relative bg-fn-bg-card text-fn-text-primary px-6 sm:px-8 py-7 rounded-fn-sm">
-              <div className="flex justify-between items-baseline pb-4 mb-4 border-b border-fn-border">
-                <span className="display-type text-3xl">Daily note</span>
-                <span className="eyebrow text-fn-primary">Draft</span>
-              </div>
-              <p className="eyebrow text-fn-text-secondary mb-2">Objective</p>
-              <p className="leading-relaxed">Left knee flexion improved from <mark>95° to 110°</mark>.</p>
-            </div>
-          </figure>
+          <HeroNoteDemo />
         </section>
 
         <section id="demo" className="border-y border-fn-border bg-fn-bg-card">
