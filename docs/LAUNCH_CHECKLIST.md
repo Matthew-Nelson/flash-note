@@ -173,7 +173,7 @@ A password reset page opened nine seconds before the new version took over could
 
 - [x] The [fictional-patients-only acknowledgement and reminders](https://github.com/Matthew-Nelson/flash-note/issues/182), the number warnings ([#179](https://github.com/Matthew-Nelson/flash-note/pull/179)) and the shorthand on saved notes ([#180](https://github.com/Matthew-Nelson/flash-note/pull/180)) are deployed.
 - [x] The operator CLI can extend access by seven days (`extend`).
-- [ ] In Safari, sign in, open a note, and sign out.
+- [x] In Safari, sign in, open a note, and sign out (2026-12-31).
 - [ ] Avoid deploying while a tester is working. An open tab keeps the old version, a submit from it may fail, and refreshing loses unsaved shorthand.
 - [x] `pnpm check:ai` sends the app's real prompt to Vertex AI (see the operator reference). The mocked tests did not catch #143.
 - [x] A sending domain is verified in Resend, and mail reaches an address outside the Resend account (2026-12-26).
