@@ -87,6 +87,17 @@ describe('Ragdoll', () => {
     expect(thigh(ragdoll)).toBeCloseTo(length, 1);
   });
 
+  it.each([75, 90, 120, 144])('moves on every frame of a %i Hz screen', (rate) => {
+    const ragdoll = new Ragdoll();
+    ragdoll.advance(0.2);
+    const heights = Array.from({ length: 24 }, () => {
+      ragdoll.advance(1 / rate);
+      return ragdoll.pose.crown.y;
+    });
+    // It is falling the whole time, so a frame that stays where the last one was is a stutter
+    heights.slice(1).forEach((height, i) => expect(height).toBeLessThan(heights[i] ?? 0));
+  });
+
   it('moves back inside when the walls close in', () => {
     const ragdoll = new Ragdoll();
     ragdoll.stand(0.1);

@@ -67,8 +67,9 @@ export function createRagdollScene(
   let last = 0;
 
   function render() {
+    const { pose } = ragdoll;
     for (const { limb, mesh } of limbs) {
-      const [a, b] = limbEnds(ragdoll.points, limb);
+      const [a, b] = limbEnds(pose, limb);
       const from = new Vector3(a.x, a.y, a.z);
       const to = new Vector3(b.x, b.y, b.z);
       mesh.position.lerpVectors(from, to, 0.5);
@@ -76,8 +77,8 @@ export function createRagdollScene(
     }
     // On the side of the limb that faces the viewer, whichever way it has turned
     for (const { name, mesh } of joints) {
-      const { x, y, z, radius } = ragdoll.points[name];
-      mesh.position.set(x, y, z + radius);
+      const { x, y, z } = pose[name];
+      mesh.position.set(x, y, z + ragdoll.points[name].radius);
     }
     renderer.render(scene, camera);
   }

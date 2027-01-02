@@ -101,12 +101,30 @@ export class Ragdoll {
   private lean = 1;
   private restingSteps = 0;
   private remainder = 0;
+  /** Where everything was a step ago. */
+  private previous: Record<PointName, Vector> = POSE;
 
   constructor() {
     this.points = Object.fromEntries(POINTS.map((name) => {
       const { x, y, z, radius } = POSE[name];
       return [name, { x, y, z, radius, before: { x, y, z } }];
     })) as Record<PointName, Point>;
+  }
+
+  /**
+   * Where to draw everything. Steps come 60 times a second, whatever the screen's rate, so this
+   * is the part of the way from the last step to the newest that has passed.
+   */
+  get pose(): Record<PointName, Vector> {
+    const part = this.remainder / STEP_SECONDS;
+    return Object.fromEntries(POINTS.map((name) => {
+      const [from, to] = [this.previous[name], this.points[name]];
+      return [name, {
+        x: from.x + (to.x - from.x) * part,
+        y: from.y + (to.y - from.y) * part,
+        z: from.z + (to.z - from.z) * part,
+      }];
+    })) as Record<PointName, Vector>;
   }
 
   get resting(): boolean {
@@ -153,11 +171,16 @@ export class Ragdoll {
   }
 
   private step() {
+    this.previous = Object.fromEntries(
+      POINTS.map((name) => {
+        const { x, y, z } = this.points[name];
+        return [name, { x, y, z }];
+      }),
+    ) as Record<PointName, Vector>;
     if (this.standingSteps > 0) {
       this.standUp();
       return;
     }
-    const start = POINTS.map((name) => ({ ...this.points[name] }));
     for (const name of POINTS) {
       const point = this.points[name];
       const { x, y, z } = point;
@@ -177,7 +200,7 @@ export class Ragdoll {
       }
       this.keepInside();
     }
-    const fastest = Math.max(...POINTS.map((name, i) => distance(this.points[name], start[i] ?? this.points[name])));
+    const fastest = Math.max(...POINTS.map((name) => distance(this.points[name], this.previous[name])));
     this.restingSteps = !this.grabbed && fastest < RESTING_SPEED ? this.restingSteps + 1 : 0;
   }
 
