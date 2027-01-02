@@ -1,6 +1,6 @@
 # FlashNote Roadmap
 
-**Last updated:** 2026-12-29
+**Last updated:** 2027-01-02
 
 [GitHub Issues](https://github.com/Matthew-Nelson/flash-note/issues) tracks actionable work. The [pilot milestone](https://github.com/Matthew-Nelson/flash-note/milestone/1) lists work required for the fictional-data evaluation. The [launch checklist](./LAUNCH_CHECKLIST.md) records operator procedures and release verification.
 
@@ -49,14 +49,8 @@ For a sizing example, assume 4,000 input and 2,000 billed output tokens includin
 ### After the evaluation
 
 - **Audio capture.** Let clinicians dictate, or record a whole visit, and review the resulting shorthand before a note is generated, in the web app and in the extension's side panel. Order: prove long recordings and accuracy, dictation in the web app, dictation in the extension, then full visits in both. Audio is never written to disk or a database. Dictation stores no separate transcript, and a full visit's transcript is deleted when the note is saved. Testing uses fictional visits only. See the [work plan](./AUDIO_PLAN.md).
-- **Browser extension.** The side panel is [built](./ARCHITECTURE.md#browser-extension) but not published or enabled on the pilot. Next are a Chrome Web Store listing and recording from the panel. Google [does not accept](https://developer.chrome.com/docs/webstore/troubleshooting) an extension whose only purpose is to launch a web page, and might read a panel that only frames our site that way.
-- **Fill EMR.** A button, shown only in the extension's side panel, that puts a reviewed note into the EMR page. Start with one EMR and fictional patients. It waits on a list of that EMR's real note fields, gathered with a clinic's permission. Until it ships, notes reach an EMR by copy and paste only.
-  - **Write only.** The extension finds the fields and checks that they are empty. It never sends chart contents to FlashNote.
-  - **Safe filling.** The PT previews and confirms each fill. The extension fills only the tab in view, never replaces existing text, and never saves the chart. The PT is responsible for having the right chart open. A field that has no single match, or whose label is wrong, falls back to copy.
-  - **Field map.** The web app serves a versioned map of each EMR's fields, kept under version control, so a renamed field needs a web deploy and not a store release. The map is data only, because Google [does not allow](https://developer.chrome.com/docs/webstore/program-policies/mv3-requirements) an extension to run logic from a server.
-  - **Add my EMR.** The PT picks their EMR from the ones we support, and Chrome asks them to allow that site. The extension lists only those sites, as [optional permissions](https://developer.chrome.com/docs/extensions/reference/api/permissions), so none is granted at install and adding one later doesn't turn the extension off. A new EMR then needs a store release. Asking for any site would avoid that, but is a much broader request for Google to review. A PT whose EMR is not listed can tell us its name, which helps decide what to support next. Nothing is captured from the page.
-  - **When the button shows.** Until an EMR is added, the panel offers "Add my EMR" instead, because Chrome doesn't tell the extension which site is open without that permission. After that, "Fill EMR" works only while the EMR is the tab in view, and otherwise says to open it. Copy is always there.
-  - **Later.** Automatic reports that a field was not found, with no page content. Then, if those are not enough, a page scan that the PT starts and reviews, which collects only approved details about fields and never their contents.
+- **Browser extension.** The side panel is [built](./ARCHITECTURE.md#browser-extension) but not published or enabled on the pilot. Next are inserting a note into an EMR, which the first Chrome Web Store release must include, and recording from the panel. Google [does not accept](https://developer.chrome.com/docs/webstore/troubleshooting) an extension whose only purpose is to launch a web page, and might read a panel that only frames our site that way.
+- **Insert into an EMR.** The PT reviews a note in the side panel, right-clicks a field in their EMR, and picks the section or full note to insert. It works before or after the note is saved, never replaces existing text, and never saves the chart. Nothing read from the EMR is sent to FlashNote. It needs no list of supported EMRs, because the right-click itself gives the extension access to that page. Until it ships, notes reach an EMR by copy and paste only. See the [work plan](./EMR_INSERT_PLAN.md).
 - **Follow-up retrieval.** Validate whether one clinician-selected prior visit improves a draft before introducing ranked retrieval or embeddings.
 - **Previous visits panel.** A linked patient's earlier notes, shown for reference while writing a new one. Tabled for now.
 

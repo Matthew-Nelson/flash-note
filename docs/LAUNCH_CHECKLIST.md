@@ -78,7 +78,7 @@ To go back to `run.app`, set `web_url` in the workflow to the service URL and ru
 
 ### Browser extension
 
-The extension only frames the app, so most changes to the panel are a web deploy. A store release is needed when something under `extension/` changes. The extension holds no secrets, and its ID is public.
+The extension only frames the app, so most changes to the panel are a web deploy. A store release is needed when `extension/src/` or `extension/build.mjs` changes. The extension holds no secrets, and its ID is public.
 
 The pilot refuses to be framed unless the `PILOT_EXTENSION_ID` variable is set in the GitHub `pilot` environment and the app has been deployed since. To see which extension the live pilot allows, where `'none'` means no extension:
 

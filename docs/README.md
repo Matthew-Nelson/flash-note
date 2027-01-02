@@ -7,6 +7,7 @@ Engineering rules and conventions live in [CLAUDE.md](../CLAUDE.md). The files h
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | How the app is built and why: decisions, project structure, database tables, proxy, client IP, logging. |
 | [ROADMAP.md](./ROADMAP.md) | Product direction and pilot priorities. |
 | [AUDIO_PLAN.md](./AUDIO_PLAN.md) | Work plan for dictation, full-visit recording, and the Chrome extension. Deleted when the work ships. |
+| [EMR_INSERT_PLAN.md](./EMR_INSERT_PLAN.md) | Work plan for inserting a note into an EMR field from the Chrome extension's right-click menu. Deleted when the work ships. |
 | [GitHub Issues](https://github.com/Matthew-Nelson/flash-note/issues) | Actionable work and task status. |
 | [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) | Gates for broader release, payments, and real patient data. |
 | [STRIPE.md](./STRIPE.md) | Billing reference: webhook events, subscription gating, local webhook testing, env vars. |
