@@ -49,7 +49,7 @@ web/src/
 web/tests/e2e/            # Playwright suite
 web/design-system/        # Design tokens and component classes
 web/scripts/              # Pilot operator CLI and model check
-extension/                # Chrome extension: a side panel that shows the app
+extension/                # Chrome extension: a side panel that shows the app. demo-emr/ is a test page, not packaged
 edge/                     # Cloudflare Worker that serves the pilot at pilot.flashnote.co
 site/                     # Static page for flashnote.co, deployed separately from web/
 ```

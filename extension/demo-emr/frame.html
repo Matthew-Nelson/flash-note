@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo frame</title>
+    <link rel="stylesheet" href="demo.css" />
+    <script src="report.js" defer></script>
+  </head>
+  <body>
+    <main id="main-content">
+      <h1 id="frame-heading">Frame from another site</h1>
+      <form aria-labelledby="frame-heading" autocomplete="off">
+        <label for="framed-note">Framed note</label>
+        <textarea id="framed-note" name="framedNote"></textarea>
+        <label for="framed-report">This form would submit</label>
+        <output id="framed-report" aria-live="polite"></output>
+      </form>
+    </main>
+  </body>
+</html>

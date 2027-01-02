@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo EMR (fictional patient)</title>
+    <link rel="stylesheet" href="demo.css" />
+    <script src="report.js" defer></script>
+    <script src="fields.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <p><strong>Demo only.</strong> Not a real medical record. Nothing typed here is sent or saved.</p>
+    </header>
+    <main id="main-content">
+      <h1>Demo EMR: daily note</h1>
+      <p>Patient: Avery Quill (fictional)</p>
+
+      <!-- autocomplete="off" stops Chrome from remembering what was typed or restoring it on reload -->
+      <section>
+        <h2 id="soap-heading">Separate fields</h2>
+        <form aria-labelledby="soap-heading" autocomplete="off">
+          <label for="subjective">Subjective</label>
+          <textarea id="subjective" name="subjective"></textarea>
+          <label for="objective">Objective</label>
+          <textarea id="objective" name="objective"></textarea>
+          <label for="assessment">Assessment</label>
+          <textarea id="assessment" name="assessment"></textarea>
+          <label for="plan">Plan</label>
+          <textarea id="plan" name="plan"></textarea>
+          <label for="soap-report">This form would submit</label>
+          <output id="soap-report" aria-live="polite"></output>
+        </form>
+      </section>
+
+      <section>
+        <h2 id="whole-heading">One note box</h2>
+        <form aria-labelledby="whole-heading" autocomplete="off">
+          <label for="note">Full note</label>
+          <textarea id="note" name="note" rows="10"></textarea>
+          <label for="whole-report">This form would submit</label>
+          <output id="whole-report" aria-live="polite"></output>
+        </form>
+      </section>
+
+      <section>
+        <h2 id="special-heading">Fields with special behavior</h2>
+        <form aria-labelledby="special-heading" autocomplete="off">
+          <label for="prefilled">Already has text</label>
+          <textarea id="prefilled" name="prefilled">Fictional: pain 3/10 at last visit.</textarea>
+          <label for="limited">Up to 40 characters</label>
+          <textarea id="limited" name="limited" maxlength="40"></textarea>
+          <label for="one-line">One line</label>
+          <input id="one-line" name="oneLine" type="text" />
+          <label for="change-only">Kept only after you leave the field</label>
+          <textarea id="change-only"></textarea>
+          <input id="change-only-data" name="changeOnly" type="hidden" />
+          <label for="special-report">This form would submit</label>
+          <output id="special-report" aria-live="polite"></output>
+        </form>
+      </section>
+
+      <section>
+        <h2 id="editors-heading">Rich text editors</h2>
+        <form aria-labelledby="editors-heading" autocomplete="off">
+          <p class="label" id="rich-text-label">Keeps typed and pasted text</p>
+          <div id="rich-text" class="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="rich-text-label"></div>
+          <input id="rich-text-data" name="richText" type="hidden" />
+          <p class="label" id="paste-only-label">Keeps pasted text only, though typed text shows</p>
+          <div id="paste-only" class="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="paste-only-label"></div>
+          <input id="paste-only-data" name="pasteOnly" type="hidden" />
+          <label for="editors-report">This form would submit</label>
+          <output id="editors-report" aria-live="polite"></output>
+        </form>
+      </section>
+
+      <section>
+        <h2>Frame from another site</h2>
+        <iframe id="other-site" title="Note field from another site"></iframe>
+      </section>
+    </main>
+  </body>
+</html>
