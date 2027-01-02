@@ -86,6 +86,27 @@ describe('HeroNoteDemo', () => {
     expect(slider()).toHaveValue('140');
   });
 
+  it('waits for the pointer to come back after going past the limit', async () => {
+    await renderWithLeg();
+    pointer('pointerdown', 64, 96);
+    pointer('pointermove', 114, 46);
+    pointer('pointermove', 114, 96);
+    expect(slider()).toHaveValue('140');
+    pointer('pointermove', 64, 96);
+    expect(slider()).toHaveValue('110');
+  });
+
+  it('does not jump when grabbed at the knee, and follows once pulled clear of it', async () => {
+    await renderWithLeg();
+    pointer('pointerdown', 66, 49);
+    pointer('pointermove', 61, 44);
+    expect(slider()).toHaveValue('110');
+    pointer('pointermove', 64, 96);
+    expect(slider()).toHaveValue('110');
+    pointer('pointermove', 74, 96);
+    expect(slider()).toHaveValue('121');
+  });
+
   it('ignores other buttons, extra fingers, and drags before the leg is there', async () => {
     render(<HeroNoteDemo />);
     pointer('pointerdown', 64, 96);

@@ -5,7 +5,10 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { Movement } from '@/components/Movement';
 import { reportActionFailure } from '@/lib/telemetry';
 import type { GoniometerScene } from './goniometer-scene';
-import { BASELINE_DEGREES, clampFlexion, dragDegrees, INITIAL_DEGREES, KNEE, MAX_DEGREES } from './knee-flexion';
+import { BASELINE_DEGREES, INITIAL_DEGREES, KNEE, MAX_DEGREES, pointerDegrees, pulledFlexion } from './knee-flexion';
+
+/** Pixels. Nearer the knee than this, a tiny movement is a large turn. */
+const KNEE_RADIUS = 32;
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -20,7 +23,8 @@ export function HeroNoteDemo() {
   const stageRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<GoniometerScene | null>(null);
   const latestRef = useRef(flexion);
-  const dragRef = useRef<{ x: number; y: number; flexion: number } | null>(null);
+  /** `grip` is how far the leg is from the pointer, in degrees. Unset until the pointer is clear of the knee. */
+  const dragRef = useRef<{ grip?: number } | null>(null);
 
   useEffect(() => {
     latestRef.current = flexion;
@@ -71,17 +75,18 @@ export function HeroNoteDemo() {
   function startDrag(event: PointerEvent<HTMLElement>) {
     if (!legVisible || !event.isPrimary || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { ...fromKnee(event), flexion };
+    dragRef.current = {};
+    drag(event);
   }
 
   function drag(event: PointerEvent<HTMLElement>) {
-    const from = dragRef.current;
-    if (!from || !event.isPrimary) return;
-    const to = fromKnee(event);
-    const next = clampFlexion(from.flexion + dragDegrees(from, to));
-    // Kept unrounded, so that a slow drag still adds up
-    dragRef.current = { ...to, flexion: next };
-    setFlexion(Math.round(next));
+    const held = dragRef.current;
+    if (!held || !event.isPrimary) return;
+    const pointer = fromKnee(event);
+    if (Math.hypot(pointer.x, pointer.y) < KNEE_RADIUS) return;
+    const degrees = pointerDegrees(pointer);
+    held.grip ??= flexion - degrees;
+    setFlexion(Math.round(pulledFlexion(held.grip + degrees)));
   }
 
   function endDrag() {
@@ -94,9 +99,11 @@ export function HeroNoteDemo() {
 
   return (
     <figure className="relative overflow-hidden bg-fn-sidebar-bg text-white rounded-fn-lg px-5 sm:px-12 py-10 sm:py-14">
+      {/* Around the same knee as the leg, and as long, so that one fades into the other */}
       <div
         aria-hidden="true"
-        className={`absolute -right-1/4 -top-16 sm:-top-32 w-[85%] text-[#bcde99] transition-opacity duration-500 motion-reduce:transition-none ${legVisible ? 'opacity-0' : ''}`}
+        style={{ left: `${KNEE.x * 100}%`, top: `${KNEE.y * 24}rem` }}
+        className={`absolute w-[27rem] -translate-x-1/2 -translate-y-1/2 rotate-180 text-[#bcde99] transition-opacity duration-500 motion-reduce:transition-none ${legVisible ? 'opacity-0' : ''}`}
       >
         <Movement />
       </div>
@@ -110,11 +117,11 @@ export function HeroNoteDemo() {
         onPointerCancel={endDrag}
         className={`absolute inset-x-0 top-0 h-[24rem] touch-pan-y select-none ${legVisible ? 'cursor-grab active:cursor-grabbing' : ''}`}
       />
-      <figcaption className="relative eyebrow w-fit bg-fn-sidebar-bg pointer-events-none">Session shorthand</figcaption>
-      <p className="relative font-mono text-sm mt-4 w-fit bg-fn-sidebar-bg leading-relaxed pointer-events-none">
+      <figcaption className="relative eyebrow w-fit bg-fn-sidebar-bg">Session shorthand</figcaption>
+      <p className="relative font-mono text-sm mt-4 w-fit bg-fn-sidebar-bg leading-relaxed">
         L knee flex {BASELINE_DEGREES}° → {flexion}°<br />stairs easier, cont HEP
       </p>
-      <div className="relative mt-60 mb-6 bg-fn-sidebar-bg/90 rounded-fn-sm">
+      <div className="relative mt-60 mb-6">
         <label htmlFor="hero-flexion" className="flex justify-between text-sm font-semibold">
           Bend the knee <span aria-hidden="true" className="font-mono">{flexion}°</span>
         </label>
@@ -131,7 +138,7 @@ export function HeroNoteDemo() {
         />
       </div>
       <div className="relative bg-fn-bg-card text-fn-text-primary px-6 sm:px-8 py-7 rounded-fn-sm">
-        <div className="flex justify-between items-baseline pb-4 mb-4 border-b border-fn-border">
+        <div className="flex flex-wrap justify-between items-baseline gap-x-3 pb-4 mb-4 border-b border-fn-border">
           <span className="display-type text-3xl">Daily note</span>
           <span className="eyebrow text-fn-primary">Draft example</span>
         </div>

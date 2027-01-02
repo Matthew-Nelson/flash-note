@@ -6,7 +6,7 @@ export const MAX_DEGREES = 140;
 /** Where the knee sits in the drawing, as a fraction of its width and height. */
 export const KNEE = { x: 0.64, y: 0.46 };
 
-export function clampFlexion(degrees: number): number {
+function clampFlexion(degrees: number): number {
   return Math.min(MAX_DEGREES, Math.max(BASELINE_DEGREES, degrees));
 }
 
@@ -15,9 +15,18 @@ export function lowerLegDirection(degrees: number): number {
   return Math.PI + (degrees * Math.PI) / 180;
 }
 
-/** Degrees of flexion added by a pointer moving around the knee. Offsets are from the knee, with y pointing down. */
-export function dragDegrees(from: { x: number; y: number }, to: { x: number; y: number }): number {
-  const turn = Math.atan2(-to.y, to.x) - Math.atan2(-from.y, from.x);
-  // The short way around, because atan2 jumps by a full turn to the left of the knee
-  return (Math.atan2(Math.sin(turn), Math.cos(turn)) * 180) / Math.PI;
+const MIDDLE_DEGREES = (BASELINE_DEGREES + MAX_DEGREES) / 2;
+
+/** Which way a pointer is from the knee, in degrees. Flexion and this angle grow together. y points down. */
+export function pointerDegrees(fromKnee: { x: number; y: number }): number {
+  return (Math.atan2(-fromKnee.y, fromKnee.x) * 180) / Math.PI;
+}
+
+/**
+ * The nearest flexion the knee allows to where a pointer is pulling it. Angles repeat every
+ * full turn, so past the far side of the circle the leg goes to its other limit.
+ */
+export function pulledFlexion(degrees: number): number {
+  const turns = Math.round((degrees - MIDDLE_DEGREES) / 360);
+  return clampFlexion(degrees - turns * 360);
 }
