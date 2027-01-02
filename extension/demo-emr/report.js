@@ -1,9 +1,10 @@
 // FormData holds the names and values the browser would submit, so a test can read `new FormData(form)` too.
+// Each <output> has aria-live="off", or a screen reader would read the whole form out at every pause in typing.
 for (const form of document.forms) {
   const output = form.querySelector('output');
   const report = () => {
     const text = JSON.stringify(Object.fromEntries(new FormData(form)), null, 2);
-    // Writing the same text again could make a screen reader repeat it
+    // Writing the same text again would clear a selection made in it
     if (output.textContent !== text) output.textContent = text;
   };
   report();

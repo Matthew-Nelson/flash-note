@@ -8,14 +8,27 @@ field('change-only').addEventListener('change', (event) => {
 
 // Not innerText, which counts a blank line twice: Chrome writes one as a <br> alone in a <div>.
 const isBlock = (node) => node instanceof Element && getComputedStyle(node).display !== 'inline';
-const textOf = (parent) =>
-  [...parent.childNodes].map((node) => {
-    const startsLine = node.previousSibling && (isBlock(node) || isBlock(node.previousSibling));
-    const text = node.nodeName === 'BR' ? '\n' : node instanceof Text ? node.data : textOf(node);
-    // A line break that ends a block shows no extra line
-    const endsBlock = !isBlock(node) && (!node.nextSibling || isBlock(node.nextSibling));
-    return (startsLine ? '\n' : '') + (endsBlock ? text.replace(/\n$/, '') : text);
-  }).join('');
+const textOf = (block) => {
+  // One entry for each nested block, and one for each run of inline content between blocks
+  const parts = [];
+  let inRun = false;
+  const read = (node) => {
+    if (isBlock(node)) {
+      // The added line break is the one removed below, so the block keeps its own
+      parts.push(`${textOf(node)}\n`);
+      inRun = false;
+    } else if (node instanceof Text || node.nodeName === 'BR') {
+      if (!inRun) parts.push('');
+      inRun = true;
+      parts[parts.length - 1] += node.nodeName === 'BR' ? '\n' : node.data;
+    } else {
+      node.childNodes.forEach(read);
+    }
+  };
+  block.childNodes.forEach(read);
+  // A line break that ends a run shows no extra line
+  return parts.map((part) => part.replace(/\n$/, '')).join('\n');
+};
 
 field('rich-text').addEventListener('input', (event) => {
   field('rich-text-data').value = textOf(event.target);

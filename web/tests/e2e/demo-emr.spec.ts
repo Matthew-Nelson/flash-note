@@ -13,7 +13,10 @@ const test = base.extend<object, { demoUrl: string }>({
   demoUrl: [async ({}, use) => {
     const script = path.join(__dirname, '../../../extension/demo-emr/server.mjs');
     const server = spawn(process.execPath, [script, '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
-    const [line] = await once(server.stdout, 'data') as [Buffer];
+    const [line] = await Promise.race([
+      once(server.stdout, 'data') as Promise<[Buffer]>,
+      once(server, 'exit').then(([code]) => { throw new Error(`The demo EMR server exited with code ${code}`); }),
+    ]);
     await use(line.toString().trim());
     server.kill();
   }, { scope: 'worker' }],
@@ -111,6 +114,37 @@ test('rich text reports no blank line that is not on screen', async ({ page }) =
   await expectSubmitted(form, { richText: 'Pasted\ntyped\nlast', pasteOnly: '' });
 });
 
+test('rich text keeps a line break at the end of bold text', async ({ page }) => {
+  const form = formNamed(page, 'Rich text editors');
+  const editor = form.getByRole('textbox', { name: 'Keeps typed and pasted text' });
+  await editor.pressSequentially('one ');
+  await editor.press('ControlOrMeta+b');
+  await editor.pressSequentially('two');
+  await editor.press('Shift+Enter');
+  await editor.press('ControlOrMeta+b');
+  await editor.pressSequentially('three');
+  await expectSubmitted(form, { richText: 'one two\nthree', pasteOnly: '' });
+});
+
+test('rich text keeps a blank last line inside an inline element', async ({ page }) => {
+  const form = formNamed(page, 'Rich text editors');
+  const editor = form.getByRole('textbox', { name: 'Keeps typed and pasted text' });
+  // Chrome wraps the joined line in a <span>
+  for (const key of ['x', 'Enter', 'd', 'Enter', 'd', 'ArrowLeft', 'Backspace', 'ArrowRight', 'Shift+Enter']) {
+    await editor.press(key);
+  }
+  await expect(editor.locator('span')).toHaveCount(1);
+  await expectSubmitted(form, { richText: 'x\ndd\n', pasteOnly: '' });
+});
+
+test('the reports do not interrupt a screen reader while someone types', async ({ page }) => {
+  const reports = page.getByRole('status');
+  await expect(reports).toHaveCount(4);
+  for (const report of await reports.all()) await expect(report).toHaveAttribute('aria-live', 'off');
+  await expect(page.getByTitle('Note field from another site').contentFrame().getByRole('status'))
+    .toHaveAttribute('aria-live', 'off');
+});
+
 test('the Slate imitation shows typed text but keeps only pasted text', async ({ page }) => {
   const form = formNamed(page, 'Rich text editors');
   const editor = form.getByRole('textbox', { name: 'Keeps pasted text only' });
@@ -149,7 +183,7 @@ for (const [host, frameHost] of [['127.0.0.1', 'localhost'], ['localhost', '127.
   });
 }
 
-test('Chrome refuses to send anything, even when a script tries', async ({ page }) => {
+test('Chrome refuses form submits and fetches, even from a script', async ({ page }) => {
   const sent: string[] = [];
   page.on('response', (response) => sent.push(response.url()));
   const address = page.url();

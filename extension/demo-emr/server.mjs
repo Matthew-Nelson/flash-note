@@ -23,7 +23,8 @@ const server = createServer((request, response) => {
   response.writeHead(200, {
     'Content-Type': `${page.type}; charset=utf-8`,
     'Cache-Control': 'no-store',
-    // Chrome then refuses to submit a form or send a request, whatever the pages' scripts do.
+    // Chrome then refuses form submits and requests such as fetch, even from the pages' own
+    // scripts. No policy can stop a script from opening another address, so the pages never do.
     'Content-Security-Policy':
       "default-src 'none'; script-src 'self'; style-src 'self'; frame-src http://127.0.0.1:* http://localhost:*; form-action 'none'; base-uri 'none'",
   });
